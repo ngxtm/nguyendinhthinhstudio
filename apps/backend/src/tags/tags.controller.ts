@@ -18,6 +18,8 @@ import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PublicLocalePipe } from '../content-translations/content-locale';
+import type { PublicLocale } from '@ndt/types';
 
 @ApiTags('tags')
 @Controller('tags')
@@ -37,16 +39,16 @@ export class TagsController {
   @Public()
   @ApiOperation({ summary: 'Lấy danh sách tất cả tags' })
   @ApiCreatedResponse({ description: 'Lấy danh sách tag thành công' })
-  findAll() {
-    return this.tagsService.findAll();
+  findAll(@Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.tagsService.findAll(locale);
   }
 
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Lấy tag theo ID' })
   @ApiCreatedResponse({ description: 'Lấy tag theo ID thành công' })
-  findOne(@Param('id') id: string) {
-    return this.tagsService.findOne(id);
+  findOne(@Param('id') id: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.tagsService.findOne(id, locale);
   }
 
   @Patch(':id')

@@ -1,11 +1,13 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import Link from 'next/link'
 
-export default function Footer() {
+export default async function Footer() {
+  const { t } = await getPublicLocalization()
   return (
     <footer className="w-full bg-[#54595f] pt-16 pb-8">
       {/* Logo */}
       <div className="mb-16 text-center">
-        <h1 className="font-kapakana text-4xl text-white md:text-5xl lg:text-7xl">NguyenDinhThinh</h1>
+        <h1 className="font-kapakana text-4xl text-white md:text-5xl lg:text-7xl">NDT</h1>
       </div>
 
       {/* Main Content */}
@@ -14,7 +16,7 @@ export default function Footer() {
           {/* Left Column - Contact Info */}
           <div>
             <h2 className="md:text-md mb-8 text-sm font-semibold tracking-wider text-white lg:text-lg">
-              LIÊN HỆ CHÚNG TÔI
+              {t('LIÊN HỆ CHÚNG TÔI')}
             </h2>
             <div className="space-y-6">
               <div className="flex items-start space-x-4">
@@ -27,7 +29,7 @@ export default function Footer() {
                   href="mailto:contact@nguyendinhthinhstudio.com"
                   className="md:text-md text-sm leading-relaxed text-gray-300 transition-colors hover:text-white lg:text-lg"
                 >
-                  Liên hệ email
+                  {t('Liên hệ email')}
                 </a>
               </div>
 
@@ -57,7 +59,7 @@ export default function Footer() {
                   href="/lien-he"
                   className="md:text-md text-sm leading-relaxed text-gray-300 transition-colors hover:text-white lg:text-lg"
                 >
-                  Showroom ở Việt Nam
+                  {t('Showroom ở Việt Nam')}
                 </Link>
               </div>
             </div>
@@ -66,20 +68,20 @@ export default function Footer() {
           {/* Right Column - Terms & Privacy */}
           <div>
             <h2 className="md:text-md mb-8 text-sm font-semibold tracking-wider text-white lg:text-lg">
-              ĐIỀU KHOẢN & CHÍNH SÁCH
+              {t('ĐIỀU KHOẢN & CHÍNH SÁCH')}
             </h2>
             <div className="space-y-4">
               <Link
                 href="/gioi-thieu/chinh-sach"
                 className="md:text-md block text-sm text-gray-300 transition-colors hover:text-white lg:text-lg"
               >
-                Điều khoản dịch vụ
+                {t('Điều khoản dịch vụ')}
               </Link>
               <Link
                 href="/gioi-thieu/chinh-sach"
                 className="md:text-md block text-sm text-gray-300 transition-colors hover:text-white lg:text-lg"
               >
-                Chính sách bảo hành
+                {t('Chính sách bảo hành')}
               </Link>
             </div>
           </div>
@@ -91,7 +93,7 @@ export default function Footer() {
         <div className="flex flex-col items-center justify-between md:flex-row">
           {/* Copyright */}
           <p className="mb-4 text-sm text-gray-400 md:mb-0">
-            Copyright © 2024 NguyenDinhThinh Studio. All right reserved.
+            {t('© 2024 NDTStudio. Bảo lưu mọi quyền.')}
           </p>
 
           {/* Social Icons */}

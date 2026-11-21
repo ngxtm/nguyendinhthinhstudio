@@ -79,9 +79,9 @@ test('repairs bounded alt batches and metadata while preserving approved source 
                 };
             },
             repairMetadata: async () => ({
-                metaTitle: 'Xích Hoa | NDT Studio',
+                metaTitle: 'Xích Hoa | NDTStudio',
                 metaDescription:
-                    'Khám phá bộ ảnh Xích Hoa với ánh sáng nghệ thuật và phong cách thanh lịch tại NDT Studio.',
+                    'Khám phá bộ ảnh Xích Hoa với ánh sáng nghệ thuật và phong cách thanh lịch tại NDTStudio.',
                 coverFileId: 'image-2',
             }),
             sleep: async () => {},

@@ -119,8 +119,8 @@ export function formatPartTitle(value, partNumber, partCount) {
 }
 
 export function formatPartMetaTitle(value, partNumber, partCount) {
-    const base = value.replace(/\s*\|\s*NDT Studio\s*$/i, '').trim();
-    return `${formatPartTitle(base, partNumber, partCount)} | NDT Studio`;
+    const base = value.replace(/\s*\|\s*NDT\s*Studio\s*$/i, '').trim();
+    return `${formatPartTitle(base, partNumber, partCount)} | NDTStudio`;
 }
 
 export function formatPartMetaDescription(value, partNumber, partCount) {

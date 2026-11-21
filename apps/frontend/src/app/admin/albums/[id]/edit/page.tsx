@@ -24,6 +24,7 @@ import {
 } from '@/lib/api'
 import CategoryCombobox from '../../../components/CategoryCombobox'
 import ConfirmDialog from '../../../components/ConfirmDialog'
+import ContentTranslationButton from '../../../components/ContentTranslationDialog'
 import { getAdminAlbumDetailHref, getAdminAlbumListHref, parseAdminAlbumListContext } from '../../list-context'
 
 export default function EditAlbumPage() {
@@ -277,6 +278,18 @@ export default function EditAlbumPage() {
         </Link>
         <h1 className="text-3xl font-bold text-gray-900">Chỉnh sửa bộ ảnh</h1>
         <p className="mt-1 text-gray-500">{album.title}</p>
+        <div className="mt-4">
+          <ContentTranslationButton
+            resource="albums"
+            id={album.id}
+            source={{
+              title: album.title,
+              description: album.description,
+              metaTitle: album.metaTitle,
+              metaDescription: album.metaDescription
+            }}
+          />
+        </div>
       </div>
 
       {/* Form */}
@@ -443,7 +456,7 @@ export default function EditAlbumPage() {
                   value={formData.metaTitle}
                   onChange={e => setFormData(current => ({ ...current, metaTitle: e.target.value }))}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-transparent focus:ring-2 focus:ring-blue-500"
-                  placeholder="Nàng Sen - Bộ ảnh làm đẹp | NDT Studio"
+                  placeholder="Nàng Sen - Bộ ảnh làm đẹp | NDTStudio"
                 />
               </div>
 
@@ -454,7 +467,7 @@ export default function EditAlbumPage() {
                   onChange={e => setFormData(current => ({ ...current, metaDescription: e.target.value }))}
                   rows={3}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-transparent focus:ring-2 focus:ring-blue-500"
-                  placeholder="Khám phá bộ ảnh đẹp với chủ đề hoa sen tại NDT Studio..."
+                  placeholder="Khám phá bộ ảnh đẹp với chủ đề hoa sen tại NDTStudio..."
                 />
               </div>
             </div>

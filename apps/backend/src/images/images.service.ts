@@ -1,3 +1,5 @@
+import type { PublicLocale } from '@ndt/types';
+import { localizePublicImages } from '../content-translations/public-content';
 import {
   Injectable,
   Logger,
@@ -866,7 +868,7 @@ export class ImagesService {
   /**
    * Get all images for an album
    */
-  async findByAlbum(albumId: string) {
+  async findByAlbum(albumId: string, locale: PublicLocale = 'vi') {
     await this.assertPublicAlbum(albumId);
 
     const images = await this.prisma.image.findMany({
@@ -877,7 +879,7 @@ export class ImagesService {
       orderBy: { orderIndex: 'asc' },
     });
 
-    return images.map((image) => this.presentPublicImage(image));
+    return localizePublicImages(this.prisma, locale, images.map(image => this.presentPublicImage(image)));
   }
 
   /**
@@ -920,7 +922,7 @@ export class ImagesService {
     const lastImage = data[data.length - 1];
 
     return {
-      data: data.map((image) => this.presentPublicImage(image)),
+      data: await localizePublicImages(this.prisma, query.locale ?? 'vi', data.map(image => this.presentPublicImage(image))),
       pagination: {
         hasMore,
         nextCursor:

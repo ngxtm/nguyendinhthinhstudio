@@ -1,3 +1,5 @@
+import type { PublicLocale } from '@ndt/types';
+import { localizePublicAlbums } from '../content-translations/public-content';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,7 +30,7 @@ const albumSelect = {
   coverImage: true,
   categories: {
     where: { source: 'manual' },
-    select: { category: { select: { name: true } } },
+    select: { category: { select: { id: true, name: true } } },
     orderBy: { depth: 'asc' as const },
   },
 } satisfies Prisma.AlbumSelect;
@@ -104,7 +106,7 @@ export class HomepageCollectionService {
     };
   }
 
-  async getConfiguration() {
+  async getConfiguration(locale: PublicLocale = 'vi') {
     const setting = await this.prisma.siteSettings.findUnique({
       where: { key: HOMEPAGE_COLLECTION_KEY },
     });
@@ -141,12 +143,15 @@ export class HomepageCollectionService {
     return {
       configured: albumIds !== null,
       albumIds: albumIds ?? albums.map((album) => album.id),
-      albums,
+      albums: (await localizePublicAlbums(this.prisma, locale, albums)).map(album => ({
+        ...album,
+        categories: album.categories.map(({ name }) => ({ name })),
+      })),
     };
   }
 
-  async getPublicCollection() {
-    const { albums } = await this.getConfiguration();
+  async getPublicCollection(locale: PublicLocale = 'vi') {
+    const { albums } = await this.getConfiguration(locale);
     return { albums };
   }
 

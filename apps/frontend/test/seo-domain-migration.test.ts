@@ -4,7 +4,7 @@ import { absoluteUrl, createPublicMetadata } from '../src/lib/seo'
 
 test('public canonical and social URLs identify the new domain without changing page paths', () => {
   const metadata = createPublicMetadata({
-    title: 'Beauty | NDT Studio',
+    title: 'Beauty | NDTStudio',
     description: 'Beauty',
     path: '/thu-vien/danh-muc/beauty'
   })

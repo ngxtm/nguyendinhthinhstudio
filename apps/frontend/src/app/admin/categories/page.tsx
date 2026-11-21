@@ -15,6 +15,7 @@ import {
   type CreateCategoryDto
 } from '@/lib/api'
 import DeleteConfirmModal from '../components/DeleteConfirmModal'
+import ContentTranslationButton from '../components/ContentTranslationDialog'
 import SearchableCombobox from '../components/SearchableCombobox'
 import { getAdminErrorMessage } from '../error-message'
 
@@ -286,6 +287,12 @@ export default function CategoriesPage() {
                         >
                           <Edit2 size={16} />
                         </button>
+                        <ContentTranslationButton
+                          resource="categories"
+                          id={category.id}
+                          source={{ name: category.name, description: category.description }}
+                          iconOnly
+                        />
                         <button
                           onClick={() => handleDeleteClick(category)}
                           className="rounded p-1.5 text-red-600 hover:bg-red-50"

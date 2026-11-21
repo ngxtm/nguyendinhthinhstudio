@@ -18,7 +18,7 @@ test('business schema output uses the confirmed shared identity and contact fact
   })
 
   assert.equal(schema['@id'], 'https://ndtstudio.com.vn/#business')
-  assert.equal(schema.name, 'Nguyễn Đình Thịnh Studio')
+  assert.equal(schema.name, 'NDTStudio')
   assert.equal(schema.telephone, '+84983885473')
   assert.deepEqual(schema.address, {
     '@type': 'PostalAddress',

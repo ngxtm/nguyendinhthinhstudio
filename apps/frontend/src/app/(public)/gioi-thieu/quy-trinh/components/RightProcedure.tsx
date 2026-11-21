@@ -1,3 +1,4 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import Image, { StaticImageData } from 'next/image'
 
 interface RightProcedureProps {
@@ -7,12 +8,13 @@ interface RightProcedureProps {
   number: string
 }
 
-export default function RightProcedure({ image, title, description, number }: Readonly<RightProcedureProps>) {
+export default async function RightProcedure({ image, title, description, number }: Readonly<RightProcedureProps>) {
+  const { t } = await getPublicLocalization()
   return (
     <>
       <div className="hidden h-screen flex-row md:flex">
         <div className="relative aspect-[3/4] flex-shrink-0 overflow-hidden md:w-1/3">
-          <Image src={image} alt="procedure" fill className="object-cover" />
+          <Image src={image} alt={t('procedure')} fill className="object-cover" />
         </div>
         <div className="my-auto flex w-2/3 flex-col items-center justify-center gap-16 px-20 md:flex-row">
           <p className="font-montserrat my-auto text-9xl font-bold text-[#d8d8d8]">{number}</p>

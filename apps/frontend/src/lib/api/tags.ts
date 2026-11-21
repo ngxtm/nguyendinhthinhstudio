@@ -5,6 +5,8 @@
 import { apiClient, adminApiClient } from './client';
 import type { Tag, Album } from './albums';
 import { normalizeAlbumTags, normalizeAlbumCategories } from './albums';
+import type { PublicLocale } from '@ndt/types';
+import { withApiLocale } from '../i18n/locale';
 
 export interface CreateTagDto {
   name: string;
@@ -98,7 +100,7 @@ export interface TagAlbumsResponse {
 
 export async function getTagAlbums(
   slug: string,
-  params?: { limit?: number; offset?: number }
+  params?: { limit?: number; offset?: number; locale?: PublicLocale }
 ): Promise<TagAlbumsResponse> {
   const searchParams = new URLSearchParams();
 
@@ -113,7 +115,7 @@ export async function getTagAlbums(
   const query = searchParams.toString();
 
   const response = await apiClient<TagAlbumsResponse>(
-    `/tags/slug/${slug}/albums${query ? `?${query}` : ''}`
+    withApiLocale(`/tags/slug/${encodeURIComponent(slug)}/albums${query ? `?${query}` : ''}`, params?.locale)
   );
 
   return {

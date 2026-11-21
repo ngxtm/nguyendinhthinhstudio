@@ -346,7 +346,7 @@ export default function NewAlbumPage() {
                   value={formData.metaTitle}
                   onChange={e => setFormData(current => ({ ...current, metaTitle: e.target.value }))}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-transparent focus:ring-2 focus:ring-blue-500"
-                  placeholder="Nàng Sen - Bộ ảnh làm đẹp | NDT Studio"
+                  placeholder="Nàng Sen - Bộ ảnh làm đẹp | NDTStudio"
                 />
               </div>
 
@@ -357,7 +357,7 @@ export default function NewAlbumPage() {
                   onChange={e => setFormData(current => ({ ...current, metaDescription: e.target.value }))}
                   rows={3}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-transparent focus:ring-2 focus:ring-blue-500"
-                  placeholder="Khám phá bộ ảnh đẹp với chủ đề hoa sen tại NDT Studio..."
+                  placeholder="Khám phá bộ ảnh đẹp với chủ đề hoa sen tại NDTStudio..."
                 />
               </div>
             </div>

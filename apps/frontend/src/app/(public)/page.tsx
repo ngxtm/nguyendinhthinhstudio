@@ -9,23 +9,27 @@ import OneLayoutSection from '../components/layout/OneLayout'
 import LatestCollections from '../components/layout/LatestCollections'
 import { getHomepageCollection } from '@/lib/api/homepage-collection'
 import { collectionImages } from '@/config/images'
-import { createPublicMetadata } from '@/lib/seo'
+import { createLocalizedPublicMetadata } from '@/lib/i18n/metadata'
 import { categoryHref } from '@/lib/public-navigation'
 import { getPublicCategorySlugs } from '@/lib/server/public-categories'
+import { getPublicLocalization } from '@/lib/i18n/server'
 
 export const revalidate = 60
 
-export const metadata = createPublicMetadata({
-  title: 'Studio chụp ảnh tại Nha Trang | NDT Studio',
-  description:
-    'Chụp ảnh cưới, gia đình, beauty và couple, kỷ yếu tại Nha Trang. Xem thư viện, bảng giá và liên hệ đặt lịch cùng NDT Studio.',
-  path: '/'
-})
+export function generateMetadata() {
+  return createLocalizedPublicMetadata({
+    title: 'Studio chụp ảnh tại Nha Trang | NDTStudio',
+    description:
+      'Chụp ảnh cưới, gia đình, beauty và couple, kỷ yếu tại Nha Trang. Xem thư viện, bảng giá và liên hệ đặt lịch cùng NDTStudio.',
+    path: '/'
+  })
+}
 
 export default async function Home() {
+  const { locale, t } = await getPublicLocalization()
   const [publicCategorySlugs, latestAlbums] = await Promise.all([
     getPublicCategorySlugs(),
-    getHomepageCollection().catch(error => {
+    getHomepageCollection(locale).catch(error => {
       console.error('Failed to load latest collections:', error)
       return { albums: [] }
     })
@@ -38,15 +42,15 @@ export default async function Home() {
       <div className="mt-6 sm:mt-8 md:mt-10">
         <OneLayoutSection
           imgSrc={collectionImages[0].src}
-          title="CHỤP ẢNH TẠI NHA TRANG"
-          titleButton="KHÁM PHÁ NGAY"
+          title={t('CHỤP ẢNH TẠI NHA TRANG')}
+          titleButton={t('KHÁM PHÁ NGAY')}
           buttonLink="/thu-vien"
           priority
         />
       </div>
       <AnimatedContent direction="horizontal" reverse={true} distance={800} duration={1.5} threshold={0.1}>
         <DividerWithText
-          text="HOT & TRENDING"
+          text={t('HOT & TRENDING')}
           textClassName="text-[#cccccc] text-sm"
           className="mt-6 px-6 sm:mt-8 md:mt-10 md:px-16"
         />
@@ -54,12 +58,12 @@ export default async function Home() {
       <div className="space-y-6 sm:space-y-8 md:space-y-5">
         <TwoLayoutSection
           pic1src={collectionImages[1].src}
-          pic1title="KHÁM PHÁ BỘ ẢNH"
-          pic1titleButton="DỄ THƯƠNG"
+          pic1title={t('KHÁM PHÁ BỘ ẢNH')}
+          pic1titleButton={t('DỄ THƯƠNG')}
           pic1ButtonLink={categoryHref('beauty', publicCategorySlugs)}
           pic2src={collectionImages[3].src}
-          pic2title="KHÁM PHÁ BỘ ẢNH"
-          pic2titleButton="CÁ TÍNH"
+          pic2title={t('KHÁM PHÁ BỘ ẢNH')}
+          pic2titleButton={t('CÁ TÍNH')}
           pic2ButtonLink={categoryHref('quyen-ru', publicCategorySlugs)}
           pic1width={550}
           pic1height={700}
@@ -70,12 +74,12 @@ export default async function Home() {
         />
         <TwoLayoutSection
           pic1src={collectionImages[2].src}
-          pic1title="KHÁM PHÁ BỘ ẢNH"
-          pic1titleButton="WEEDING"
+          pic1title={t('KHÁM PHÁ BỘ ẢNH')}
+          pic1titleButton={t('WEDDING')}
           pic1ButtonLink={categoryHref('wedding', publicCategorySlugs)}
           pic2src={collectionImages[4].src}
-          pic2title="KHÁM PHÁ BỘ ẢNH"
-          pic2titleButton="NÀNG THƠ"
+          pic2title={t('KHÁM PHÁ BỘ ẢNH')}
+          pic2titleButton={t('NÀNG THƠ')}
           pic2ButtonLink={categoryHref('cong-chua', publicCategorySlugs)}
           pic1width={550}
           pic1height={800}
@@ -87,7 +91,7 @@ export default async function Home() {
       </div>
       <AnimatedContent direction="horizontal" distance={500} reverse={true} duration={1.5}>
         <DividerWithText
-          text="FEATURED"
+          text={t('FEATURED')}
           textClassName="text-[#cccccc] text-sm"
           className="mt-6 px-6 sm:mt-8 md:mt-10 md:px-16"
         />
@@ -95,8 +99,8 @@ export default async function Home() {
       <AnimatedContent distance={200} direction="vertical" duration={1.5}>
         <OneLayoutSection
           imgSrc={collectionImages[5].src}
-          title="READY TO SHOOT"
-          titleButton="BOOKING NOW"
+          title={t('READY TO SHOOT')}
+          titleButton={t('BOOKING NOW')}
           buttonLink="/lien-he#ho-tro-nhanh"
         />
       </AnimatedContent>

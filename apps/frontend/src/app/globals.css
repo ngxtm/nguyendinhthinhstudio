@@ -143,3 +143,10 @@ body {
 .scrollbar-hide::-webkit-scrollbar {
   display: none; /* Chrome, Safari and Opera */
 }
+[data-language-switcher] {
+  isolation: isolate;
+}
+
+body:has(.pswp) [data-language-switcher] {
+  display: none;
+}

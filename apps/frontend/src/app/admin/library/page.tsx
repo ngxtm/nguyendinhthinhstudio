@@ -113,7 +113,7 @@ export default function LibrarySettingsPage() {
               value={branding.name}
               onChange={(e) => setBranding({ ...branding, name: e.target.value })}
               className="input"
-              placeholder="NDT Studio"
+              placeholder="NDTStudio"
             />
           </Field>
           <Field label="Khẩu hiệu">

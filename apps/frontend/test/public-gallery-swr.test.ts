@@ -34,18 +34,18 @@ test('gallery page keys stop after the API reports no more cursor pages', async 
     pagination: { hasMore: false, nextCursor: null, limit: 8 }
   })
 
-  assert.deepEqual(first, ['gallery-albums', 'nu', 1, null])
-  assert.deepEqual(second, ['gallery-albums', 'nu', 1, 'cursor-2'])
+  assert.deepEqual(first, ['gallery-albums', 'nu', 1, null, 'vi'])
+  assert.deepEqual(second, ['gallery-albums', 'nu', 1, 'cursor-2', 'vi'])
   assert.equal(end, null)
 
   const pageTwoKey = getGalleryPageKey('nu', 2)
-  assert.deepEqual(pageTwoKey(0, null), ['gallery-albums', 'nu', 2, null])
+  assert.deepEqual(pageTwoKey(0, null), ['gallery-albums', 'nu', 2, null, 'vi'])
   assert.deepEqual(
     pageTwoKey(1, {
       data: [album('page-2-album')],
       pagination: { hasMore: true, nextCursor: 'cursor-3', limit: 8 }
     }),
-    ['gallery-albums', 'nu', 2, 'cursor-3']
+    ['gallery-albums', 'nu', 2, 'cursor-3', 'vi']
   )
 })
 
@@ -56,7 +56,7 @@ test('tag page keys advance by the API next offset', async () => {
   const { getTagPageKey } = await import(modulePath.href)
   const getKey = getTagPageKey('nang-tho', 20)
 
-  assert.deepEqual(getKey(0, null), ['tag-albums', 'nang-tho', 20, 0])
+  assert.deepEqual(getKey(0, null), ['tag-albums', 'nang-tho', 20, 0, 'vi'])
   assert.deepEqual(
     getKey(1, {
       tag: { id: 'tag-1', name: 'Nàng thơ', slug: 'nang-tho' },
@@ -70,7 +70,7 @@ test('tag page keys advance by the API next offset', async () => {
         totalFallback: 0
       }
     }),
-    ['tag-albums', 'nang-tho', 20, 20]
+    ['tag-albums', 'nang-tho', 20, 20, 'vi']
   )
 })
 
@@ -134,8 +134,9 @@ test('album detail image page keys advance by cursor and stop after the final ba
     pagination: { hasMore: false, nextCursor: null, limit: 8 }
   }
 
-  assert.deepEqual(getKey(0, null), ['album-images', 'album-1', null])
-  assert.deepEqual(getKey(1, firstPage), ['album-images', 'album-1', 'cursor-3'])
+  assert.deepEqual(getKey(0, null), ['album-images', 'album-1', null, 'vi'])
+  assert.deepEqual(getKey(1, firstPage), ['album-images', 'album-1', 'cursor-3', 'vi'])
+  assert.deepEqual(getAlbumImagePageKey('album-1', 'ru')(0, null), ['album-images', 'album-1', null, 'ru'])
   assert.equal(getKey(2, secondPage), null)
   assert.deepEqual(
     mergeAlbumImagePages([firstPage, secondPage]).map((image: Album) => image.id),

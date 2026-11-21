@@ -40,7 +40,7 @@ test('marks only pages beyond the current catalog as not found, except an empty 
 })
 
 test('adds a page suffix without repeating the brand title', () => {
-  assert.equal(addGalleryPageToTitle('Thư viện ảnh NDT Studio', 1), 'Thư viện ảnh NDT Studio')
-  assert.equal(addGalleryPageToTitle('Thư viện ảnh NDT Studio', 2), 'Thư viện ảnh NDT Studio - Trang 2')
-  assert.equal(addGalleryPageToTitle('Beauty | Thư viện ảnh NDT Studio', 3), 'Beauty | Thư viện ảnh NDT Studio - Trang 3')
+  assert.equal(addGalleryPageToTitle('Thư viện ảnh NDTStudio', 1), 'Thư viện ảnh NDTStudio')
+  assert.equal(addGalleryPageToTitle('Thư viện ảnh NDTStudio', 2), 'Thư viện ảnh NDTStudio - Trang 2')
+  assert.equal(addGalleryPageToTitle('Beauty | Thư viện ảnh NDTStudio', 3), 'Beauty | Thư viện ảnh NDTStudio - Trang 3')
 })

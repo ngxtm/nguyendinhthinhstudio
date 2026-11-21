@@ -4,6 +4,8 @@
  */
 
 import { apiClient, adminApiClient } from './client'
+import type { PublicLocale } from '@ndt/types'
+import { withApiLocale } from '../i18n/locale'
 
 export interface Album {
   id: string
@@ -201,7 +203,7 @@ export function normalizeAlbumCategories(categories?: unknown[]): AlbumCategory[
  */
 export async function listAlbums(
   params?: QueryAlbumsParams,
-  options?: { signal?: AbortSignal; admin?: boolean }
+  options?: { signal?: AbortSignal; admin?: boolean; locale?: PublicLocale }
 ): Promise<PaginatedResponse<Album>> {
   const searchParams = new URLSearchParams()
 
@@ -216,7 +218,8 @@ export async function listAlbums(
   const query = searchParams.toString()
   const client = options?.admin ? adminApiClient : apiClient
   const endpoint = options?.admin ? '/albums/admin' : '/albums'
-  return client<PaginatedResponse<Album>>(`${endpoint}${query ? `?${query}` : ''}`, {
+  const path = `${endpoint}${query ? `?${query}` : ''}`
+  return client<PaginatedResponse<Album>>(withApiLocale(path, options?.admin ? undefined : options?.locale), {
     signal: options?.signal
   })
 }
@@ -229,9 +232,9 @@ export function adminAlbumBySlugEndpoint(slug: string): string {
   return `/albums/admin/slug/${encodeURIComponent(slug)}`
 }
 
-export async function getAlbum(slug: string, admin = false): Promise<Album> {
+export async function getAlbum(slug: string, admin = false, locale?: PublicLocale): Promise<Album> {
   const path = admin ? adminAlbumBySlugEndpoint(slug) : `/albums/${encodeURIComponent(slug)}`
-  return (admin ? adminApiClient : apiClient)<Album>(path)
+  return (admin ? adminApiClient : apiClient)<Album>(withApiLocale(path, admin ? undefined : locale))
 }
 
 /**
@@ -247,8 +250,8 @@ export async function incrementAlbumView(slug: string): Promise<void> {
 /**
  * Get related albums
  */
-export async function getRelatedAlbums(slug: string): Promise<Album[]> {
-  return apiClient<Album[]>(`/albums/${encodeURIComponent(slug)}/related`)
+export async function getRelatedAlbums(slug: string, locale?: PublicLocale): Promise<Album[]> {
+  return apiClient<Album[]>(withApiLocale(`/albums/${encodeURIComponent(slug)}/related`, locale))
 }
 
 export async function getAlbumDashboardStats(): Promise<AlbumDashboardStats> {

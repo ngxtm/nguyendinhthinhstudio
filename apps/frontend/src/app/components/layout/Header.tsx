@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import SocialLinks from '../common/SocialLinks'
 import { useState } from 'react'
+import { useLocalization } from '@/lib/i18n/client'
 import { ChevronDown, Menu, X } from 'lucide-react'
 import { MdArrowDropDown } from 'react-icons/md'
 import { buildPublicNavigation, type PublicNavigationItem } from '@/lib/public-navigation'
@@ -41,6 +42,7 @@ const Header: React.FC<HeaderProps> = ({
   showSocialLinks = true,
   navigationItems = buildPublicNavigation([])
 }) => {
+  const { t } = useLocalization()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null)
   const [activeSubDropdown, setActiveSubDropdown] = useState<string | null>(null)
@@ -199,6 +201,8 @@ const Header: React.FC<HeaderProps> = ({
         <div className="md:hidden">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? t('Đóng menu') : t('Mở menu')}
+            aria-expanded={mobileMenuOpen}
             className="flex items-center justify-center rounded p-2 text-white transition-all duration-300 ease-in-out hover:bg-gray-600"
           >
             <div className="transition-transform duration-300 ease-in-out">
@@ -232,7 +236,7 @@ const Header: React.FC<HeaderProps> = ({
                     <button
                       onClick={() => handleDropdownToggle(item.label)}
                       className="flex max-h-fit items-center justify-center text-white transition-colors hover:text-gray-300"
-                      aria-label={`Toggle ${item.label} submenu`}
+                      aria-label={t('Mở hoặc đóng mục {name}', { name: item.label })}
                     >
                       <ChevronDown
                         className={`h-4 w-4 transition-transform duration-300 ease-in-out ${activeDropdown === item.label ? 'rotate-180' : ''}`}
@@ -261,7 +265,7 @@ const Header: React.FC<HeaderProps> = ({
                               <button
                                 onClick={() => handleSubDropdownToggle(child.label)}
                                 className="p-1 text-gray-300 transition-colors hover:text-white"
-                                aria-label={`Toggle ${child.label} submenu`}
+                                aria-label={t('Mở hoặc đóng mục {name}', { name: child.label })}
                               >
                                 <ChevronDown
                                   className={`h-4 w-4 transition-transform duration-300 ease-in-out ${activeSubDropdown === child.label ? 'rotate-180' : ''}`}

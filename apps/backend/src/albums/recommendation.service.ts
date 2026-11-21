@@ -1,3 +1,5 @@
+import type { PublicLocale } from '@ndt/types';
+import { localizePublicAlbums } from '../content-translations/public-content';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImagePresenterService } from '../images/image-presenter.service';
@@ -52,13 +54,13 @@ export class RecommendationService {
    * The public page renders the first eight items; extra items preserve the
    * existing twelve-item API response for other consumers.
    */
-  async getRelatedAlbums(albumSlug: string, limit: number = 12) {
+  async getRelatedAlbums(albumSlug: string, limit: number = 12, locale: PublicLocale = 'vi') {
     const rotationKey = this.getRotationKey();
     const cacheKey = `${albumSlug}:${rotationKey}:${limit}`;
     const cached = this.cache.get(cacheKey);
 
     if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {
-      return cached.data;
+      return localizePublicAlbums(this.prisma, locale, cached.data);
     }
 
     const currentAlbum = await this.prisma.album.findUnique({
@@ -94,7 +96,7 @@ export class RecommendationService {
 
     this.cache.set(cacheKey, { data: result, timestamp: Date.now() });
 
-    return result;
+    return localizePublicAlbums(this.prisma, locale, result);
   }
 
   private buildRecommendations(

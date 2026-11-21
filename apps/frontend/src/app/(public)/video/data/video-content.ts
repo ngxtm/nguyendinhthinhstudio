@@ -1,4 +1,5 @@
 import { TikTokContent } from '../types';
+import { sourceText, type Translate } from '@/lib/i18n/messages';
 
 export const videoContentData: TikTokContent[] = [
   {
@@ -118,7 +119,7 @@ export const getTypeSectionTitle = (customType: string) => {
 };
 
 // Helper function để lấy description cho mỗi custom type
-export const getTypeDescription = (customType: string) => {
+export const getTypeDescription = (customType: string, t: Translate = sourceText) => {
   const descriptionMap: { [key: string]: string } = {
     'video1': 'Video BTS là Video hậu trường kèm theo buổi chụp ảnh. Không tốn thêm thời gian nhưng lại có thêm những khoảnh khắc đáng sau bộ ảnh hoàn hảng, đẹp đẽ.',
     'video2': 'Video hướng dẫn và chia sẻ kinh nghiệm tạo dáng, chụp ảnh và các kỹ thuật khác trong studio.',
@@ -129,6 +130,6 @@ export const getTypeDescription = (customType: string) => {
     'tutorial': 'Hướng dẫn và chia sẻ kiến thức về nhiếp ảnh và tạo dáng.'
   };
   
-  return descriptionMap[customType.toLowerCase()] || 
-    `Khám phá bộ sưu tập ${customType} với những nội dung đặc sắc và hấp dẫn.`;
+  const description = descriptionMap[customType.toLowerCase()];
+  return description ? t(description) : t('Khám phá bộ sưu tập {type} với những nội dung đặc sắc và hấp dẫn.', { type: customType });
 };

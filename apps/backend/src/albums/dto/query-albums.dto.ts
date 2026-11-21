@@ -9,7 +9,9 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class QueryAlbumsDto {
+import { LocalizableQuery } from '../../content-translations/content-locale';
+
+export class QueryAlbumsDto extends LocalizableQuery {
   @ApiProperty({
     example: 'published',
     description: 'Filter by status',

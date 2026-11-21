@@ -135,7 +135,7 @@ async function fixture() {
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.end(
-      '<!doctype html><html lang="vi"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kiểm thử bảng giá NDT Studio</title><link rel="stylesheet" href="/style.css"></head><body style="background:#f9fafb"><div id="root"></div><script src="/bundle.js"></script></body></html>'
+      '<!doctype html><html lang="vi"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kiểm thử bảng giá NDTStudio</title><link rel="stylesheet" href="/style.css"></head><body style="background:#f9fafb"><div id="root"></div><script src="/bundle.js"></script></body></html>'
     )
   })
   await new Promise(resolve => server.listen(process.argv.includes('--serve') ? 4329 : 0, '127.0.0.1', resolve))

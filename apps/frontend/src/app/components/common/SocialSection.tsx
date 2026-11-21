@@ -1,9 +1,11 @@
 'use client'
 
+import { useLocalization } from '@/lib/i18n/client'
 import Link from 'next/link'
 import { FaFacebook, FaInstagram, FaTiktok } from 'react-icons/fa'
 
 export default function SocialSection() {
+  const { t } = useLocalization()
   // Keep these links unchanged until the business account set is confirmed.
   const socialLinks = [
     {
@@ -22,7 +24,7 @@ export default function SocialSection() {
 
   return (
     <div className="pb-10">
-      <p className="font-semibold text-lg md:text-2xl text-center">Theo dõi chúng tôi thêm tại mạng xã hội</p>
+      <p className="font-semibold text-lg md:text-2xl text-center">{t('Theo dõi chúng tôi thêm tại mạng xã hội')}</p>
       <div className="flex justify-center items-center gap-4 mt-4">
         {socialLinks.map(link => (
           <Link

@@ -1,3 +1,6 @@
+'use client'
+
+import { useLocalization } from '@/lib/i18n/client'
 import DividerWithText from '@/app/components/common/DividerWithText'
 import { FaRegCheckCircle } from 'react-icons/fa'
 import { IoMdCloseCircleOutline } from 'react-icons/io'
@@ -39,13 +42,14 @@ interface PricingModelProps {
 }
 
 export default function PricingModel({ pricingPackages }: Readonly<PricingModelProps>) {
+  const { t } = useLocalization()
   if (pricingPackages.length === 0) return <EmptyPricing />
   return (
     <>
       {pricingPackages?.map(item => (
         <div key={item.id} className="space-y-6">
           <DividerWithText
-            text="NGUYỄN ĐÌNH THỊNH STUDIO"
+            text="NDTStudio"
             textClassName="text-[#888888] dark:text-neutral-400 text-sm md:text-base"
             className="px-1.5"
           />
@@ -60,12 +64,12 @@ export default function PricingModel({ pricingPackages }: Readonly<PricingModelP
                 <div
                   className={`absolute top-3 z-20 rotate-45 bg-white px-14 py-1 text-xs text-[11px] font-bold text-neutral-600 md:top-5 md:px-16 md:text-[14px] dark:bg-neutral-950 dark:text-neutral-300 ${item.angleLable === 'PRIVATE' ? '-right-15' : '-right-13'} `}
                 >
-                  {item.angleLable}
+                  {t(item.angleLable)}
                 </div>
 
                 <div className="text-center">
-                  <p className="mt-7 mb-0 text-xl font-bold md:text-2xl">{item.title}</p>
-                  <h3 className="mb-0 text-5xl font-bold md:text-7xl">{item.type}</h3>
+                  <p className="mt-7 mb-0 text-xl font-bold md:text-2xl">{t(item.title)}</p>
+                  <h3 className="mb-0 text-5xl font-bold md:text-7xl">{t(item.type)}</h3>
                 </div>
 
                 <div className="z-20 mb-0 flex flex-col items-center">
@@ -77,14 +81,14 @@ export default function PricingModel({ pricingPackages }: Readonly<PricingModelP
                         ) : (
                           <IoMdCloseCircleOutline className="h-4 w-4 text-black md:h-[21px] md:w-[21px] dark:text-neutral-100" />
                         )}
-                        {service.content}
+                        {t(service.content)}
                       </p>
                     </div>
                   ))}
                 </div>
 
                 <p className="z-20 mt-2 px-2 py-2 text-center text-xs font-semibold text-[#888888] md:px-10 md:py-4 md:text-base dark:text-neutral-400">
-                  {item.subContent}
+                  {t(item.subContent)}
                 </p>
               </div>
             </div>
@@ -98,35 +102,35 @@ export default function PricingModel({ pricingPackages }: Readonly<PricingModelP
                 {/* Label chéo góc */}
                 {card.angleLable && (
                   <div className="absolute top-5 -right-17 z-20 rotate-45 bg-[#d8d8d8] px-16 py-1 text-xs text-[10px] font-bold text-[#585858] dark:bg-neutral-800 dark:text-neutral-300">
-                    {card.angleLable}
+                    {t(card.angleLable)}
                   </div>
                 )}
                 <div className="flex-1 space-y-8 px-6 py-4">
                   <div>
-                    <h4 className="pt-4 text-2xl font-bold">{card.title}</h4>
+                    <h4 className="pt-4 text-2xl font-bold">{t(card.title)}</h4>
                     <p className={`gap-0.5 text-7xl font-bold ${card.angleLable ? 'gold-sparkle' : ''}`}>
                       {priceFormatter.format(card.price)}{' '}
-                      <span className="-ml-5 text-sm">k{card.isPerPerson ? '/người' : ''}</span>{' '}
+                      <span className="-ml-5 text-sm">k{card.isPerPerson ? t('/người') : ''}</span>{' '}
                     </p>
                   </div>
                   <div>
                     {card.services.map(service => (
                       <div key={service.id} className="text-center">
                         <p className="text-sm font-bold text-[#585858] md:text-[15px] dark:text-neutral-300">
-                          {service.content}
+                          {t(service.content)}
                         </p>
                       </div>
                     ))}
                   </div>
                   <p className="text-sm font-bold text-neutral-600 md:text-[15px] dark:text-neutral-400">
-                    {card.subContent}
+                    {card.subContent && t(card.subContent)}
                   </p>
                 </div>
                 <Link
                   href="/lien-he#ho-tro-nhanh"
                   className="block w-full bg-[#cccccc] py-4 text-center font-semibold text-[#585858] transition-colors hover:bg-neutral-700 hover:text-white dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
                 >
-                  Đặt lịch
+                  {t('Đặt lịch')}
                 </Link>
               </div>
             ))}

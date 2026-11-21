@@ -1,5 +1,7 @@
 import { adminApiClient, publicApiClient } from './client'
 import type { Image } from './albums'
+import type { PublicLocale } from '@ndt/types'
+import { withApiLocale } from '../i18n/locale'
 
 export interface HomepageCollectionAlbum {
   id: string
@@ -21,8 +23,8 @@ export interface HomepageCollectionSearchResult {
   pagination: { page: number; hasMore: boolean }
 }
 
-export function getHomepageCollection(): Promise<{ albums: HomepageCollectionAlbum[] }> {
-  return publicApiClient('/homepage-collection', { next: { revalidate: 60 } })
+export function getHomepageCollection(locale?: PublicLocale): Promise<{ albums: HomepageCollectionAlbum[] }> {
+  return publicApiClient(withApiLocale('/homepage-collection', locale), { next: { revalidate: 60 } })
 }
 
 export function getHomepageCollectionConfiguration(signal?: AbortSignal): Promise<HomepageCollectionConfiguration> {

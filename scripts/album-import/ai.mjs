@@ -30,7 +30,7 @@ export function buildVisionMessages({ album, catalog, namingContext = {} }) {
         {
             type: 'text',
             text: JSON.stringify({
-                task: 'Analyze this NDT Studio photo album and return the required JSON object.',
+                task: 'Analyze this NDTStudio photo album and return the required JSON object.',
                 albumId: album.id,
                 catalog: compactCatalog(catalog),
                 images: safeImages,
@@ -71,7 +71,7 @@ export function buildGroupingMessages({ images }) {
         {
             type: 'text',
             text: JSON.stringify({
-                task: 'Group these adjacent NDT Studio thumbnails into coherent photoshoots.',
+                task: 'Group these adjacent NDTStudio thumbnails into coherent photoshoots.',
                 images: images.map((image, position) => ({
                     id: image.id,
                     position,

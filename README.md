@@ -1,10 +1,10 @@
-# Nguyễn Đình Thịnh Studio
+# NDTStudio
 
 **Website và hệ thống quản trị cho studio nhiếp ảnh tại Nha Trang.**
 
 [Website](https://ndtstudio.com.vn/) · [Thư viện ảnh](https://ndtstudio.com.vn/thu-vien) · [Bảng giá](https://ndtstudio.com.vn/bang-gia) · [Liên hệ](https://ndtstudio.com.vn/lien-he)
 
-[![Trang chủ NDT Studio với bộ ảnh chân dung bên hồ sen](./docs/readme/studio-homepage.png)](https://ndtstudio.com.vn/)
+[![Trang chủ NDTStudio với bộ ảnh chân dung bên hồ sen](./docs/readme/studio-homepage.png)](https://ndtstudio.com.vn/)
 
 ## Giới thiệu
 

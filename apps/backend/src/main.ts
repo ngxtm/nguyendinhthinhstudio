@@ -48,9 +48,9 @@ async function bootstrap() {
   // Swagger configuration (disabled in production)
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
-      .setTitle('NDT Studio Gallery API')
+      .setTitle('NDTStudio Gallery API')
       .setDescription(
-        'Backend API for NDT Studio Gallery - Albums, Images, and Authentication',
+        'Backend API for NDTStudio Gallery - Albums, Images, and Authentication',
       )
       .setVersion('1.0')
       .addBearerAuth(

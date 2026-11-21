@@ -33,7 +33,7 @@ export default function AdminLoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
       <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-xl bg-white p-8 shadow">
         <div>
-          <h1 className="text-2xl font-semibold">NDT Studio Quản trị</h1>
+          <h1 className="text-2xl font-semibold">NDTStudio Quản trị</h1>
           <p className="mt-1 text-sm text-gray-500">Đăng nhập bằng tài khoản quản trị Supabase.</p>
         </div>
         <label className="block text-sm">Địa chỉ email<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>

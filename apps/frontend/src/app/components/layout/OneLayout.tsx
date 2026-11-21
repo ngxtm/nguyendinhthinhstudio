@@ -1,5 +1,6 @@
 'use client'
 
+import { useLocalization } from '@/lib/i18n/client'
 import Image, { StaticImageData } from 'next/image'
 import Link from 'next/link'
 import useHoverEffect from '@/app/hooks/useHoverEffect'
@@ -13,6 +14,7 @@ interface OneLayoutSectionProps {
 }
 
 export default function OneLayoutSection({ imgSrc, title, titleButton, buttonLink = '#', priority = false }: Readonly<OneLayoutSectionProps>) {
+  const { t } = useLocalization()
   const hoverEffect = useHoverEffect({
     enableScale: true,
     enableShadow: true,
@@ -24,7 +26,7 @@ export default function OneLayoutSection({ imgSrc, title, titleButton, buttonLin
       <div className="relative h-[600px] w-full max-w-[270px] overflow-hidden sm:h-[515px] sm:max-w-[387px] md:h-[670px] md:max-w-[550px]">
         <Image
           src={imgSrc}
-          alt="One Layout Picture"
+          alt={t('One Layout Picture')}
           fill
           className="object-cover"
           priority={priority}

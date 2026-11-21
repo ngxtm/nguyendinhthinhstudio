@@ -106,7 +106,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         >
           <div className="flex shrink-0 items-center justify-between px-6 py-5 lg:py-6">
             <Link href="/admin" className="text-2xl font-bold text-gray-900" onClick={closeSidebar}>
-              NDT Studio <span className="text-amber-400">Quản trị</span>
+              NDTStudio <span className="text-amber-400">Quản trị</span>
             </Link>
             <button
               type="button"
@@ -183,7 +183,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               <Menu size={22} />
             </button>
             <Link href="/admin" className="text-lg font-semibold text-gray-900">
-              NDT Studio Quản trị
+              NDTStudio Quản trị
             </Link>
             <span className="w-9" aria-hidden="true" />
           </header>

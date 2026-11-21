@@ -1,4 +1,5 @@
 'use client'
+import { useLocalization } from '@/lib/i18n/client'
 import { MdArrowDropDown } from 'react-icons/md'
 
 interface Category {
@@ -20,6 +21,7 @@ export default function ServiceCategories({
   onToggleAccordion,
   borderDisabled = false
 }: Readonly<ServiceCategoriesProps>) {
+  const { t } = useLocalization()
   return (
     <>
       {categories.map(category => (
@@ -29,6 +31,7 @@ export default function ServiceCategories({
         >
           <button
             onClick={() => onToggleAccordion(category.id)}
+            aria-expanded={openAccordions.has(category.id)}
             className={`flex w-full items-center justify-between px-2 py-2.5 text-left transition-colors duration-200 ${
               openAccordions.has(category.id) ? 'border-none' : ''
             }`}
@@ -41,7 +44,7 @@ export default function ServiceCategories({
               >
                 <MdArrowDropDown />
               </span>
-              {category.title}
+              {t(category.title)}
             </span>
           </button>
 
@@ -53,7 +56,7 @@ export default function ServiceCategories({
             <div className="px-4 pt-4 pb-6">
               {category.description ? (
                 <div className="leading-relaxed whitespace-pre-line text-gray-600 dark:text-gray-300">
-                  {category.description.split('\n').map(line => {
+                  {t(category.description).split('\n').map(line => {
                     const trimmedLine = line.trim()
                     if (trimmedLine.startsWith('•')) {
                       return (
@@ -64,8 +67,8 @@ export default function ServiceCategories({
                       )
                     }
 
-                    if (line.includes('XEM THÊM')) {
-                      const parts = line.split('XEM THÊM')
+                    if (line.includes('{contactLink}')) {
+                      const parts = line.split('{contactLink}')
                       return (
                         <div key={line}>
                           {parts[0]}
@@ -73,7 +76,7 @@ export default function ServiceCategories({
                             href="/lien-he#ho-tro-nhanh"
                             className="inline-flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400 underline transition-colors hover:text-blue-800 dark:hover:text-blue-300"
                           >
-                            XEM THÊM
+                            {t('XEM THÊM')}
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path
                                 strokeLinecap="round"
@@ -93,9 +96,9 @@ export default function ServiceCategories({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <p className="text-gray-600 dark:text-gray-300">Nội dung chi tiết cho {category.title} sẽ được cập nhật sớm.</p>
+                  <p className="text-gray-600 dark:text-gray-300">{t('Nội dung chi tiết cho {name} sẽ được cập nhật sớm.', { name: t(category.title) })}</p>
                   <div className="flex flex-wrap gap-2">
-                    <span className="rounded-full bg-gray-200 dark:bg-gray-800 px-3 py-1 text-sm text-gray-700 dark:text-gray-200">Đang cập nhật</span>
+                    <span className="rounded-full bg-gray-200 dark:bg-gray-800 px-3 py-1 text-sm text-gray-700 dark:text-gray-200">{t('Đang cập nhật')}</span>
                   </div>
                 </div>
               )}

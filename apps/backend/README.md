@@ -1,6 +1,6 @@
-# NDT Studio Backend - Gallery API
+# NDTStudio Backend - Gallery API
 
-Backend API for NDT Studio photo gallery with album management, image uploads via Cloudflare Images, and smart recommendation system.
+Backend API for NDTStudio photo gallery with album management, image uploads via Cloudflare Images, and smart recommendation system.
 
 ## 🚀 Quick Start
 
@@ -145,7 +145,7 @@ npm run start:prod
 
 ## 📄 License
 
-Private - NDT Studio
+Private - NDTStudio
 
 ---
 

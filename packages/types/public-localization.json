@@ -1,0 +1,15 @@
+{
+  "locales": {
+    "vi": { "name": "Tiếng Việt", "label": "VI", "flag": "vn", "openGraph": "vi_VN" },
+    "en": { "name": "English", "label": "EN", "flag": "gb", "openGraph": "en_GB" },
+    "ru": { "name": "Русский", "label": "RU", "flag": "ru", "openGraph": "ru_RU" },
+    "zh-Hans": { "name": "简体中文", "label": "简中", "flag": "cn", "openGraph": "zh_CN" },
+    "zh-Hant": { "name": "繁體中文", "label": "繁中", "flag": "tw", "openGraph": "zh_TW" }
+  },
+  "fields": {
+    "albums": ["title", "description", "metaTitle", "metaDescription"],
+    "categories": ["name", "description"],
+    "tags": ["name", "description"],
+    "images": ["altText"]
+  }
+}

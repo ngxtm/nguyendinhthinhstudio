@@ -4,7 +4,12 @@ import localFont from 'next/font/local'
 import Script from 'next/script'
 import './globals.css'
 import { businessProfile, createBusinessEntitySchema } from '@/config/business'
-import { DEFAULT_SOCIAL_IMAGE, SITE_URL } from '@/lib/seo'
+import { DEFAULT_SOCIAL_IMAGE, SITE_URL, serializeStructuredData } from '@/lib/seo'
+import { STUDIO_LOGO, STUDIO_NAME } from '@/config/brand'
+import { localeDetails } from '@/lib/i18n/locale'
+import { getPublicLocalization, getSiteRequest } from '@/lib/i18n/server'
+import { LocalizationProvider } from '@/lib/i18n/client'
+import LanguageSwitcher from './components/common/LanguageSwitcher'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -34,80 +39,85 @@ const montserrat = Montserrat({
   weight: ['100', '200', '300', '400', '500', '600', '700', '800', '900']
 })
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: 'NDT Studio - Nhiếp ảnh chuyên nghiệp',
-    template: '%s | NDT Studio'
-  },
-  icons: {
-    icon: '/favicon.jpg'
-  },
-  description:
-    'NDT Studio - Studio chụp ảnh chuyên nghiệp tại Việt Nam. Chuyên chụp ảnh cưới, ảnh gia đình, beauty, couple với phong cách nghệ thuật độc đáo. Đội ngũ nhiếp ảnh giàu kinh nghiệm, trang thiết bị hiện đại.',
-  keywords: [
-    'chụp ảnh',
-    'nhiếp ảnh',
-    'studio',
-    'NDT Studio',
-    'ảnh cưới',
-    'ảnh gia đình',
-    'beauty photography',
-    'couple photography',
-    'chụp ảnh chuyên nghiệp',
-    'studio chụp ảnh',
-    'nha trang',
-    'ảnh coupe',
-    'chụp ảnh kỷ yếu'
-  ].join(', '),
-  authors: [{ name: 'NDT Studio' }],
-  creator: 'NDT Studio',
-  publisher: 'NDT Studio',
-  formatDetection: {
-    email: false,
-    address: true,
-    telephone: true
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'vi_VN',
-    url: SITE_URL,
-    siteName: 'NDT Studio',
-    title: 'NDT Studio - Nhiếp ảnh chuyên nghiệp',
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getPublicLocalization()
+  const title = t('NDTStudio - Nhiếp ảnh chuyên nghiệp')
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: title,
+      template: `%s | ${STUDIO_NAME}`
+    },
+    icons: {
+      icon: '/favicon.jpg'
+    },
     description:
-      'Studio chụp ảnh chuyên nghiệp tại Nha Trang. Chuyên chụp ảnh cưới, ảnh gia đình, beauty, couple với phong cách nghệ thuật độc đáo.',
-    images: [
-      {
-        url: DEFAULT_SOCIAL_IMAGE,
-        alt: 'NDT Studio'
-      }
-    ]
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'NDT Studio - Nhiếp ảnh chuyên nghiệp',
-    description: 'Studio chụp ảnh chuyên nghiệp tại Việt Nam. Chuyên chụp ảnh cưới, ảnh gia đình, beauty, couple.',
-    creator: '@ndtstudio',
-    images: [DEFAULT_SOCIAL_IMAGE]
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+      t('NDTStudio - Studio chụp ảnh chuyên nghiệp tại Việt Nam. Chuyên chụp ảnh cưới, ảnh gia đình, beauty, couple với phong cách nghệ thuật độc đáo. Đội ngũ nhiếp ảnh giàu kinh nghiệm, trang thiết bị hiện đại.'),
+    keywords: [
+      'chụp ảnh',
+      'nhiếp ảnh',
+      'studio',
+      'NDTStudio',
+      'ảnh cưới',
+      'ảnh gia đình',
+      'beauty photography',
+      'couple photography',
+      'chụp ảnh chuyên nghiệp',
+      'studio chụp ảnh',
+      'nha trang',
+      'ảnh coupe',
+      'chụp ảnh kỷ yếu'
+    ].map(keyword => t(keyword)).join(', '),
+    authors: [{ name: STUDIO_NAME }],
+    creator: STUDIO_NAME,
+    publisher: STUDIO_NAME,
+    formatDetection: {
+      email: false,
+      address: true,
+      telephone: true
+    },
+    openGraph: {
+      type: 'website',
+      locale: localeDetails[locale].openGraph,
+      url: SITE_URL,
+      siteName: STUDIO_NAME,
+      title,
+      description:
+        t('Studio chụp ảnh chuyên nghiệp tại Nha Trang. Chuyên chụp ảnh cưới, ảnh gia đình, beauty, couple với phong cách nghệ thuật độc đáo.'),
+      images: [
+        {
+          url: DEFAULT_SOCIAL_IMAGE,
+          alt: STUDIO_NAME
+        }
+      ]
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description: t('Studio chụp ảnh chuyên nghiệp tại Việt Nam. Chuyên chụp ảnh cưới, ảnh gia đình, beauty, couple.'),
+      creator: '@ndtstudio',
+      images: [DEFAULT_SOCIAL_IMAGE]
+    },
+    robots: {
       index: true,
       follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1
+      }
     }
   }
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const [{ admin }, { locale, messages, t }] = await Promise.all([getSiteRequest(), getPublicLocalization()])
   // JSON-LD for Organization
   const organizationJsonLd = {
     ...createBusinessEntitySchema({
@@ -122,21 +132,27 @@ export default function RootLayout({
     '@id': businessProfile.id,
     name: businessProfile.brandName,
     url: SITE_URL,
-    logo: `${SITE_URL}/logo.png`,
-    description: 'Studio chụp ảnh chuyên nghiệp tại Việt Nam'
+    logo: `${SITE_URL}${STUDIO_LOGO}`,
+    description: t('Studio chụp ảnh chuyên nghiệp tại Việt Nam'),
+    inLanguage: locale
   }
 
   return (
-    <html lang="vi" data-scroll-behavior="smooth">
+    <html lang={locale} data-scroll-behavior="smooth">
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${kapakana.variable} ${montserrat.variable} antialiased`}
       >
-        {children}
+        {admin ? children : (
+          <LocalizationProvider locale={locale} messages={messages}>
+            {children}
+            <LanguageSwitcher />
+          </LocalizationProvider>
+        )}
 
         <Script
           id="organization-schema"
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeStructuredData(organizationJsonLd) }}
         />
       </body>
     </html>

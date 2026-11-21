@@ -11,7 +11,7 @@ export const serviceCategories = [
     id: 'art-beauty-fashion',
     title: 'Art - Beauty - Fashion',
     description:
-      'Bảng giá của NDT Studio không được thiết lập dựa trên những tiêu chuẩn cũ mà mọi người thường thấy tại các Studio/Photographer thông thường. Mà việc phân định giá sẽ dựa trên những tiêu chuẩn của các thương hiệu cao cấp toàn cầu.',
+      'Bảng giá của NDTStudio không được thiết lập dựa trên những tiêu chuẩn cũ mà mọi người thường thấy tại các Studio/Photographer thông thường. Mà việc phân định giá sẽ dựa trên những tiêu chuẩn của các thương hiệu cao cấp toàn cầu.',
     isActive: true
   },
   {
@@ -25,21 +25,21 @@ export const serviceCategories = [
     id: 'team-ekip',
     title: 'Team & Ekip',
     description:
-      'Mô hình học viên – pro – master đã không còn phù hợp với NDT Studio. Thay vào đó, chúng tôi sẽ chỉ chọn những người có thời gian làm việc trên 5000 giờ trong từng lĩnh vực để tham gia thực hiện bộ ảnh. Bởi vì chúng tôi là một thương hiệu Việt, không phải là một Photo hay Studio đơn lẻ nên tất cả sản phẩm của chúng tôi đều phải được đảm bảo.',
+      'Mô hình học viên – pro – master đã không còn phù hợp với NDTStudio. Thay vào đó, chúng tôi sẽ chỉ chọn những người có thời gian làm việc trên 5000 giờ trong từng lĩnh vực để tham gia thực hiện bộ ảnh. Bởi vì chúng tôi là một thương hiệu Việt, không phải là một Photo hay Studio đơn lẻ nên tất cả sản phẩm của chúng tôi đều phải được đảm bảo.',
     isActive: true
   },
   {
     id: 'vibe',
     title: 'Vibe',
     description:
-      'Cả ba line: Standard, Premium, VIP. Chất lượng hình ảnh của NDT Studio đều sẽ được đảm bảo tuyệt đối. Sự phân định giá nằm ở VIBE của từng phân khúc và các thiết bị, công nghệ đắt tiền liên quan. Premium đó là Vibe đại minh tinh. Standard đó là Vibe của giới trẻ thần tượng. VIP đó là điều đặc biệt.',
+      'Cả ba line: Standard, Premium, VIP. Chất lượng hình ảnh của NDTStudio đều sẽ được đảm bảo tuyệt đối. Sự phân định giá nằm ở VIBE của từng phân khúc và các thiết bị, công nghệ đắt tiền liên quan. Premium đó là Vibe đại minh tinh. Standard đó là Vibe của giới trẻ thần tượng. VIP đó là điều đặc biệt.',
     isActive: true
   },
   {
     id: 'premium-standard',
     title: 'Premium/Standard',
     description:
-      'Premium và Standard là 2 line chính thức của NDT Studio. Layout của 2 line này có thể đổi cho nhau nhưng sẽ giữ nguyên được những vibe của nhau. Tuy nhiên sẽ có nhiều Layout khó của Premium không thể thực hiện được ở Standard do giới hạn về công nghệ và thiết bị.',
+      'Premium và Standard là 2 line chính thức của NDTStudio. Layout của 2 line này có thể đổi cho nhau nhưng sẽ giữ nguyên được những vibe của nhau. Tuy nhiên sẽ có nhiều Layout khó của Premium không thể thực hiện được ở Standard do giới hạn về công nghệ và thiết bị.',
     isActive: true
   }
 ]
@@ -49,7 +49,7 @@ export const premiumCategories = [
     id: 'mo-rong-1',
     title: 'Mở rộng #1: Sáng tạo',
     description:
-      'Các Layout được mở bán thương mại của gói Premium (các Collection) là các layout được thiết kế bởi Creative Director và Head of Fashion Stylist. Khi được order Layout khác, Premium có thể làm lại theo phong cách NDT Studio Original: Like a Stars.',
+      'Các Layout được mở bán thương mại của gói Premium (các Collection) là các layout được thiết kế bởi Creative Director và Head of Fashion Stylist. Khi được order Layout khác, Premium có thể làm lại theo phong cách NDTStudio Original: Like a Stars.',
     isActive: true
   },
   {
@@ -66,7 +66,7 @@ export const standardCategories = [
     id: 'mo-rong-3',
     title: 'Mở rộng #1: Sáng tạo',
     description:
-      'Các Layout được mở bán thương mại của gói Standard (các Season) là các layout được thiết kế bởi team Creative NDT Studio, mang phong cách trẻ trung, thần tượng.',
+      'Các Layout được mở bán thương mại của gói Standard (các Season) là các layout được thiết kế bởi team Creative NDTStudio, mang phong cách trẻ trung, thần tượng.',
     isActive: true
   },
   {
@@ -192,7 +192,7 @@ const cardDefinitions = [
     id: 'wedding',
     title: 'Bảng Giá Dịch Vụ Ảnh Cưới',
     description:
-      'Đây là bảng giá dành cho các concept Wedding theo phong cách của NDT Studio. Lưu ý, đối với các gói cưới tại NDT Studio, chúng tôi không cung cấp trải nghiệm thử đầm cưới. Chúng tôi chỉ thương mại các Layout Wedding có sẵn.',
+      'Đây là bảng giá dành cho các concept Wedding theo phong cách của NDTStudio. Lưu ý, đối với các gói cưới tại NDTStudio, chúng tôi không cung cấp trải nghiệm thử đầm cưới. Chúng tôi chỉ thương mại các Layout Wedding có sẵn.',
     seeMoreList: weddingList,
     imageSrc: wedding,
     imageAlt: 'Ảnh Demo Cưới',

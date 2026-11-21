@@ -11,7 +11,7 @@ const categoryMarkup = source.match(/\{\/\* Album Topic \*\/\}([\s\S]*?)\{\/\* D
 
 test('public album detail labels the album image count', () => {
   assert.ok(statsMarkup, 'album stats markup must remain present')
-  assert.match(statsMarkup, /<ImageIcon[\s\S]*?\/>\s*Số lượng ảnh trong album:\s*\{album\.imageCount\} ảnh/)
+  assert.match(statsMarkup, /<ImageIcon[\s\S]*?\/>\s*\{t\('Số lượng ảnh trong album: \{count\} ảnh', \{ count: album\.imageCount \}\)\}/)
   assert.doesNotMatch(statsMarkup, /viewCount|lượt xem|<Eye/)
 })
 

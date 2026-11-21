@@ -50,6 +50,7 @@ model Category {
 
   // Relations
   albums AlbumCategory[]
+  translations CategoryTranslation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -98,6 +99,7 @@ model Album {
   tags         AlbumTag[]
   bookings     Booking[]
   categories   AlbumCategory[]
+  translations AlbumTranslation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -155,6 +157,7 @@ model Image {
   album      Album          @relation("AlbumImages", fields: [albumId], references: [id], onDelete: Cascade)
   albumCover Album?         @relation("AlbumCover")
   favorites  UserFavorite[]
+  translations ImageTranslation[]
 
   createdAt DateTime @default(now())
 
@@ -368,12 +371,54 @@ model CloudflareStaticAssetMigration {
 
 // ============ TAGS ============
 
+model AlbumTranslation {
+  albumId String
+  locale String
+  title String?
+  description String?
+  metaTitle String?
+  metaDescription String?
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@id([albumId, locale])
+}
+
+model CategoryTranslation {
+  categoryId String
+  locale String
+  name String?
+  description String?
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, locale])
+}
+
+model TagTranslation {
+  tagId String
+  locale String
+  name String?
+  description String?
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([tagId, locale])
+}
+
+model ImageTranslation {
+  imageId String
+  locale String
+  altText String?
+  image Image @relation(fields: [imageId], references: [id], onDelete: Cascade)
+
+  @@id([imageId, locale])
+}
+
 model Tag {
   id          String     @id @default(uuid())
   name        String     @unique
   slug        String     @unique
   description String?
   albums      AlbumTag[]
+  translations TagTranslation[]
   createdAt   DateTime   @default(now())
 
   @@index([slug])

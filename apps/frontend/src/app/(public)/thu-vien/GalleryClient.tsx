@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Masonry from 'react-masonry-css'
 import useSWRInfinite from 'swr/infinite'
 import { type Album, type PaginatedResponse } from '@/lib/api'
-import { getAlbumImageBatch } from '@/lib/api/images'
+import { useLocalization } from '@/lib/i18n/client'
 import {
   fetchGalleryPage,
   getGalleryPageKey,
@@ -34,16 +34,19 @@ export default function GalleryClient({
   initialPage = initialPagination.page ?? 1,
   basePath = '/thu-vien',
   categorySlug,
-  title = 'Thư Viện Ảnh',
-  description = 'Thư viện ảnh với hơn 1000 concept được cập nhật liên tục và “Ready to Shoot”.'
+  title: categoryTitle,
+  description: categoryDescription
 }: GalleryClientProps) {
+  const { locale, t } = useLocalization()
+  const title = categoryTitle ?? t('Thư Viện Ảnh')
+  const description = categoryDescription ?? t('Thư viện ảnh với hơn 1000 concept được cập nhật liên tục và “Ready to Shoot”.')
   const fallbackData = useMemo<GalleryPage[]>(
     () => [{ data: initialAlbums, pagination: initialPagination }],
     [initialAlbums, initialPagination]
   )
 
   const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<GalleryPage, Error>(
-    getGalleryPageKey(categorySlug, initialPage),
+    getGalleryPageKey(categorySlug, initialPage, locale),
     fetchGalleryPage,
     { ...publicGallerySWRConfig, fallbackData }
   )
@@ -96,9 +99,9 @@ export default function GalleryClient({
             <div className="mt-6 flex justify-center">
               <NavigationLinks
                 links={[
-                  { label: 'Khám Phá', href: '/thu-vien' },
-                  { label: 'Liên Hệ', href: '/lien-he' },
-                  { label: 'Đặt Lịch', href: '/lien-he#ho-tro-nhanh' }
+                  { label: t('Khám Phá'), href: '/thu-vien' },
+                  { label: t('Liên Hệ'), href: '/lien-he' },
+                  { label: t('Đặt Lịch'), href: '/lien-he#ho-tro-nhanh' }
                 ]}
                 linkClassName="font-medium text-neutral-600 dark:text-neutral-300 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100"
                 separatorClassName="text-neutral-300"
@@ -108,7 +111,7 @@ export default function GalleryClient({
               {description}
             </p>
             <DividerWithText
-              text="NGUYEN DINH THINH STUDIO"
+              text="NDTStudio"
               textClassName="text-neutral-400 text-xs sm:text-sm"
               className="mt-4"
             />
@@ -117,7 +120,7 @@ export default function GalleryClient({
 
         {albums.length === 0 ? (
           <div className="py-20 text-center">
-            <p className="text-neutral-500 dark:text-neutral-400">Chưa có album nào trong danh mục này</p>
+            <p className="text-neutral-500 dark:text-neutral-400">{t('Chưa có album nào trong danh mục này')}</p>
           </div>
         ) : (
           <>
@@ -130,13 +133,13 @@ export default function GalleryClient({
                 <AlbumCard key={album.id} album={album} animationDelay={animationDelays.get(album.id) ?? 0} />
               ))}
             </Masonry>
-            <nav className="flex items-center justify-center gap-4 py-10" aria-label="Phân trang thư viện">
+            <nav className="flex items-center justify-center gap-4 py-10" aria-label={t('Phân trang thư viện')}>
               {previousPageHref ? (
                 <Link
                   href={previousPageHref}
                   className="text-sm font-medium text-neutral-600 dark:text-neutral-300 underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline"
                 >
-                  Trang trước
+                  {t('Trang trước')}
                 </Link>
               ) : null}
               {nextPageHref ? (
@@ -144,13 +147,13 @@ export default function GalleryClient({
                   href={nextPageHref}
                   className="text-sm font-medium text-neutral-600 dark:text-neutral-300 underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline"
                 >
-                  Trang tiếp theo
+                  {t('Trang tiếp theo')}
                 </Link>
               ) : null}
             </nav>
             <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
             {error ? (
-              <p className="py-4 text-center text-sm text-red-500">Không thể tải thêm album. Vui lòng thử lại.</p>
+              <p className="py-4 text-center text-sm text-red-500">{t('Không thể tải thêm album. Vui lòng thử lại.')}</p>
             ) : null}
           </>
         )}

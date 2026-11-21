@@ -28,6 +28,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { PublicLocalePipe } from '../content-translations/content-locale';
+import type { PublicLocale } from '@ndt/types';
 
 @ApiTags('albums')
 @Controller('albums')
@@ -91,8 +93,8 @@ export class AlbumsController {
   @ApiOperation({ summary: 'Get album by slug' })
   @ApiResponse({ status: 200, description: 'Album retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Album not found' })
-  findOne(@Param('slug') slug: string) {
-    return this.albumsService.findBySlug(slug);
+  findOne(@Param('slug') slug: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.albumsService.findBySlug(slug, locale);
   }
 
   @Post(':slug/view')
@@ -113,8 +115,8 @@ export class AlbumsController {
     status: 200,
     description: 'Related albums retrieved successfully',
   })
-  getRelated(@Param('slug') slug: string) {
-    return this.recommendationService.getRelatedAlbums(slug, 12);
+  getRelated(@Param('slug') slug: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.recommendationService.getRelatedAlbums(slug, 12, locale);
   }
 
   @Patch(':id')

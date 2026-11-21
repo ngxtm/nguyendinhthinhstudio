@@ -1,6 +1,6 @@
 'use client'
 
-import { Star, Trash2 } from 'lucide-react'
+import { Languages, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import ResponsiveActionMenu, { type ActionMenuPresentation } from './ResponsiveActionMenu'
 
@@ -9,9 +9,10 @@ interface ImageActionMenuProps {
   isCover: boolean
   onSetCover: () => Promise<boolean>
   onDeleteRequest: () => void
+  onTranslate: () => void
 }
 
-export default function ImageActionMenu({ filename, isCover, onSetCover, onDeleteRequest }: ImageActionMenuProps) {
+export default function ImageActionMenu({ filename, isCover, onSetCover, onDeleteRequest, onTranslate }: ImageActionMenuProps) {
   const [open, setOpen] = useState(false)
   const [isActionPending, setIsActionPending] = useState(false)
 
@@ -51,6 +52,16 @@ export default function ImageActionMenu({ filename, isCover, onSetCover, onDelet
         >
           <Star size={18} aria-hidden="true" className={isCover ? 'fill-yellow-500 text-yellow-500' : undefined} />
           {isCover ? 'Đang là ảnh bìa' : 'Đặt làm ảnh bìa'}
+        </button>
+        <button
+          type="button"
+          role={menuItemRole}
+          disabled={isActionPending}
+          onClick={() => { setOpen(false); onTranslate() }}
+          className="flex min-h-12 w-full items-center gap-3 border-t border-gray-100 px-4 text-left text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 md:gap-2 md:px-3"
+        >
+          <Languages size={18} aria-hidden="true" />
+          Bản dịch mô tả ảnh
         </button>
         <button
           type="button"

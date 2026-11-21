@@ -150,8 +150,8 @@ test('sets cover before publish and never sends an album description', async () 
         shootDate: '2025-02-25',
         categoryIds: ['category-1'],
         tagSlugs: ['studio'],
-        metaTitle: 'Dạ Tiệc Đỏ | NDT Studio',
-        metaDescription: 'Bộ ảnh chân dung Dạ Tiệc Đỏ mang phong cách sang trọng tại NDT Studio.',
+        metaTitle: 'Dạ Tiệc Đỏ | NDTStudio',
+        metaDescription: 'Bộ ảnh chân dung Dạ Tiệc Đỏ mang phong cách sang trọng tại NDTStudio.',
         coverFile: 'two.jpg',
         images: [
             {
@@ -207,7 +207,7 @@ test('checkpoints the remote album ID before attempting the first image upload',
         shootDate: '2026-08-02',
         categoryIds: ['category-1'],
         tagSlugs: ['studio'],
-        metaTitle: 'Checkpoint Album | NDT Studio',
+        metaTitle: 'Checkpoint Album | NDTStudio',
         metaDescription: 'Checkpoint test.',
         coverFile: 'one.jpg',
         images: [
@@ -263,7 +263,7 @@ test('clears a stale journal error after publishing successfully', async () => {
         shootDate: '2026-08-02',
         categoryIds: ['category-1'],
         tagSlugs: ['studio'],
-        metaTitle: 'Recovered Album | NDT Studio',
+        metaTitle: 'Recovered Album | NDTStudio',
         metaDescription: 'Recovered album test.',
         coverFile: 'one.jpg',
         images: [

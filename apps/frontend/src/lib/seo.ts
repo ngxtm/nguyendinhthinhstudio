@@ -1,4 +1,7 @@
 import type { Metadata } from 'next'
+import type { PublicLocale } from '@ndt/types'
+import { STUDIO_NAME } from '@/config/brand'
+import { localeDetails } from './i18n/locale'
 
 export const SITE_URL = 'https://ndtstudio.com.vn'
 
@@ -8,16 +11,22 @@ export function absoluteUrl(path: string): string {
 
 export const DEFAULT_SOCIAL_IMAGE = absoluteUrl('/share_home_v3.jpg')
 
+export function serializeStructuredData(data: object): string {
+  return JSON.stringify(data).replaceAll('<', '\\u003c')
+}
+
 export function createPublicMetadata({
   title,
   description,
   path,
-  image
+  image,
+  locale = 'vi'
 }: {
   title: string
   description: string
   path: string
   image?: string
+  locale?: PublicLocale
 }): Metadata {
   const canonical = absoluteUrl(path)
   const socialImage = image || DEFAULT_SOCIAL_IMAGE
@@ -28,8 +37,8 @@ export function createPublicMetadata({
     alternates: { canonical },
     openGraph: {
       type: 'website',
-      locale: 'vi_VN',
-      siteName: 'NDT Studio',
+      locale: localeDetails[locale].openGraph,
+      siteName: STUDIO_NAME,
       title,
       description,
       url: canonical,

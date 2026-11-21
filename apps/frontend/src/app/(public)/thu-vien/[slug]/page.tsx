@@ -13,9 +13,11 @@ import {
   normalizeAlbumTags,
   normalizeAlbumCategories,
 } from '@/lib/api';
-import { absoluteUrl, DEFAULT_SOCIAL_IMAGE, SITE_URL } from '@/lib/seo';
+import { absoluteUrl, DEFAULT_SOCIAL_IMAGE, SITE_URL, serializeStructuredData } from '@/lib/seo';
 import { getCachedPublicAlbum, getPublicAlbumPage } from '@/lib/server/public-album-page';
 import AlbumDetailClient from './AlbumDetailClient';
+import { getPublicLocalization, getSiteRequest } from '@/lib/i18n/server';
+import { localeDetails } from '@/lib/i18n/locale';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -23,8 +25,9 @@ type Props = {
 
 export const revalidate = 60;
 
-function getPublicAlbumOrNotFound(slug: string) {
-  return getCachedPublicAlbum(slug).catch((error: unknown) => {
+async function getPublicAlbumOrNotFound(slug: string) {
+  const { locale } = await getSiteRequest();
+  return getCachedPublicAlbum(slug, locale).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   });
@@ -34,7 +37,7 @@ function getPublicAlbumOrNotFound(slug: string) {
  * Generate dynamic metadata for SEO
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ slug }, { locale, t }] = await Promise.all([params, getPublicLocalization()]);
   const album = await getPublicAlbumOrNotFound(slug);
 
     const resolvedTags = normalizeAlbumTags(album.tags);
@@ -48,11 +51,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const description =
       album.metaDescription ||
       album.description ||
-      `Xem bộ sưu tập ${album.title} với ${album.imageCount} ảnh chất lượng cao. ${
-        categoryName ? `Thể loại: ${categoryName}.` : ''
-      } ${tagNames.length ? `Tags: ${tagNamesString}.` : ''} Nhiếp ảnh chuyên nghiệp bởi NDT Studio.`;
+      [
+        t('Xem bộ sưu tập {title} với {count} ảnh chất lượng cao.', { title: album.title, count: album.imageCount }),
+        categoryName && t('Thể loại: {name}.', { name: categoryName }),
+        tagNames.length && t('Tags: {tags}.', { tags: tagNamesString }),
+        t('Nhiếp ảnh chuyên nghiệp bởi NDTStudio.')
+      ].filter(Boolean).join(' ');
 
-    const title = album.metaTitle || `${album.title} | Thư viện ảnh NDT Studio`;
+    const title = album.metaTitle || t('{0} | Thư viện ảnh NDTStudio', { 0: album.title });
     const canonical = absoluteUrl(`/thu-vien/${album.slug}`);
 
     // Get cover image for Open Graph
@@ -62,10 +68,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {
       title: { absolute: title },
       description,
-      keywords: [album.title, categoryName, ...tagNames, 'nhiếp ảnh', 'chụp ảnh', 'NDT Studio'].join(', '),
-      authors: [{ name: 'NDT Studio' }],
-      creator: 'NDT Studio',
-      publisher: 'NDT Studio',
+      keywords: [album.title, categoryName, ...tagNames, t('nhiếp ảnh'), t('chụp ảnh'), 'NDTStudio'].join(', '),
+      authors: [{ name: 'NDTStudio' }],
+      creator: 'NDTStudio',
+      publisher: 'NDTStudio',
 
       // Open Graph for Facebook
       openGraph: {
@@ -73,7 +79,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         description,
         type: 'article',
         url: canonical,
-        siteName: 'NDT Studio',
+        siteName: 'NDTStudio',
         images: coverImageUrl
           ? [
               {
@@ -81,8 +87,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
                 alt: album.title,
               },
             ]
-          : [{ url: socialImage, alt: 'NDT Studio' }],
-        locale: 'vi_VN',
+          : [{ url: socialImage, alt: 'NDTStudio' }],
+        locale: localeDetails[locale].openGraph,
       },
 
       // Twitter Card
@@ -117,12 +123,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * Server Component - Fetch data and pass to client
  */
 export default async function AlbumDetailPage({ params }: Props) {
-  const { slug } = await params;
+  const [{ slug }, { locale, t }] = await Promise.all([params, getPublicLocalization()]);
   const albumPromise = getPublicAlbumOrNotFound(slug);
   const { album, relatedAlbums, initialImagePage } = await getPublicAlbumPage(slug, {
     getAlbum: () => albumPromise,
-    getRelatedAlbums,
-    getAlbumImageBatch,
+    getRelatedAlbums: slug => getRelatedAlbums(slug, locale),
+    getAlbumImageBatch: albumId => getAlbumImageBatch(albumId, undefined, locale),
   });
 
   const resolvedTags = normalizeAlbumTags(album.tags);
@@ -131,7 +137,7 @@ export default async function AlbumDetailPage({ params }: Props) {
     ...album,
     tags: resolvedTags,
     categories: resolvedCategories,
-    primaryCategory: resolvedCategories.find((cat) => cat.source === 'manual') || resolvedCategories[0] || null,
+    primaryCategory: album.primaryCategory || resolvedCategories.find((cat) => cat.source === 'manual') || resolvedCategories[0] || null,
   };
 
   const relatedForClient = relatedAlbums.map((related) => {
@@ -149,11 +155,12 @@ export default async function AlbumDetailPage({ params }: Props) {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ImageGallery',
+    inLanguage: locale,
     name: album.title,
     description: album.description || album.title,
     creator: {
       '@type': 'Organization',
-      name: 'NDT Studio',
+      name: 'NDTStudio',
       url: SITE_URL,
     },
     datePublished: album.publishedAt,
@@ -189,13 +196,13 @@ export default async function AlbumDetailPage({ params }: Props) {
       {
         '@type': 'ListItem',
         position: 1,
-        name: 'Trang chủ',
+        name: t('Trang chủ'),
         item: SITE_URL,
       },
       {
         '@type': 'ListItem',
         position: 2,
-        name: 'Thư viện',
+        name: t('Thư viện'),
         item: absoluteUrl('/thu-vien'),
       },
       {
@@ -221,13 +228,13 @@ export default async function AlbumDetailPage({ params }: Props) {
       <Script
         id="image-gallery-schema"
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeStructuredData(jsonLd) }}
         strategy="beforeInteractive"
       />
       <Script
         id="breadcrumb-schema"
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumbJsonLd) }}
         strategy="beforeInteractive"
       />
     </>

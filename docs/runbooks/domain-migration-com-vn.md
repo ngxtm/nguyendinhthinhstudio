@@ -50,7 +50,7 @@ An exact album-name query returning an album does not establish category ranking
 Live HTTP inspection before this patch was deployed found:
 
 - Both old/new Beauty category pages returned 200 with `index, follow`.
-- Beauty title: `Beauty | Thư viện ảnh NDT Studio`.
+- Beauty title: `Beauty | Thư viện ảnh NDTStudio`.
 - Beauty description: `Các album beauty.`; gallery heading: `Beauty`.
 - New-domain canonical, Open Graph URL, sitemap and robots still named `.site`.
 - Chrome Butterfly returned 200 with its specific album SEO title.

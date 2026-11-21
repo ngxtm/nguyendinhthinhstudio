@@ -4,13 +4,13 @@ Ngày: 2026-09-20. Phần metadata/H1/alt trong bảng đã áp dụng ở worki
 
 | URL | Title hiện tại | Title đã áp dụng | Description đã áp dụng | Trạng thái |
 | --- | --- | --- | --- |
-| `/` | NDT Studio - Nhiếp ảnh chuyên nghiệp | Studio chụp ảnh tại Nha Trang \| NDT Studio | Chụp ảnh cưới, gia đình, beauty và couple tại Nha Trang. Xem thư viện, bảng giá và liên hệ đặt lịch cùng NDT Studio. | Đã áp dụng local |
-| `/bang-gia/ca-nhan` | Bảng giá chụp ảnh cá nhân \| NDT Studio | Chụp ảnh cá nhân tại Nha Trang - Bảng giá \| NDT Studio | Tham khảo bảng giá chụp ảnh cá nhân tại Nha Trang cho nữ, nam, mẹ bầu và trẻ em; liên hệ NDT Studio để tư vấn, đặt lịch. | Đã áp dụng local |
-| `/bang-gia/couple` | Bảng giá chụp ảnh cặp đôi \| NDT Studio | Chụp ảnh couple tại Nha Trang - Bảng giá \| NDT Studio | Tham khảo bảng giá chụp ảnh couple tại Nha Trang cho các cặp đôi và nhu cầu kỷ niệm; liên hệ NDT Studio để tư vấn, đặt lịch. | Đã áp dụng local |
-| `/bang-gia/gia-dinh` | Bảng giá chụp ảnh gia đình \| NDT Studio | Chụp ảnh gia đình tại Nha Trang - Bảng giá \| NDT Studio | Tham khảo bảng giá chụp ảnh gia đình tại Nha Trang và các gói hiện có của NDT Studio; liên hệ để được tư vấn. | Đã áp dụng local |
-| `/bang-gia/team` | Bảng giá chụp ảnh team và doanh nghiệp \| NDT Studio | Chụp ảnh team tại Nha Trang - Bảng giá \| NDT Studio | Tham khảo bảng giá chụp ảnh team tại Nha Trang, profile cá nhân, ảnh nhóm và hình ảnh branding; liên hệ NDT Studio để tư vấn. | Đã áp dụng local |
-| `/bang-gia/video` | Bảng giá quay video \| NDT Studio | Bảng giá quay video tại Nha Trang \| NDT Studio | Tham khảo bảng giá các gói quay và sản xuất video nội dung tại Nha Trang của NDT Studio; liên hệ để tư vấn. | Đã áp dụng local |
-| `/bang-gia/wedding` | Bảng giá chụp ảnh cưới \| NDT Studio | Chụp ảnh cưới tại Nha Trang - Bảng giá \| NDT Studio | Tham khảo bảng giá các gói chụp ảnh cưới tại Nha Trang của NDT Studio; liên hệ để được tư vấn theo nhu cầu. | Đã áp dụng local |
+| `/` | NDTStudio - Nhiếp ảnh chuyên nghiệp | Studio chụp ảnh tại Nha Trang \| NDTStudio | Chụp ảnh cưới, gia đình, beauty và couple tại Nha Trang. Xem thư viện, bảng giá và liên hệ đặt lịch cùng NDTStudio. | Đã áp dụng local |
+| `/bang-gia/ca-nhan` | Bảng giá chụp ảnh cá nhân \| NDTStudio | Chụp ảnh cá nhân tại Nha Trang - Bảng giá \| NDTStudio | Tham khảo bảng giá chụp ảnh cá nhân tại Nha Trang cho nữ, nam, mẹ bầu và trẻ em; liên hệ NDTStudio để tư vấn, đặt lịch. | Đã áp dụng local |
+| `/bang-gia/couple` | Bảng giá chụp ảnh cặp đôi \| NDTStudio | Chụp ảnh couple tại Nha Trang - Bảng giá \| NDTStudio | Tham khảo bảng giá chụp ảnh couple tại Nha Trang cho các cặp đôi và nhu cầu kỷ niệm; liên hệ NDTStudio để tư vấn, đặt lịch. | Đã áp dụng local |
+| `/bang-gia/gia-dinh` | Bảng giá chụp ảnh gia đình \| NDTStudio | Chụp ảnh gia đình tại Nha Trang - Bảng giá \| NDTStudio | Tham khảo bảng giá chụp ảnh gia đình tại Nha Trang và các gói hiện có của NDTStudio; liên hệ để được tư vấn. | Đã áp dụng local |
+| `/bang-gia/team` | Bảng giá chụp ảnh team và doanh nghiệp \| NDTStudio | Chụp ảnh team tại Nha Trang - Bảng giá \| NDTStudio | Tham khảo bảng giá chụp ảnh team tại Nha Trang, profile cá nhân, ảnh nhóm và hình ảnh branding; liên hệ NDTStudio để tư vấn. | Đã áp dụng local |
+| `/bang-gia/video` | Bảng giá quay video \| NDTStudio | Bảng giá quay video tại Nha Trang \| NDTStudio | Tham khảo bảng giá các gói quay và sản xuất video nội dung tại Nha Trang của NDTStudio; liên hệ để tư vấn. | Đã áp dụng local |
+| `/bang-gia/wedding` | Bảng giá chụp ảnh cưới \| NDTStudio | Chụp ảnh cưới tại Nha Trang - Bảng giá \| NDTStudio | Tham khảo bảng giá các gói chụp ảnh cưới tại Nha Trang của NDTStudio; liên hệ để được tư vấn theo nhu cầu. | Đã áp dụng local |
 
 ## Ràng buộc nội dung đã giữ
 

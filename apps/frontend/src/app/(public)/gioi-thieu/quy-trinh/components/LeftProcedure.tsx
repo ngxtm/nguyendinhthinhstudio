@@ -1,3 +1,4 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import Image, { StaticImageData } from 'next/image'
 
 interface LeftProcedureProps {
@@ -7,7 +8,8 @@ interface LeftProcedureProps {
   number: string
 }
 
-export default function LeftProcedure({ title, description, image, number }: Readonly<LeftProcedureProps>) {
+export default async function LeftProcedure({ title, description, image, number }: Readonly<LeftProcedureProps>) {
+  const { t } = await getPublicLocalization()
   return (
     <div className="bg-[#f2f5f7] dark:bg-neutral-900">
       <div className='hidden h-screen flex-row md:flex'>
@@ -19,7 +21,7 @@ export default function LeftProcedure({ title, description, image, number }: Rea
           </div>
         </div>
         <div className="relative aspect-[3/4] flex-shrink-0 overflow-hidden md:w-1/3">
-          <Image src={image} alt="procedure" fill className="object-cover" />
+          <Image src={image} alt={t('procedure')} fill className="object-cover" />
         </div>
       </div>
 

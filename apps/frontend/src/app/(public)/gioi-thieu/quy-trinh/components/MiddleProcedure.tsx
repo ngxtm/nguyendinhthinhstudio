@@ -1,3 +1,4 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import Image, { StaticImageData } from 'next/image'
 
 interface MiddleProcedureProps {
@@ -8,18 +9,19 @@ interface MiddleProcedureProps {
   number: string
 }
 
-export default function MiddleProcedure({
+export default async function MiddleProcedure({
   leftImage,
   rightImage,
   title,
   description,
   number
 }: Readonly<MiddleProcedureProps>) {
+  const { t } = await getPublicLocalization()
   return (
     <div className="bg-[#f2f5f7] dark:bg-neutral-900">
       <div className="hidden h-screen flex-row md:flex">
         <div className="aspect-[3/4]flex-shrink-0 relative overflow-hidden md:w-1/3">
-          <Image src={leftImage} alt="procedure" fill className="object-cover" />
+          <Image src={leftImage} alt={t('procedure')} fill className="object-cover" />
         </div>
         <div className="my-auto flex w-1/3 flex-col gap-4 px-14 md:flex-row">
           <p className="font-montserrat my-auto text-9xl font-bold text-[#d8d8d8]">{number}</p>
@@ -29,7 +31,7 @@ export default function MiddleProcedure({
           </div>
         </div>
         <div className="relative aspect-[3/4] flex-shrink-0 overflow-hidden md:w-1/3">
-          <Image src={rightImage} alt="procedure" fill className="object-cover" />
+          <Image src={rightImage} alt={t('procedure')} fill className="object-cover" />
         </div>
       </div>
 

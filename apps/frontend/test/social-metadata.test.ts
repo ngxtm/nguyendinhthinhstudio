@@ -16,15 +16,15 @@ function getOpenGraphImage(metadata: ReturnType<typeof createPublicMetadata>) {
 
 test('shared public metadata uses the current homepage image for OG and Twitter', () => {
   const metadata = createPublicMetadata({
-    title: 'NDT Studio - Nhiếp ảnh chuyên nghiệp',
+    title: 'NDTStudio - Nhiếp ảnh chuyên nghiệp',
     description: 'Studio nhiếp ảnh tại Nha Trang.',
     path: '/'
   })
 
   assert.equal(getOpenGraphImage(metadata), absoluteUrl('/share_home_v3.jpg'))
   assert.deepEqual(metadata.twitter?.images, [absoluteUrl('/share_home_v3.jpg')])
-  assert.equal(metadata.openGraph?.title, 'NDT Studio - Nhiếp ảnh chuyên nghiệp')
-  assert.equal(metadata.twitter?.title, 'NDT Studio - Nhiếp ảnh chuyên nghiệp')
+  assert.equal(metadata.openGraph?.title, 'NDTStudio - Nhiếp ảnh chuyên nghiệp')
+  assert.equal(metadata.twitter?.title, 'NDTStudio - Nhiếp ảnh chuyên nghiệp')
 })
 
 test('shared public metadata preserves an explicitly supplied image', () => {

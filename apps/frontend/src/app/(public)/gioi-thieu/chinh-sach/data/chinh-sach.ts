@@ -2,7 +2,7 @@ export const faq = [
     {
         id: 'id-01',
         question: 'Dữ liệu ảnh giữ bao lâu?',
-        answer: 'Thời gian lưu trữ ảnh của NDT Studio là 30 ngày.'
+        answer: 'Thời gian lưu trữ ảnh của NDTStudio là 30 ngày.'
     },
     {
         id: 'id-02',

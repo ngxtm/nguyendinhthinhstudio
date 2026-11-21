@@ -39,11 +39,11 @@ function analysisFor(target) {
         categorySlugs: ['nu'],
         tagSlugs: ['studio'],
         proposedTags: [],
-        metaTitle: `Concept ${imageId} | NDT Studio`,
+        metaTitle: `Concept ${imageId} | NDTStudio`,
         metaDescription:
-            'Bộ ảnh chân dung nghệ thuật với ánh sáng tinh tế được thực hiện tại NDT Studio.',
+            'Bộ ảnh chân dung nghệ thuật với ánh sáng tinh tế được thực hiện tại NDTStudio.',
         coverFileId: imageId,
-        imageAltTexts: { [imageId]: `Ảnh chân dung ${imageId} tại NDT Studio.` },
+        imageAltTexts: { [imageId]: `Ảnh chân dung ${imageId} tại NDTStudio.` },
         needsReview: [],
     };
 }
@@ -52,7 +52,7 @@ function analysisWithTitle(target, title) {
     return {
         ...analysisFor(target),
         title,
-        metaTitle: `${title} | NDT Studio`,
+        metaTitle: `${title} | NDTStudio`,
     };
 }
 

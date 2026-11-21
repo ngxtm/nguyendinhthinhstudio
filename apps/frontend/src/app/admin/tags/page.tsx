@@ -15,6 +15,7 @@ import {
   type CreateTagDto
 } from '@/lib/api'
 import DeleteConfirmModal from '../components/DeleteConfirmModal'
+import ContentTranslationButton from '../components/ContentTranslationDialog'
 import { getAdminErrorMessage } from '../error-message'
 
 export default function TagsPage() {
@@ -242,7 +243,7 @@ export default function TagsPage() {
                 </div>
               </div>
 
-              <div className="ml-2 flex gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
+              <div className="ml-2 flex gap-1 opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
                 <button
                   onClick={() => handleOpenEditModal(tag)}
                   className="inline-flex items-center justify-center rounded bg-gray-100 p-1.5 text-gray-600 transition-colors hover:bg-blue-100 hover:text-blue-600"
@@ -250,6 +251,12 @@ export default function TagsPage() {
                 >
                   <Edit2 size={14} />
                 </button>
+                <ContentTranslationButton
+                  resource="tags"
+                  id={tag.id}
+                  source={{ name: tag.name, description: tag.description }}
+                  iconOnly
+                />
                 <button
                   onClick={() => handleDeleteClick(tag)}
                   className="inline-flex items-center justify-center rounded bg-gray-100 p-1.5 text-gray-600 transition-colors hover:bg-red-100 hover:text-red-600"

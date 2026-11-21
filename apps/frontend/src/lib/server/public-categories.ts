@@ -1,9 +1,11 @@
 import { cache } from 'react'
 import { getCategoryNavigation } from '@/lib/api/categories'
+import { getSiteRequest } from '@/lib/i18n/server'
 
 export const getPublicCategoryNavigation = cache(async () => {
+  const { locale } = await getSiteRequest()
   try {
-    return await getCategoryNavigation()
+    return await getCategoryNavigation(locale)
   } catch (error) {
     console.error('Failed to load public category navigation:', error)
     return []

@@ -16,7 +16,7 @@ test('album detail maps only the primary album 404 to notFound and keeps image e
   assert.match(detailPage, /const albumPromise = getPublicAlbumOrNotFound\(slug\)/)
   assert.match(detailPage, /getPublicAlbumPage\(slug, \{[\s\S]*getAlbum: \(\) => albumPromise[\s\S]*getAlbumImageBatch[\s\S]*\}\)/)
   assert.match(detailPage, /initialImagePage=\{initialImagePage\}/)
-  assert.doesNotMatch(detailPage, /Album không tìm thấy \| NDT Studio/)
+  assert.doesNotMatch(detailPage, /Album không tìm thấy \| NDTStudio/)
 })
 
 test('public album image API requests four-image cursor batches', () => {

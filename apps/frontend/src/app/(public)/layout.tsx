@@ -8,16 +8,18 @@ import Header from '../components/layout/Header'
 import { ReactNode } from 'react'
 import { getPublicCategoryNavigation } from '@/lib/server/public-categories'
 import { buildPublicNavigation } from '@/lib/public-navigation'
+import { STUDIO_NAME } from '@/config/brand'
+import { getPublicLocalization } from '@/lib/i18n/server'
 
 export const revalidate = 60
 
 export default async function PublicLayout({ children }: { children: ReactNode }) {
-  const categories = await getPublicCategoryNavigation()
-  const navigationItems = buildPublicNavigation(categories)
+  const [categories, { t }] = await Promise.all([getPublicCategoryNavigation(), getPublicLocalization()])
+  const navigationItems = buildPublicNavigation(categories, t)
 
   return (
     <>
-      <Header logoText="NDT STUDIO" showMobileMenu={true} showSocialLinks={true} navigationItems={navigationItems} />
+      <Header logoText={STUDIO_NAME} showMobileMenu={true} showSocialLinks={true} navigationItems={navigationItems} />
 
       {/* Main content with padding for fixed header */}
       <main className="pt-11 md:pt-13">{children}</main>

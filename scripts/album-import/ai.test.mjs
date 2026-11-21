@@ -130,10 +130,10 @@ test('album analysis passes naming context into the serialized request', async (
                                 proposedTags: [],
                                 metaTitle: 'Xích Điệp - Bộ ảnh nghệ thuật NDT',
                                 metaDescription:
-                                    'Khám phá bộ ảnh Xích Điệp với ngôn ngữ thị giác tinh tế tại NDT Studio Nha Trang.',
+                                    'Khám phá bộ ảnh Xích Điệp với ngôn ngữ thị giác tinh tế tại NDTStudio Nha Trang.',
                                 coverCandidates: ['image-1'],
                                 imageAltTexts: {
-                                    'image-1': 'Chân dung nghệ thuật tại NDT Studio.',
+                                    'image-1': 'Chân dung nghệ thuật tại NDTStudio.',
                                 },
                             }),
                         },
@@ -155,9 +155,9 @@ test('accepts known catalog values and complete per-image alt text', () => {
             categorySlugs: ['nu', 'beauty'],
             tagSlugs: ['studio', 'nu'],
             proposedTags: [],
-            metaTitle: 'Dạ Tiệc Đỏ | NDT Studio',
+            metaTitle: 'Dạ Tiệc Đỏ | NDTStudio',
             metaDescription:
-                'Bộ ảnh chân dung Dạ Tiệc Đỏ với phong cách sang trọng tại NDT Studio.',
+                'Bộ ảnh chân dung Dạ Tiệc Đỏ với phong cách sang trọng tại NDTStudio.',
             coverCandidates: ['image-2', 'image-1'],
             imageAltTexts: {
                 'image-1': 'Chân dung người mẫu trong váy đỏ tại studio NDT.',

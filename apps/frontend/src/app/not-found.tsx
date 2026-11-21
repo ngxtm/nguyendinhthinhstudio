@@ -1,3 +1,4 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import type { Metadata } from 'next'
 import { Source_Serif_4 } from 'next/font/google'
 import Image from 'next/image'
@@ -9,12 +10,12 @@ const sourceSerif = Source_Serif_4({
   variable: '--font-not-found-serif'
 })
 
-export const metadata: Metadata = {
-  title: 'Không tìm thấy trang',
-  description: 'Trang bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.',
-  robots: {
-    index: false,
-    follow: true
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getPublicLocalization()
+  return {
+    title: t('Không tìm thấy trang'),
+    description: t('Trang bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.'),
+    robots: { index: false, follow: true }
   }
 }
 
@@ -65,11 +66,12 @@ function CameraScene() {
   )
 }
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { t } = await getPublicLocalization()
   return (
     <main className={`${styles.page} ${sourceSerif.variable}`}>
       <div className={styles.shell}>
-        <div className={styles.brand}>NDT STUDIO</div>
+        <div className={styles.brand}>NDTStudio</div>
 
         <div className={styles.layout}>
           <div className={styles.copy}>
@@ -83,11 +85,11 @@ export default function NotFound() {
                     M246 178 303 6h51v172h13v45h-13v55h-42v-55h-66zm38 0h28V77z"
                 />
               </svg>
-              Lạc mất khung hình
+              {t('Lạc mất khung hình')}
             </h1>
-            <p className={styles.description}>Trang bạn tìm có thể đã được chuyển hoặc không còn tồn tại.</p>
+            <p className={styles.description}>{t('Trang bạn tìm có thể đã được chuyển hoặc không còn tồn tại.')}</p>
             <Link href="/" className={styles.homeLink} prefetch={false}>
-              Về trang chủ
+              {t('Về trang chủ')}
               <svg viewBox="0 0 40 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                 <path d="M1 12h36M26 2l11 10-11 10" />
               </svg>

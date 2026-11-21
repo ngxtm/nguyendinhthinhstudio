@@ -1,9 +1,10 @@
 'use client'
 
 import { Check, GripVertical } from 'lucide-react'
-import type { DragEvent } from 'react'
+import { useState, type DragEvent } from 'react'
 import type { Image } from '@/lib/api'
 import ImageActionMenu from './ImageActionMenu'
+import { ContentTranslationDialog } from './ContentTranslationDialog'
 
 interface AlbumImageTileProps {
   image: Image
@@ -34,6 +35,7 @@ export default function AlbumImageTile({
   onDragOver,
   onDrop
 }: AlbumImageTileProps) {
+  const [translating, setTranslating] = useState(false)
   const lightboxUrl = image.xlargeUrl || image.largeUrl || image.mediumUrl || image.smallUrl || image.thumbnailUrl
 
   const imageFrame = (
@@ -134,10 +136,19 @@ export default function AlbumImageTile({
             filename={image.filename}
             isCover={image.id === coverImageId}
             onSetCover={() => onSetCover(image.id)}
+            onTranslate={() => setTranslating(true)}
             onDeleteRequest={() => onDeleteRequest(image)}
           />
         )}
       </div>
+      {translating && (
+        <ContentTranslationDialog
+          resource="images"
+          id={image.id}
+          source={{ altText: image.altText }}
+          onClose={() => setTranslating(false)}
+        />
+      )}
     </div>
   )
 }

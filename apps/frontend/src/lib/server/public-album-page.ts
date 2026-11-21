@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { ApiError, getAlbum, getAlbumImageBatch, getRelatedAlbums } from '@/lib/api'
 import type { Album } from '@/lib/api/albums'
 import type { AlbumImagePage } from '@/lib/api/images'
+import type { PublicLocale } from '@ndt/types'
 
 export type PublicAlbumPageLogger = {
   warn(message: string, context: { slug: string; status?: number; errorType: string }): void
@@ -24,7 +25,7 @@ export type PublicAlbumPageData = {
  * React cache keeps metadata and page rendering on the same album snapshot for
  * the lifetime of one server request.
  */
-export const getCachedPublicAlbum = cache((slug: string) => getAlbum(slug))
+export const getCachedPublicAlbum = cache((slug: string, locale?: PublicLocale) => getAlbum(slug, false, locale))
 
 const defaultLogger: PublicAlbumPageLogger = {
   warn: (message, context) => console.warn(message, context)

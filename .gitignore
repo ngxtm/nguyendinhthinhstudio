@@ -5,6 +5,9 @@
 # Local Git worktrees
 .worktrees/
 
+# Local OpenSpec plans
+/openspec/
+
 # Cursor
 .cursor/
 

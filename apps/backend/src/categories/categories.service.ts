@@ -7,6 +7,8 @@ import {
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { localizePublicCategories } from '../content-translations/public-content';
+import type { PublicLocale } from '@ndt/types';
 
 @Injectable()
 export class CategoriesService {
@@ -42,7 +44,7 @@ export class CategoriesService {
     };
   }
 
-  async findPublicNavigation() {
+  async findPublicNavigation(locale: PublicLocale = 'vi') {
     const rows = await this.prisma.category.findMany({
       where: {
         showInNavigation: true,
@@ -65,7 +67,7 @@ export class CategoriesService {
       else roots.push(node);
     }
 
-    return roots;
+    return localizePublicCategories(this.prisma, locale, roots);
   }
 
   async findIndexable() {
@@ -78,7 +80,7 @@ export class CategoriesService {
     return rows.map((row) => this.presentPublicCategory(row));
   }
 
-  async findPublicBySlug(slug: string) {
+  async findPublicBySlug(slug: string, locale: PublicLocale = 'vi') {
     const category = await this.prisma.category.findUnique({
       where: { slug },
       select: {
@@ -91,7 +93,8 @@ export class CategoriesService {
       throw new NotFoundException(`Category với slug "${slug}" không tồn tại`);
     }
 
-    return this.presentPublicCategory(category);
+    const [result] = await localizePublicCategories(this.prisma, locale, [this.presentPublicCategory(category)]);
+    return result;
   }
 
   async create(createCategoryDto: CreateCategoryDto) {
@@ -143,7 +146,7 @@ export class CategoriesService {
     });
   }
 
-  async findAll() {
+  async findAll(locale: PublicLocale = 'vi') {
     const categories = await this.prisma.category.findMany({
       include: {
         parent: true,
@@ -157,15 +160,15 @@ export class CategoriesService {
       },
     });
 
-    return categories.map((category) => ({
+    return localizePublicCategories(this.prisma, locale, categories.map((category) => ({
       ...category,
       albumCount: category._count.albums,
       childrenCount: category._count.children,
       _count: undefined,
-    }));
+    })));
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, locale: PublicLocale = 'vi') {
     const category = await this.prisma.category.findUnique({
       where: { id },
       include: {
@@ -181,12 +184,13 @@ export class CategoriesService {
       throw new NotFoundException(`Category với ID "${id}" không tồn tại`);
     }
 
-    return {
+    const [result] = await localizePublicCategories(this.prisma, locale, [{
       ...category,
       albumCount: category._count.albums,
       childrenCount: category._count.children,
       _count: undefined,
-    };
+    }]);
+    return result;
   }
 
   async update(id: string, updateCategoryDto: UpdateCategoryDto) {

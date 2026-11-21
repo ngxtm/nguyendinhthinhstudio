@@ -125,9 +125,11 @@ test('category landing route defines canonical and empty-category noindex behavi
   if (!existsSync(pagePath)) return
 
   const page = readFileSync(pagePath, 'utf8')
-  assert.match(page, /alternates:\s*{\s*canonical(?:\s*:|\s*})/)
-  assert.match(page, /albumCount\s*>\s*0/)
-  assert.match(page, /index:\s*isIndexable/)
+  const metadata = readSource('../src/app/(public)/thu-vien/danh-muc/[slug]/category-data.ts')
+  assert.match(page, /getCategoryMetadata\(slug, page, locale, t\)/)
+  assert.match(metadata, /alternates:\s*{\s*canonical(?:\s*:|\s*})/)
+  assert.match(metadata, /albumCount\s*>\s*0/)
+  assert.match(metadata, /index:\s*isIndexable/)
   assert.match(page, /notFound\(\)/)
   assert.match(page, /['"]@type['"]:\s*['"]ImageGallery['"]/)
   assert.match(page, /associatedMedia/)
@@ -191,14 +193,14 @@ test('every pricing route and client-only public landing has self-canonical meta
     assert.equal(existsSync(url), true, `${relativePath} must exist`)
     if (!existsSync(url)) continue
     const source = readFileSync(url, 'utf8')
-    assert.match(source, /createPublicMetadata/)
+    assert.match(source, /createLocalizedPublicMetadata/)
     assert.match(source, new RegExp(`path:\\s*['"]${canonicalPath.replaceAll('/', '\\/')}['"]`))
   }
 })
 
 test('complete SEO titles bypass the root title template without duplicating the brand', () => {
   const seoHelper = readSource('../src/lib/seo.ts')
-  const categoryPage = readSource('../src/app/(public)/thu-vien/danh-muc/[slug]/page.tsx')
+  const categoryPage = readSource('../src/app/(public)/thu-vien/danh-muc/[slug]/category-data.ts')
   const tagPage = readSource('../src/app/(public)/thu-vien/tag/[slug]/page.tsx')
   const albumPage = readSource('../src/app/(public)/thu-vien/[slug]/page.tsx')
 
@@ -232,7 +234,7 @@ test('server public landing pages expose unique self-canonical metadata', () => 
 
   for (const [relativePath, canonicalPath] of metadataPages) {
     const source = readSource(relativePath)
-    assert.match(source, /createPublicMetadata/)
+    assert.match(source, /createLocalizedPublicMetadata/)
     assert.match(source, new RegExp(`path:\\s*['"]${canonicalPath.replaceAll('/', '\\/')}['"]`))
   }
 })

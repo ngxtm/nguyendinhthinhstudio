@@ -9,12 +9,14 @@ import type {
   AbandonResponse,
   ConfirmResponse,
   PresignResponse,
+  PublicLocale,
   UploadPresignRequest,
   UploadSessionStatusResponse
 } from '@ndt/types'
 import { probeUploadCapability } from '../image-upload/capability-probe'
 import { optimizeImage } from '../image-upload/optimizer'
 import type { OptimizedImage, UploadCapability } from '../image-upload/types'
+import { withApiLocale } from '../i18n/locale'
 
 export const PUBLIC_ALBUM_IMAGE_BATCH_SIZE = 4
 
@@ -258,11 +260,11 @@ export async function getAlbumImages(albumId: string): Promise<Image[]> {
   return apiClient<Image[]>(`/images/album/${albumId}`)
 }
 
-export async function getAlbumImageBatch(albumId: string, cursor?: string): Promise<AlbumImagePage> {
+export async function getAlbumImageBatch(albumId: string, cursor?: string, locale?: PublicLocale): Promise<AlbumImagePage> {
   const params = new URLSearchParams({ limit: String(PUBLIC_ALBUM_IMAGE_BATCH_SIZE) })
   if (cursor) params.set('cursor', cursor)
 
-  return apiClient<AlbumImagePage>(`/images/album/${encodeURIComponent(albumId)}/batch?${params.toString()}`)
+  return apiClient<AlbumImagePage>(withApiLocale(`/images/album/${encodeURIComponent(albumId)}/batch?${params}`, locale))
 }
 
 export async function updateImage(imageId: string, data: { altText?: string; filename?: string }): Promise<Image> {

@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -16,6 +17,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { PublicLocalePipe } from '../content-translations/content-locale';
+import type { PublicLocale } from '@ndt/types';
 
 @ApiTags('categories')
 @Controller('categories')
@@ -35,15 +38,15 @@ export class CategoriesController {
   @Public()
   @ApiOperation({ summary: 'Lấy danh sách tất cả categories' })
   @ApiCreatedResponse({ description: 'Lấy danh sách categories thành công' })
-  findAll() {
-    return this.categoriesService.findAll();
+  findAll(@Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.categoriesService.findAll(locale);
   }
 
   @Get('navigation')
   @Public()
   @ApiOperation({ summary: 'Lấy cây category công khai cho menu thư viện' })
-  findPublicNavigation() {
-    return this.categoriesService.findPublicNavigation();
+  findPublicNavigation(@Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.categoriesService.findPublicNavigation(locale);
   }
 
   @Get('indexable')
@@ -56,16 +59,16 @@ export class CategoriesController {
   @Get('slug/:slug')
   @Public()
   @ApiOperation({ summary: 'Lấy category công khai theo slug' })
-  findPublicBySlug(@Param('slug') slug: string) {
-    return this.categoriesService.findPublicBySlug(slug);
+  findPublicBySlug(@Param('slug') slug: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.categoriesService.findPublicBySlug(slug, locale);
   }
 
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Lấy category theo ID' })
   @ApiCreatedResponse({ description: 'Lấy category thành công' })
-  findOne(@Param('id') id: string) {
-    return this.categoriesService.findOne(id);
+  findOne(@Param('id') id: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.categoriesService.findOne(id, locale);
   }
 
   @Patch(':id')

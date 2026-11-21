@@ -175,7 +175,7 @@ export default function StaffPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Quản lý nhân viên</h1>
-          <p className="mt-1 text-sm text-gray-500">Hồ sơ thợ chụp và chuyên viên trang điểm của NDT Studio.</p>
+          <p className="mt-1 text-sm text-gray-500">Hồ sơ thợ chụp và chuyên viên trang điểm của NDTStudio.</p>
         </div>
         <button
           type="button"

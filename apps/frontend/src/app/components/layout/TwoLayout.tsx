@@ -2,6 +2,7 @@
 
 import Image, { StaticImageData } from 'next/image'
 import Link from 'next/link'
+import { useLocalization } from '@/lib/i18n/client'
 import AnimatedContent from '../common/AnimatedContent'
 
 interface TwoLayoutSectionProps {
@@ -41,6 +42,7 @@ export default function TwoLayoutSection({
   containerGap = 24,
   mobileStackVertical = true
 }: Readonly<TwoLayoutSectionProps>) {
+  const { t } = useLocalization()
   return (
     <div className="w-full overflow-x-hidden px-4 sm:px-6 lg:px-8">
       <div
@@ -76,7 +78,7 @@ export default function TwoLayoutSection({
             {pic1src && (
               <Image
                 src={pic1src}
-                alt={pic1alt}
+                alt={t(pic1alt)}
                 fill
                 className="object-cover transition-opacity duration-300"
                 priority={true}
@@ -89,11 +91,11 @@ export default function TwoLayoutSection({
             <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-300">
               <div className="px-4 text-center">
                 <h2 className="mb-2 text-lg leading-tight font-bold text-white sm:mb-4 sm:text-xl md:text-2xl">
-                  {pic1title}
+                  {t(pic1title)}
                 </h2>
                 <Link href={pic1ButtonLink}>
                   <button className="rounded-md border-2 border-white bg-transparent px-3 py-1.5 text-sm font-semibold text-white transition-all duration-300 hover:bg-white hover:text-black active:scale-95 sm:px-4 sm:py-2 sm:text-base">
-                    {pic1titleButton}
+                    {t(pic1titleButton)}
                   </button>
                 </Link>
               </div>
@@ -122,7 +124,7 @@ export default function TwoLayoutSection({
             {pic2src && (
               <Image
                 src={pic2src}
-                alt={pic2alt}
+                alt={t(pic2alt)}
                 fill
                 className="object-cover transition-opacity duration-300"
                 priority={true}
@@ -135,11 +137,11 @@ export default function TwoLayoutSection({
             <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-300">
               <div className="px-4 text-center">
                 <h2 className="mb-2 text-lg leading-tight font-bold text-white sm:mb-4 sm:text-xl md:text-2xl">
-                  {pic2title}
+                  {t(pic2title)}
                 </h2>
                 <Link href={pic2ButtonLink}>
                   <button className="rounded-md border-2 border-white bg-transparent px-3 py-1.5 text-sm font-semibold text-white transition-all duration-300 hover:bg-white hover:text-black active:scale-95 sm:px-4 sm:py-2 sm:text-base">
-                    {pic2titleButton}
+                    {t(pic2titleButton)}
                   </button>
                 </Link>
               </div>

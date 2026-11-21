@@ -1,8 +1,10 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import { BsTiktok } from 'react-icons/bs'
 import { FaFacebookF, FaPhoneAlt, FaTiktok } from 'react-icons/fa'
 import { MdEmail } from 'react-icons/md'
 
-export default function Support() {
+export default async function Support() {
+  const { t } = await getPublicLocalization()
   return (
     <div className="flex flex-col gap-6 mt-6">
       <div className="flex md:flex-row flex-col justify-center gap-4">
@@ -19,12 +21,12 @@ export default function Support() {
             </span>
           </a>
           <div className="text-center">
-            <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">Tổng Đài CSKH</h3>
-            <p className="mb-2 text-gray-600 dark:text-gray-300">Thời gian trực tuyến: 07:00 – 24:00</p>
+            <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">{t('Tổng Đài CSKH')}</h3>
+            <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 07:00 – 24:00')}</p>
             <p className="text-gray-600 dark:text-gray-300">
-              Hoặc bạn muốn{' '}
+              {t('Hoặc bạn muốn')}{' '}
               <a href="https://zalo.me/0983885473" className="text-blue-500 hover:underline">
-                CHAT ZALO
+                {t('CHAT ZALO')}
               </a>
             </p>
           </div>
@@ -42,8 +44,8 @@ export default function Support() {
             </span>
           </a>
           <div className="text-center">
-            <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">Tiktok Channel</h3>
-            <p className="mb-2 text-gray-600 dark:text-gray-300">Thời gian trực tuyến: 24/7</p>
+            <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">{t('Tiktok Channel')}</h3>
+            <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 24/7')}</p>
           </div>
         </div>
       </div>
@@ -62,7 +64,7 @@ export default function Support() {
               </span>
             </a>
             <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">Facebook Fanpage</h3>
-            <p className="mb-2 text-gray-600 dark:text-gray-300">Thời gian trực tuyến: 24/7</p>
+            <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 24/7')}</p>
           </div>
         </div>
         <div className="flex flex-col justify-center items-center gap-4 p-6 border-[#888888] border-2 rounded-3xl md:w-[65vh] md:h-[32vh]">
@@ -79,7 +81,7 @@ export default function Support() {
               </span>
             </a>
             <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">Gmail</h3>
-            <p className="mb-2 text-gray-600 dark:text-gray-300">Thời gian trực tuyến: 24/7</p>
+            <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 24/7')}</p>
           </div>
         </div>
       </div>

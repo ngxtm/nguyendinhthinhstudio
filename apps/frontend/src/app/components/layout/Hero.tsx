@@ -1,5 +1,6 @@
 'use client'
 
+import { useLocalization } from '@/lib/i18n/client'
 import { useCallback, useEffect, useState } from 'react'
 import Image from 'next/image'
 
@@ -19,6 +20,7 @@ interface HeroProps {
 }
 
 const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customImages }) => {
+  const { t } = useLocalization()
   const images = customImages || heroImages
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
 
@@ -57,7 +59,7 @@ const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customI
   return (
     <section
       className="relative h-[40vh] w-full overflow-hidden sm:h-[70vh] md:h-[80vh] lg:h-[88vh] xl:h-[94vh]"
-      aria-label="Hero section"
+      aria-label={t('Hero section')}
     >
       <div className="absolute inset-0">
         {images.map((image, index) => {
@@ -99,7 +101,7 @@ const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customI
             href="/lien-he#ho-tro-nhanh"
             className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-100 sm:px-5 sm:py-2.5 sm:text-base md:px-6 md:py-3"
           >
-            Đặt lịch
+            {t('Đặt lịch')}
           </Link>
           <Link
             href="/bang-gia"
@@ -110,7 +112,7 @@ const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customI
             onBlur={hoverEffect.handleMouseLeave}
           >
             <span className={hoverEffect.getSpanClasses()}></span>
-            <span className={hoverEffect.getTextClasses()}>Bảng Giá</span>
+            <span className={hoverEffect.getTextClasses()}>{t('Bảng Giá')}</span>
           </Link>
         </div>
       </div>

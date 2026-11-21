@@ -2,7 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsNumber, IsOptional, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class QueryTagAlbumsDto {
+import { LocalizableQuery } from '../../content-translations/content-locale';
+
+export class QueryTagAlbumsDto extends LocalizableQuery {
   @ApiProperty({
     example: 20,
     description: 'Number of albums to return',

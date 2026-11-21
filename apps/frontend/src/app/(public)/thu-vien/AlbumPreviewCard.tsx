@@ -1,5 +1,6 @@
 'use client'
 
+import { useLocalization } from '@/lib/i18n/client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Eye } from 'lucide-react'
@@ -10,6 +11,7 @@ import { getResponsiveImageProps } from '@/lib/responsive-image'
 const SIZES = '(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw'
 
 export default function AlbumPreviewCard({ album, animationDelay }: { album: Album; animationDelay: number }) {
+  const { t } = useLocalization()
   const [frame, setFrame] = useState<{ current?: AlbumImage; previous?: AlbumImage }>({})
   const [position, setPosition] = useState(0)
   const [total, setTotal] = useState(album.imageCount)
@@ -164,7 +166,7 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
         <Link
           href={`/thu-vien/${album.slug}`}
           className="block relative touch-pan-y"
-          aria-label={`Xem bộ ảnh ${album.title}`}
+          aria-label={t('Xem bộ ảnh {0}', { 0: album.title })}
           onClick={event => {
             if (suppressClick.current) {
               event.preventDefault()
@@ -248,7 +250,7 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
           <div className="top-1/2 absolute inset-x-2 flex justify-between md:opacity-0 focus-within:opacity-100 group-hover:opacity-100 -translate-y-1/2 pointer-events-none">
             <button
               type="button"
-              aria-label={`Ảnh trước của ${album.title}`}
+              aria-label={t('Ảnh trước của {0}', { 0: album.title })}
               onClick={() => manual(-1)}
               className="pointer-events-auto flex size-7 !min-h-0 !min-w-0 shrink-0 items-center justify-center rounded-full bg-black/60 p-0 text-white focus-visible:outline-2 focus-visible:outline-offset-2 md:size-9"
             >
@@ -256,7 +258,7 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
             </button>
             <button
               type="button"
-              aria-label={`Ảnh tiếp theo của ${album.title}`}
+              aria-label={t('Ảnh tiếp theo của {0}', { 0: album.title })}
               onClick={() => manual(1)}
               className="pointer-events-auto flex size-7 !min-h-0 !min-w-0 shrink-0 items-center justify-center rounded-full bg-black/60 p-0 text-white focus-visible:outline-2 focus-visible:outline-offset-2 md:size-9"
             >

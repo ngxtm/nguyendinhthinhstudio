@@ -1,3 +1,4 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
 import ServiceComponent from './components/ServiceComponent'
 import StylistComponent from './components/StylistComponent'
 import MakeupComponent from './components/MakeupComponent'
@@ -7,15 +8,18 @@ import ServiceProcessComponnent from './components/ServiceProcessComponnent'
 import DividerWithText from '@/app/components/common/DividerWithText'
 import SeeMore from '@/app/(public)/lien-he/components/SeeMore'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
-import { createPublicMetadata } from '@/lib/seo'
+import { createLocalizedPublicMetadata } from '@/lib/i18n/metadata'
 
-export const metadata = createPublicMetadata({
-  title: 'Dịch vụ sản xuất hình ảnh | NDT Studio',
-  description: 'Khám phá dịch vụ stylist, makeup, chụp ảnh, quay phim và chỉ đạo sáng tạo tại NDT Studio.',
-  path: '/gioi-thieu/dich-vu'
-})
+export function generateMetadata() {
+  return createLocalizedPublicMetadata({
+    title: 'Dịch vụ sản xuất hình ảnh | NDTStudio',
+    description: 'Khám phá dịch vụ stylist, makeup, chụp ảnh, quay phim và chỉ đạo sáng tạo tại NDTStudio.',
+    path: '/gioi-thieu/dich-vu'
+  })
+}
 
-export default function Service() {
+export default async function Service() {
+  const { t } = await getPublicLocalization()
   return (
     <div className="pt-10 sm:pt-14">
       <ServiceComponent />
@@ -25,7 +29,7 @@ export default function Service() {
       <CreativeDirectorComponent />
       <AnimatedContent direction="horizontal" duration={1.5} distance={250} threshold={0.1} className="h-fit sm:h-full">
         <DividerWithText
-          text="QUY TRÌNH DỊCH VỤ"
+          text={t('QUY TRÌNH DỊCH VỤ')}
           textClassName="text-[#888888] dark:text-neutral-400 text-sm md:text-base"
           className="px-4 sm:px-6 md:px-8 lg:px-12"
         />

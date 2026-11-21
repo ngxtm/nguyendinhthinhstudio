@@ -1,3 +1,5 @@
+import { getPublicLocalization } from '@/lib/i18n/server'
+import { STUDIO_LOGO } from '@/config/brand'
 import Script from 'next/script'
 import DividerWithText from '../../components/common/DividerWithText'
 import NavigationLinks from '../../components/common/NavigationLinks'
@@ -5,15 +7,19 @@ import Support from './components/Support'
 import SeeMore from './components/SeeMore'
 import AnimatedContent from '../../components/common/AnimatedContent'
 import { businessProfile, createBusinessEntitySchema } from '@/config/business'
-import { absoluteUrl, createPublicMetadata, SITE_URL } from '@/lib/seo'
+import { absoluteUrl, SITE_URL, serializeStructuredData } from '@/lib/seo'
+import { createLocalizedPublicMetadata } from '@/lib/i18n/metadata'
 
-export const metadata = createPublicMetadata({
-  title: 'Liên hệ và đặt lịch | NDT Studio',
-  description: 'Liên hệ Nguyễn Đình Thịnh Studio tại Nha Trang để được tư vấn, đặt lịch chụp ảnh và hỗ trợ dịch vụ.',
-  path: '/lien-he'
-})
+export function generateMetadata() {
+  return createLocalizedPublicMetadata({
+    title: 'Liên hệ và đặt lịch | NDTStudio',
+    description: 'Liên hệ NDTStudio tại Nha Trang để được tư vấn, đặt lịch chụp ảnh và hỗ trợ dịch vụ.',
+    path: '/lien-he'
+  })
+}
 
-export default function Contact() {
+export default async function Contact() {
+  const { locale, t } = await getPublicLocalization()
   // JSON-LD for LocalBusiness
   const localBusinessSchema = {
     ...createBusinessEntitySchema({
@@ -26,10 +32,11 @@ export default function Contact() {
     }),
     '@id': businessProfile.id,
     name: businessProfile.displayName,
-    image: absoluteUrl('/logo.png'),
+    image: absoluteUrl(STUDIO_LOGO),
     description:
-      'Studio chụp ảnh chuyên nghiệp tại Nha Trang - Chuyên chụp ảnh cưới, couple, gia đình, beauty với phong cách nghệ thuật độc đáo',
+      t('Studio chụp ảnh chuyên nghiệp tại Nha Trang - Chuyên chụp ảnh cưới, couple, gia đình, beauty với phong cách nghệ thuật độc đáo'),
     url: SITE_URL,
+    inLanguage: locale,
     priceRange: '₫₫₫',
     geo: {
       '@type': 'GeoCoordinates',
@@ -46,13 +53,13 @@ export default function Contact() {
       {
         '@type': 'ListItem',
         position: 1,
-        name: 'Trang chủ',
+        name: t('Trang chủ'),
         item: SITE_URL
       },
       {
         '@type': 'ListItem',
         position: 2,
-        name: 'Liên hệ',
+        name: t('Liên hệ'),
         item: absoluteUrl('/lien-he')
       }
     ]
@@ -63,24 +70,24 @@ export default function Contact() {
       <div className="px-6 md:px-16">
         <div className="space-y-6 sm:space-y-4">
           <h1 className="mt-8 text-center text-xl font-bold md:text-4xl">
-            LIÊN HỆ VỚI <br className="md:hidden" />
-            NGUYỄN ĐÌNH THỊNH STUDIO
+            {t('LIÊN HỆ VỚI')} <br className="md:hidden" />
+            NDTStudio
           </h1>
 
           {/* Navigation Links */}
           <div className="mt-6 mb-4 flex justify-center">
             <NavigationLinks
               links={[
-                { label: 'Tư Vấn', href: '/lien-he' },
-                { label: 'Xem Bảng Giá', href: '/bang-gia' },
-                { label: 'Thư Viện', href: '/thu-vien' }
+                { label: t('Tư Vấn'), href: '/lien-he' },
+                { label: t('Xem Bảng Giá'), href: '/bang-gia' },
+                { label: t('Thư Viện'), href: '/thu-vien' }
               ]}
               linkClassName="text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 font-medium transition-colors"
               separatorClassName="text-neutral-300"
             />
           </div>
 
-          <DividerWithText text="THÔNG TIN LIÊN HỆ" textClassName="text-[#888888] dark:text-neutral-400 text-sm" />
+          <DividerWithText text={t('THÔNG TIN LIÊN HỆ')} textClassName="text-[#888888] dark:text-neutral-400 text-sm" />
           <div className="flex w-full flex-col items-center gap-10 md:flex-row">
             {/* Bản đồ Google Maps */}
             <div className="w-full lg:w-2/3">
@@ -93,7 +100,7 @@ export default function Contact() {
                   allowFullScreen
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
-                  title="Vị trí NguyenDinhThinh Studio"
+                  title={t('Vị trí NDTStudio')}
                 />
               </div>
             </div>
@@ -102,18 +109,18 @@ export default function Contact() {
             <div className="w-full space-y-8 lg:w-1/3">
               <div className="space-y-6">
                 <h2 className="font-kapakana text-center text-2xl text-gray-800 dark:text-gray-100 md:text-3xl">
-                  Nguyen Dinh Thinh Studio
+                  NDTStudio
                 </h2>
 
                 <div className="space-y-4 text-sm text-gray-600 dark:text-gray-300">
                   <div className="border-b border-gray-100 dark:border-gray-700 pb-4">
-                    <p className="mb-2 text-xs tracking-wider text-gray-400 uppercase">Địa chỉ</p>
-                    <p className="leading-relaxed">{businessProfile.addressDisplay}</p>
+                    <p className="mb-2 text-xs tracking-wider text-gray-400 uppercase">{t('Địa chỉ')}</p>
+                    <p className="leading-relaxed">{t(businessProfile.addressDisplay)}</p>
                   </div>
 
                   <div className="border-b border-gray-100 dark:border-gray-700 pb-4">
-                    <p className="mb-2 text-xs tracking-wider text-gray-400 uppercase">Giờ hoạt động</p>
-                    <p className="leading-relaxed">{businessProfile.openingHoursDisplay}</p>
+                    <p className="mb-2 text-xs tracking-wider text-gray-400 uppercase">{t('Giờ hoạt động')}</p>
+                    <p className="leading-relaxed">{t(businessProfile.openingHoursDisplay)}</p>
                   </div>
 
                   <div className="border-b border-gray-100 dark:border-gray-700 pb-4">
@@ -127,17 +134,16 @@ export default function Contact() {
                   </div>
 
                   <div className="border-b border-gray-100 dark:border-gray-700 pb-4">
-                    <p className="mb-2 text-xs tracking-wider text-gray-400 uppercase">Chia sẻ trải nghiệm</p>
+                    <p className="mb-2 text-xs tracking-wider text-gray-400 uppercase">{t('Chia sẻ trải nghiệm')}</p>
                     <p className="leading-relaxed">
-                      Nếu bạn đã sử dụng dịch vụ, hãy chia sẻ trải nghiệm thực tế của mình trên Google Maps.
+                      {t('Nếu bạn đã sử dụng dịch vụ, hãy chia sẻ trải nghiệm thực tế của mình trên Google Maps.')}
                     </p>
                   </div>
                 </div>
 
                 <div id="ho-tro-nhanh">
                   <p className="mb-4 text-xs text-gray-400">
-                    Lưu ý: Trong các ứng dụng (Google Maps, Apple Maps), có thể gõ &quot;Nguyễn Đình Thịnh Studio&quot;
-                    để tìm đúng địa điểm.
+                    {t('Dùng liên kết bên dưới để mở đúng địa điểm trên bản đồ.')}
                   </p>
 
                   <div className="flex flex-col gap-3 md:flex-row">
@@ -147,7 +153,7 @@ export default function Contact() {
                       rel="noopener noreferrer"
                       className="inline-flex w-full items-center justify-center rounded border border-gray-200 dark:border-gray-700 px-4 py-2 text-sm text-gray-600 dark:text-gray-300 transition-all hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-950 md:w-fit"
                     >
-                      Mở trong Google Maps
+                      {t('Mở trong Google Maps')}
                     </a>
 
                     <a
@@ -156,7 +162,7 @@ export default function Contact() {
                       rel="noopener noreferrer"
                       className="inline-flex w-full items-center justify-center rounded border border-gray-200 dark:border-gray-700 px-4 py-2 text-sm text-gray-600 dark:text-gray-300 transition-all hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-950 md:w-fit"
                     >
-                      Tìm kiếm trên Google
+                      {t('Tìm kiếm trên Google')}
                     </a>
                   </div>
                 </div>
@@ -164,7 +170,7 @@ export default function Contact() {
             </div>
           </div>
         </div>
-        <DividerWithText text="LIÊN HỆ NHANH" textClassName="text-[#888888] dark:text-neutral-400 text-sm" className="mt-4" />
+        <DividerWithText text={t('LIÊN HỆ NHANH')} textClassName="text-[#888888] dark:text-neutral-400 text-sm" className="mt-4" />
         <Support />
         <DividerWithText textClassName="text-[#888888] dark:text-neutral-400 text-sm" className="mt-6" />
         <AnimatedContent direction="vertical" duration={2} delay={0.2} threshold={0.2}>
@@ -177,13 +183,13 @@ export default function Contact() {
       <Script
         id="local-business-schema"
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeStructuredData(localBusinessSchema) }}
         strategy="beforeInteractive"
       />
       <Script
         id="breadcrumb-schema"
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumbSchema) }}
         strategy="beforeInteractive"
       />
     </>

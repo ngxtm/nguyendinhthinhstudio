@@ -40,12 +40,12 @@ test('keeps #1 and #2 in split album titles and SEO without duplicating the stud
     assert.equal(formatPartTitle('Flower Light', 1, 2), 'Flower Light #1');
     assert.equal(formatPartTitle('Flower Light', 2, 2), 'Flower Light #2');
     assert.equal(
-        formatPartMetaTitle('Flower Light | NDT Studio', 1, 2),
-        'Flower Light #1 | NDT Studio',
+        formatPartMetaTitle('Flower Light | NDTStudio', 1, 2),
+        'Flower Light #1 | NDTStudio',
     );
     assert.equal(
-        formatPartMetaDescription('Bộ ảnh Flower Light tại NDT Studio.', 2, 2),
-        'Bộ ảnh Flower Light tại NDT Studio. Phần 2.',
+        formatPartMetaDescription('Bộ ảnh Flower Light tại NDTStudio.', 2, 2),
+        'Bộ ảnh Flower Light tại NDTStudio. Phần 2.',
     );
 });
 
@@ -229,8 +229,8 @@ function executionAlbum({ slug, sourcePath }) {
         shootDate: '2026-08-02',
         categorySlugs: ['beauty'],
         tagSlugs: ['studio'],
-        metaTitle: `${slug} | NDT Studio`,
-        metaDescription: `Bộ ảnh ${slug} tại NDT Studio.`,
+        metaTitle: `${slug} | NDTStudio`,
+        metaDescription: `Bộ ảnh ${slug} tại NDTStudio.`,
         coverFile: 'one.jpg',
         images: [
             {
@@ -240,7 +240,7 @@ function executionAlbum({ slug, sourcePath }) {
                 relativePath: 'one.jpg',
                 normalizedFilename: 'one.jpg',
                 capturedAt: '2026-08-02T00:00:00.000Z',
-                altText: 'Ảnh chân dung nghệ thuật tại NDT Studio.',
+                altText: 'Ảnh chân dung nghệ thuật tại NDTStudio.',
             },
         ],
         needsReview: [],
@@ -426,9 +426,9 @@ test('enrich visually regroups unassigned images before replacing provisional ti
                 categorySlugs: ['nu'],
                 tagSlugs: ['studio'],
                 proposedTags: [],
-                metaTitle: 'Flower Light | NDT Studio',
+                metaTitle: 'Flower Light | NDTStudio',
                 metaDescription:
-                    'Bộ ảnh chân dung Flower Light với sắc hoa nhẹ nhàng tại NDT Studio.',
+                    'Bộ ảnh chân dung Flower Light với sắc hoa nhẹ nhàng tại NDTStudio.',
                 coverFileId: 'image-1',
                 imageAltTexts: Object.fromEntries(
                     album.images.map((image) => [image.id, `Alt ${image.id}`]),
@@ -517,9 +517,9 @@ test('repair clears reported tag proposals without any production write request'
                         shootDate: '2026-08-01',
                         categorySlugs: ['beauty'],
                         tagSlugs: ['studio'],
-                        metaTitle: 'Xích Hoa | NDT Studio',
+                        metaTitle: 'Xích Hoa | NDTStudio',
                         metaDescription:
-                            'Khám phá bộ ảnh Xích Hoa với ánh sáng nghệ thuật và phong cách thanh lịch tại NDT Studio.',
+                            'Khám phá bộ ảnh Xích Hoa với ánh sáng nghệ thuật và phong cách thanh lịch tại NDTStudio.',
                         coverFile: 'one.jpg',
                         images: [
                             {
@@ -527,7 +527,7 @@ test('repair clears reported tag proposals without any production write request'
                                 relativePath: 'one.jpg',
                                 thumbnailPath: join(directory, 'one.webp'),
                                 capturedAt: '2026-08-01T00:00:00.000Z',
-                                altText: 'Chân dung nghệ thuật tại NDT Studio.',
+                                altText: 'Chân dung nghệ thuật tại NDTStudio.',
                             },
                         ],
                         needsReview: ['proposed_tag:hoa-sen'],

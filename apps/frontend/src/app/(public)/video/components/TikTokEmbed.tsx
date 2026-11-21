@@ -1,4 +1,5 @@
 'use client';
+import { useLocalization } from '@/lib/i18n/client'
 import { useEffect } from 'react';
 import { MediaType } from '../types';
 
@@ -10,6 +11,7 @@ interface TikTokEmbedProps {
 }
 
 export const TikTokEmbed = ({ url, title, customType, description }: TikTokEmbedProps) => {
+  const { t } = useLocalization()
   useEffect(() => {
     // Load TikTok embed script only once
     if (!document.querySelector('script[src="https://www.tiktok.com/embed.js"]')) {
@@ -53,7 +55,7 @@ export const TikTokEmbed = ({ url, title, customType, description }: TikTokEmbed
         colorClass: mediaType === 'photo' 
           ? 'bg-purple-100 text-purple-800 border border-purple-200'
           : 'bg-blue-100 text-blue-800 border border-blue-200',
-        text: mediaType === 'photo' ? 'Bộ sưu tập ảnh' : 'Video'
+        text: mediaType === 'photo' ? t('Bộ sưu tập ảnh') : 'Video'
       };
     }
 
@@ -99,7 +101,7 @@ export const TikTokEmbed = ({ url, title, customType, description }: TikTokEmbed
               rel="noopener noreferrer"
               className="text-blue-600 hover:text-blue-800 transition-colors"
             >
-              {mediaType === 'photo' ? 'Xem bộ sưu tập ảnh trên TikTok' : 'Xem video trên TikTok'}
+              {mediaType === 'photo' ? t('Xem bộ sưu tập ảnh trên TikTok') : t('Xem video trên TikTok')}
             </a>
           </section>
         </blockquote>

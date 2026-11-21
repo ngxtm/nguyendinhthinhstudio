@@ -89,9 +89,9 @@ test('metadata repair payload and parser only accept valid SEO and cover candida
 
     const result = parseMetadataRepairResult(
         {
-            metaTitle: 'Scarlet Reverie | NDT Studio',
+            metaTitle: 'Scarlet Reverie | NDTStudio',
             metaDescription:
-                'Khám phá bộ ảnh Scarlet Reverie với sắc đỏ sang trọng và ánh sáng nghệ thuật tại NDT Studio.',
+                'Khám phá bộ ảnh Scarlet Reverie với sắc đỏ sang trọng và ánh sáng nghệ thuật tại NDTStudio.',
             coverCandidates: ['image-2', 'missing'],
         },
         { imageIds: ['image-1', 'image-2'] },

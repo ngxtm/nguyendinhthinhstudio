@@ -1,3 +1,5 @@
+import type { PublicLocale } from '@ndt/types';
+import { PublicLocalePipe } from '../content-translations/content-locale';
 import {
   ArgumentsHost,
   BadRequestException,
@@ -317,8 +319,8 @@ export class ImagesController {
 
   @Get('album/:albumId')
   @Public()
-  findByAlbum(@Param('albumId') albumId: string) {
-    return this.imagesService.findByAlbum(albumId);
+  findByAlbum(@Param('albumId') albumId: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.imagesService.findByAlbum(albumId, locale);
   }
 
   @Get('album/:albumId/batch')

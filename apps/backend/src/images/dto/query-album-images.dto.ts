@@ -2,7 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
-export class QueryAlbumImagesDto {
+import { LocalizableQuery } from '../../content-translations/content-locale';
+
+export class QueryAlbumImagesDto extends LocalizableQuery {
   @ApiProperty({
     example: 4,
     description: 'Number of public album images to return',

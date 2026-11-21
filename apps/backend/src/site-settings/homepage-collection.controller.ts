@@ -5,6 +5,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { HomepageCollectionService } from './homepage-collection.service';
+import { PublicLocalePipe } from '../content-translations/content-locale';
+import type { PublicLocale } from '@ndt/types';
 import {
   QueryHomepageCollectionDto,
   UpdateHomepageCollectionDto,
@@ -18,8 +20,8 @@ export class HomepageCollectionController {
 
   @Get()
   @Public()
-  getPublicCollection() {
-    return this.collection.getPublicCollection();
+  getPublicCollection(@Query('locale', PublicLocalePipe) locale: PublicLocale) {
+    return this.collection.getPublicCollection(locale);
   }
 
   @Get('admin')

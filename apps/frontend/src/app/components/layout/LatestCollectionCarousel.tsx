@@ -1,5 +1,6 @@
 'use client'
 
+import { useLocalization } from '@/lib/i18n/client'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 export default function LatestCollectionCarousel({
@@ -9,6 +10,7 @@ export default function LatestCollectionCarousel({
   children: ReactNode
   albumTitles: string[]
 }) {
+  const { t } = useLocalization()
   const trackId = useId()
   const track = useRef<HTMLDivElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -75,7 +77,7 @@ export default function LatestCollectionCarousel({
         ref={track}
         id={trackId}
         role="group"
-        aria-label="Các bộ ảnh mới nhất"
+        aria-label={t('Các bộ ảnh mới nhất')}
         tabIndex={0}
         onScroll={updateActiveIndex}
         onKeyDown={handleKeyDown}
@@ -84,12 +86,12 @@ export default function LatestCollectionCarousel({
         {children}
       </div>
       {albumTitles.length > 1 ? (
-        <div role="group" aria-label="Chọn bộ ảnh" className="mt-2 flex justify-center md:hidden">
+        <div role="group" aria-label={t('Chọn bộ ảnh')} className="mt-2 flex justify-center md:hidden">
           {albumTitles.map((title, index) => (
             <button
               key={index}
               type="button"
-              aria-label={`Xem bộ ảnh ${title}`}
+              aria-label={t('Xem bộ ảnh {0}', { 0: title })}
               aria-controls={trackId}
               aria-current={activeIndex === index ? 'true' : undefined}
               onClick={() => selectAlbum(index)}

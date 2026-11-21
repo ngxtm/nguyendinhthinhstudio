@@ -3,6 +3,8 @@
  */
 
 import { apiClient, adminApiClient } from './client'
+import type { PublicLocale } from '@ndt/types'
+import { withApiLocale } from '../i18n/locale'
 
 export interface Category {
   id: string
@@ -43,16 +45,16 @@ export interface UpdateCategoryDto {
   navigationOrder?: number
 }
 
-export async function getCategoryNavigation(): Promise<PublicCategory[]> {
-  return apiClient<PublicCategory[]>('/categories/navigation')
+export async function getCategoryNavigation(locale?: PublicLocale): Promise<PublicCategory[]> {
+  return apiClient<PublicCategory[]>(withApiLocale('/categories/navigation', locale))
 }
 
 export async function getIndexableCategories(): Promise<PublicCategory[]> {
   return apiClient<PublicCategory[]>('/categories/indexable')
 }
 
-export async function getPublicCategoryBySlug(slug: string): Promise<PublicCategory> {
-  return apiClient<PublicCategory>(`/categories/slug/${encodeURIComponent(slug)}`)
+export async function getPublicCategoryBySlug(slug: string, locale?: PublicLocale): Promise<PublicCategory> {
+  return apiClient<PublicCategory>(withApiLocale(`/categories/slug/${encodeURIComponent(slug)}`, locale))
 }
 
 /**

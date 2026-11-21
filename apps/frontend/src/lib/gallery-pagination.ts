@@ -53,7 +53,12 @@ export function shouldNotFoundGalleryPage(
   return typeof pagination.totalPages !== 'number' || page > pagination.totalPages
 }
 
-export function addGalleryPageToTitle(title: string, page: number): string {
+export function addGalleryPageToTitle(
+  title: string,
+  page: number,
+  translate = (source: string, values: { title: string; page: number }) =>
+    source.replace('{title}', () => values.title).replace('{page}', String(values.page))
+): string {
   const baseTitle = title.replace(/\s+- Trang \d+$/, '')
-  return page <= 1 ? baseTitle : `${baseTitle} - Trang ${page}`
+  return page <= 1 ? baseTitle : translate('{title} - Trang {page}', { title: baseTitle, page })
 }

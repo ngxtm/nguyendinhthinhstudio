@@ -8,7 +8,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export class UpdateSiteSettingDto {
   @ApiProperty({
     description: 'Giá trị cấu hình (JSON-serialisable: string/number/boolean/object/array)',
-    example: { name: 'NDT Studio' },
+    example: { name: 'NDTStudio' },
   })
   @IsNotEmpty()
   value: unknown;

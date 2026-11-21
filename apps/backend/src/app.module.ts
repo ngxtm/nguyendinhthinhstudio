@@ -22,6 +22,7 @@ import { ImagesModule } from './images/images.module';
 import { SiteSettingsModule } from './site-settings/site-settings.module';
 import { StaffModule } from './staff/staff.module';
 import { PricingModule } from './pricing/pricing.module';
+import { ContentTranslationsModule } from './content-translations/content-translations.module';
 import { validateEnv } from './config/env.validation';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { ApiThrottlerGuard } from './throttling/api-throttler.guard';
@@ -47,6 +48,7 @@ import { ApiThrottlerGuard } from './throttling/api-throttler.guard';
     SiteSettingsModule,
     StaffModule,
     PricingModule,
+    ContentTranslationsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -28,11 +28,12 @@ export function registerZoomOutButton(pswp: PhotoSwipe) {
 /**
  * Register fullscreen button with dynamic icon
  */
-export function registerFullscreenButton(pswp: PhotoSwipe) {
+export function registerFullscreenButton(pswp: PhotoSwipe, title?: string) {
   pswp.ui?.registerElement({
     name: 'fullscreen-button',
     order: 8,
     isButton: true,
+    title,
     html: PhotoSwipeIcons.fullscreen,
     onClick: () => {
       if (!document.fullscreenElement) {
@@ -70,9 +71,9 @@ export function registerFullscreenKeyboard(pswp: PhotoSwipe): () => void {
  * Register all custom UI elements for PhotoSwipe
  * This is the main entry point for UI customization
  */
-export function registerPhotoSwipeUI(pswp: PhotoSwipe): () => void {
+export function registerPhotoSwipeUI(pswp: PhotoSwipe, fullscreenTitle?: string): () => void {
   // Register UI elements
-  registerFullscreenButton(pswp);
+  registerFullscreenButton(pswp, fullscreenTitle);
 
   // Register keyboard shortcuts
   const cleanupKeyboard = registerFullscreenKeyboard(pswp);

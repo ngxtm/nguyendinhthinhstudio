@@ -1,7 +1,7 @@
 export const serviceCategories = [
     {
         id: 'id-01',
-        title: 'Tìm hiểu 01 bộ hình chuẩn NDT Studio',
+        title: 'Tìm hiểu 01 bộ hình chuẩn NDTStudio',
         description:
             '01 Layout trong các gói đã bao gồm full ekip thực hiện: Photo, Retouch, Makeup, Fashion Stylist, Head of Fashion Stylist (đối với gói Premium/VIP), Lighting, Studio, Setup (Có thể phụ thu có báo trước). Cũng như bao gồm tất cả về mặt tạo hình: Styling, Trang Phục, Tóc, Makeup, Nails (đối với gói Premium/VIP), tạo dáng.',
         isActive: true
@@ -24,14 +24,14 @@ export const serviceCategories = [
         id: 'id-04',
         title: 'Tìm hiểu Custom Layout',
         description:
-            'Các Layout có thể Custom (tùy chỉnh) theo yêu cầu của khách hàng. Tuy nhiên, nếu là Collection của NDT Studio chúng tôi khuyến nghị khách hàng chọn Original, vì chúng tôi đã tính toán rất kỹ để sản xuất và thương mại.',
+            'Các Layout có thể Custom (tùy chỉnh) theo yêu cầu của khách hàng. Tuy nhiên, nếu là Collection của NDTStudio chúng tôi khuyến nghị khách hàng chọn Original, vì chúng tôi đã tính toán rất kỹ để sản xuất và thương mại.',
         isActive: true
     },
     {
         id: 'id-05',
         title: 'Tìm hiểu Chỉnh Sửa Layout để phù hợp',
         description:
-            'Gói chụp cá nhân của NDT Studio được thiết kế để phục vụ tốt nhất cho cá nhân. Gói chụp được thiết kế để phục vụ tốt nhất cho cá nhân.',
+            'Gói chụp cá nhân của NDTStudio được thiết kế để phục vụ tốt nhất cho cá nhân. Gói chụp được thiết kế để phục vụ tốt nhất cho cá nhân.',
         isActive: true
     }
 ]
@@ -79,7 +79,7 @@ export const pricingPackages = [
             }
         ],
         angleLable: 'BEST',
-        subContent: 'Gói Premium đề cao sự tỉ mỉ, chỉnh chu và cá nhân hóa các bộ ảnh. Premium của thương hiệu NDT Studio luôn là sự khác biệt và sự đẳng cấp về mọi mặt.',
+        subContent: 'Gói Premium đề cao sự tỉ mỉ, chỉnh chu và cá nhân hóa các bộ ảnh. Premium của thương hiệu NDTStudio luôn là sự khác biệt và sự đẳng cấp về mọi mặt.',
         subCard: [
             {
                 title: 'PREMIUM MINI',
@@ -314,7 +314,7 @@ export const pricingPackages = [
                 isActive: false
             }
         ],
-        subContent: 'Gói Standard hướng đến giá tiền tốt nhất cho trải nghiệm và chất lượng hình ảnh tốt nhất. Với độ hoàn hảo không quá khắt khe, Standard mang những Layout trend nhất từ thương hiệu Nguyễn Đình Thịnh Studio mang đến gần hơn với mọi người',
+        subContent: 'Gói Standard hướng đến giá tiền tốt nhất cho trải nghiệm và chất lượng hình ảnh tốt nhất. Với độ hoàn hảo không quá khắt khe, Standard mang những Layout trend nhất từ thương hiệu NDTStudio mang đến gần hơn với mọi người',
         subCard: [
             {
                 title: 'STANDARD MINI',
@@ -481,7 +481,7 @@ export const additionalServiceAndTerms = [
             {
                 id: 'at-01-04',
                 title: 'Outdoor (Ngoại cảnh)',
-                description: 'Liên hệ để được tư vấn chi tiết tại: XEM THÊM',
+                description: 'Liên hệ để được tư vấn chi tiết tại: {contactLink}',
                 isActive: true
             }
         ]
@@ -535,7 +535,7 @@ export const additionalServiceAndTerms = [
             {
                 id: 'at-02-08',
                 title: 'CHÍNH SÁCH HOÀN/ HOÃN LỊCH',
-                description: 'Trong trường hợp bất khả kháng quý khách phải dời lịch hoặc huỷ lịch trong thời gian 7 ngày trước ngày chụp thì có thể chọn thêm gói hoàn/hoãn lịch và có thể trao đổi với tư vấn viên để check một lịch mới phù hợp hơn. \n Gói hoàn/ hoãn lịch trị giá 3tr5/gói/show (có hiệu lực 1 lần). \n Cụ thể khi chọn gói này quý khách được dời lịch 1 lần hoặc huỷ lịch 1 lần trong trường hợp khẩn cấp. Quý khách có thể chọn mua trước hoặc sau khi đặt lịch tuỳ vào nhu cầu cá nhân của mình. \n Studio hiểu được rằng cả quý khách hàng và ekip đều không ai muốn các sự kiện bất ngờ xảy đến làm gián đoạn lịch chụp. Để tránh gây tổn thất lớn với toàn bộ ekip và ảnh hưởng gián tiếp đến lợi ích các khách hàng khác, Studio phát hành gói này để đảm bảo khắc phục cũng như duy trì những lợi ích kế tiếp của khách hàng. \n*Ngoài ra nếu sự cố xuất phát từ Studio, Studio sẽ có những chính sách ưu đãi riêng đặc biệt để bù đắp quý khách hàng. \n Trân trọng cảm ơn quý khách đã tin yêu và lựa chọn ekip Nguyễn Đình Thịnh Studio <3',
+                description: 'Trong trường hợp bất khả kháng quý khách phải dời lịch hoặc huỷ lịch trong thời gian 7 ngày trước ngày chụp thì có thể chọn thêm gói hoàn/hoãn lịch và có thể trao đổi với tư vấn viên để check một lịch mới phù hợp hơn. \n Gói hoàn/ hoãn lịch trị giá 3tr5/gói/show (có hiệu lực 1 lần). \n Cụ thể khi chọn gói này quý khách được dời lịch 1 lần hoặc huỷ lịch 1 lần trong trường hợp khẩn cấp. Quý khách có thể chọn mua trước hoặc sau khi đặt lịch tuỳ vào nhu cầu cá nhân của mình. \n Studio hiểu được rằng cả quý khách hàng và ekip đều không ai muốn các sự kiện bất ngờ xảy đến làm gián đoạn lịch chụp. Để tránh gây tổn thất lớn với toàn bộ ekip và ảnh hưởng gián tiếp đến lợi ích các khách hàng khác, Studio phát hành gói này để đảm bảo khắc phục cũng như duy trì những lợi ích kế tiếp của khách hàng. \n*Ngoài ra nếu sự cố xuất phát từ Studio, Studio sẽ có những chính sách ưu đãi riêng đặc biệt để bù đắp quý khách hàng. \n Trân trọng cảm ơn quý khách đã tin yêu và lựa chọn ekip NDTStudio <3',
                 isActive: true
             },
             {

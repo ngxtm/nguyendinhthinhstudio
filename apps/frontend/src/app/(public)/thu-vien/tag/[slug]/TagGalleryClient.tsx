@@ -8,6 +8,7 @@ import { Eye } from 'lucide-react'
 import DividerWithText from '../../../../components/common/DividerWithText'
 import NavigationLinks from '../../../../components/common/NavigationLinks'
 import { type Album, type Tag, type TagAlbumsResponse } from '@/lib/api'
+import { useLocalization } from '@/lib/i18n/client'
 import {
   fetchTagPage,
   getTagPageKey,
@@ -23,13 +24,14 @@ interface Props {
 }
 
 export default function TagGalleryClient({ slug, initialTag, initialAlbums, initialPagination }: Props) {
+  const { locale, t } = useLocalization()
   const pageLimit = initialPagination.limit || 20
   const fallbackData = useMemo<TagAlbumsResponse[]>(
     () => [{ tag: initialTag, data: initialAlbums, pagination: initialPagination }],
     [initialAlbums, initialPagination, initialTag]
   )
   const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<TagAlbumsResponse, Error>(
-    getTagPageKey(slug, pageLimit),
+    getTagPageKey(slug, pageLimit, locale),
     fetchTagPage,
     { ...publicGallerySWRConfig, fallbackData }
   )
@@ -92,9 +94,9 @@ export default function TagGalleryClient({ slug, initialTag, initialAlbums, init
           <div className="mt-6 flex justify-center">
             <NavigationLinks
               links={[
-                { label: 'Khám Phá', href: '/thu-vien' },
-                { label: 'Đặt Lịch', href: '/lien-he#ho-tro-nhanh' },
-                { label: 'Liên Hệ', href: '/lien-he' },
+                { label: t('Khám Phá'), href: '/thu-vien' },
+                { label: t('Đặt Lịch'), href: '/lien-he#ho-tro-nhanh' },
+                { label: t('Liên Hệ'), href: '/lien-he' },
               ]}
               linkClassName="text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 font-medium transition-colors"
               separatorClassName="text-neutral-300"
@@ -102,10 +104,10 @@ export default function TagGalleryClient({ slug, initialTag, initialAlbums, init
           </div>
 
           <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-300 md:text-base">
-            {tag.description || `Các album thuộc tag ${tag.name} được tuyển chọn bởi Nguyen Dinh Thinh Studio.`}
+            {tag.description || t('Các album thuộc tag {0} được tuyển chọn bởi NDTStudio.', { 0: tag.name })}
           </p>
           <DividerWithText
-            text="NGUYEN DINH THINH STUDIO"
+            text="NDTStudio"
             textClassName="text-neutral-400 text-xs sm:text-sm"
             className="mt-4"
           />
@@ -114,7 +116,7 @@ export default function TagGalleryClient({ slug, initialTag, initialAlbums, init
 
       {albums.length === 0 ? (
         <div className="py-20 text-center">
-          <p className="text-neutral-500 dark:text-neutral-400">Chưa có album nào cho tag này</p>
+          <p className="text-neutral-500 dark:text-neutral-400">{t('Chưa có album nào cho tag này')}</p>
         </div>
       ) : (
         <>
@@ -135,7 +137,7 @@ export default function TagGalleryClient({ slug, initialTag, initialAlbums, init
           </Masonry>
 
           <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
-          {error && <p className="text-sm text-red-500 py-4 text-center">Không thể tải thêm album. Vui lòng thử lại.</p>}
+          {error && <p className="text-sm text-red-500 py-4 text-center">{t('Không thể tải thêm album. Vui lòng thử lại.')}</p>}
         </>
       )}
     </div>

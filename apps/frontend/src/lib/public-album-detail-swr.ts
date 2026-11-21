@@ -1,7 +1,8 @@
 import { getAlbumImageBatch, type AlbumImagePage } from '@/lib/api/images'
 import type { Image } from '@/lib/api/albums'
+import type { PublicLocale } from '@ndt/types'
 
-export type AlbumImagePageKey = readonly ['album-images', string, string | null]
+export type AlbumImagePageKey = readonly ['album-images', string, string | null, PublicLocale]
 
 export type AlbumImageConnection = {
   effectiveType?: string
@@ -19,23 +20,23 @@ export function getAlbumImagePrefetchPolicy(connection?: AlbumImageConnection | 
   } as const
 }
 
-export function getAlbumImagePageKey(albumId: string) {
+export function getAlbumImagePageKey(albumId: string, locale: PublicLocale = 'vi') {
   return (pageIndex: number, previousPageData: AlbumImagePage | null): AlbumImagePageKey | null => {
     if (pageIndex === 0) {
-      return ['album-images', albumId, null]
+      return ['album-images', albumId, null, locale]
     }
 
     if (!previousPageData?.pagination.hasMore || !previousPageData.pagination.nextCursor) {
       return null
     }
 
-    return ['album-images', albumId, previousPageData.pagination.nextCursor]
+    return ['album-images', albumId, previousPageData.pagination.nextCursor, locale]
   }
 }
 
 export async function fetchAlbumImagePage(key: AlbumImagePageKey): Promise<AlbumImagePage> {
-  const [, albumId, cursor] = key
-  return getAlbumImageBatch(albumId, cursor ?? undefined)
+  const [, albumId, cursor, locale] = key
+  return getAlbumImageBatch(albumId, cursor ?? undefined, locale)
 }
 
 export function mergeAlbumImagePages(pages: readonly AlbumImagePage[] | null | undefined): Image[] {

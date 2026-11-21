@@ -1,4 +1,5 @@
 import { absoluteUrl } from '@/lib/seo'
+import { STUDIO_NAME } from './brand'
 
 const address = {
   '@type': 'PostalAddress',
@@ -18,8 +19,8 @@ const openingHours = {
 
 export const businessProfile = {
   id: absoluteUrl('/#business'),
-  displayName: 'Nguyễn Đình Thịnh Studio',
-  brandName: 'NDT Studio',
+  displayName: STUDIO_NAME,
+  brandName: STUDIO_NAME,
   telephone: '+84983885473',
   telephoneDisplay: '0983 885 473',
   address,

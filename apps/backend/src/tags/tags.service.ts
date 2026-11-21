@@ -9,6 +9,8 @@ import { UpdateTagDto } from './dto/update-tag.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AlbumsService } from '../albums/albums.service';
 import { QueryTagAlbumsDto } from './dto/query-tag-albums.dto';
+import { localizePublicAlbums, localizePublicTags } from '../content-translations/public-content';
+import type { PublicLocale } from '@ndt/types';
 
 @Injectable()
 export class TagsService {
@@ -43,15 +45,16 @@ export class TagsService {
     });
   }
 
-  async findAll() {
-    return this.prisma.tag.findMany({
+  async findAll(locale: PublicLocale = 'vi') {
+    const tags = await this.prisma.tag.findMany({
       orderBy: {
         name: 'asc',
       },
     });
+    return localizePublicTags(this.prisma, locale, tags);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, locale: PublicLocale = 'vi') {
     const tag = await this.prisma.tag.findUnique({
       where: { id },
     });
@@ -60,7 +63,8 @@ export class TagsService {
       throw new NotFoundException(`Tag với ID "${id}" không tồn tại`);
     }
 
-    return tag;
+    const [localized] = await localizePublicTags(this.prisma, locale, [tag]);
+    return localized;
   }
 
   async update(id: string, updateTagDto: UpdateTagDto) {
@@ -326,10 +330,15 @@ export class TagsService {
     const totalAvailable = totalPrimary + totalFallback;
     const nextOffset = offset + totalFetched;
     const hasMore = nextOffset < totalAvailable;
+    const locale = params.locale ?? 'vi';
+    const [[localizedTag], data] = await Promise.all([
+      localizePublicTags(this.prisma, locale, [tag]),
+      localizePublicAlbums(this.prisma, locale, combined.map(album => this.albumsService.presentAlbum(album))),
+    ]);
 
     return {
-      tag,
-      data: combined.map((album) => this.albumsService.presentAlbum(album)),
+      tag: localizedTag,
+      data,
       pagination: {
         limit,
         offset,

@@ -1,11 +1,11 @@
 # Public Gallery
 
-Ngôn ngữ nghiệp vụ dùng để tổ chức và công khai các bộ ảnh của NDT Studio cho khách hàng và công cụ tìm kiếm.
+Ngôn ngữ nghiệp vụ dùng để tổ chức và công khai các bộ ảnh của NDTStudio cho khách hàng và công cụ tìm kiếm.
 
 ## Language
 
 **Thư viện ảnh**:
-Toàn bộ trải nghiệm công khai dùng để khám phá các album đã xuất bản của NDT Studio.
+Toàn bộ trải nghiệm công khai dùng để khám phá các album đã xuất bản của NDTStudio.
 _Avoid_: Album, danh mục
 
 **Album**:

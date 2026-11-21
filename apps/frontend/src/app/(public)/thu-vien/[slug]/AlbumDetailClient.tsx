@@ -30,6 +30,7 @@ import {
   type AlbumImageConnection
 } from '@/lib/public-album-detail-swr'
 import { publicGallerySWRConfig } from '@/lib/public-gallery-swr'
+import { useLocalization } from '@/lib/i18n/client'
 
 type Props = {
   album: Album
@@ -72,6 +73,7 @@ async function loadImageWithRetry(src: string, fetchPriority: 'high' | 'low'): P
 }
 
 export default function AlbumDetailClient({ album, relatedAlbums, initialImagePage }: Props) {
+  const { locale, t } = useLocalization()
   const [imageLoadStates, setImageLoadStates] = useState<Record<string, ImageLoadState>>({})
   const [imageDimensions, setImageDimensions] = useState<Record<string, ImageDimensions>>({})
   const lightboxRef = useRef<PhotoSwipeLightbox | null>(null)
@@ -87,7 +89,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
 
   const fallbackData = useMemo(() => [initialImagePage], [initialImagePage])
   const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<AlbumImagePage, Error>(
-    getAlbumImagePageKey(album.id),
+    getAlbumImagePageKey(album.id, locale),
     fetchAlbumImagePage,
     { ...publicGallerySWRConfig, revalidateFirstPage: false, fallbackData }
   )
@@ -222,7 +224,14 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
     if (!hasReadyImages) return
 
     // Initialize PhotoSwipe with centralized config
-    const lightbox = new PhotoSwipeLightbox(getDefaultPhotoSwipeOptions())
+    const lightbox = new PhotoSwipeLightbox({
+      ...getDefaultPhotoSwipeOptions(),
+      closeTitle: t('Đóng ảnh'),
+      zoomTitle: t('Thu phóng'),
+      arrowPrevTitle: t('Ảnh trước'),
+      arrowNextTitle: t('Ảnh tiếp theo'),
+      errorMsg: t('Không thể tải ảnh.')
+    })
     lightboxRef.current = lightbox
 
     lightbox.init()
@@ -235,7 +244,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
       if (!pswp) return
 
       // Register all custom UI elements (zoom out, fullscreen, keyboard shortcuts)
-      cleanupUI = registerPhotoSwipeUI(pswp)
+      cleanupUI = registerPhotoSwipeUI(pswp, t('Toàn màn hình'))
     })
 
     return () => {
@@ -250,7 +259,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
         lightboxRef.current = null
       }
     }
-  }, [hasReadyImages])
+  }, [hasReadyImages, t])
 
   return (
     <>
@@ -262,7 +271,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
             className="mb-8 inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100"
           >
             <ArrowLeft size={20} />
-            Quay lại thư viện
+            {t('Quay lại thư viện')}
           </Link>
 
           {/* Album Header: Cover + Info - Mobile Optimized */}
@@ -317,14 +326,14 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-neutral-200 dark:border-neutral-700 pt-3 text-xs text-neutral-500 dark:text-neutral-400 md:gap-x-4 md:pt-4 md:text-sm">
                   <span className="inline-flex items-center gap-1 whitespace-nowrap">
                     <ImageIcon size={14} className="md:h-4 md:w-4" />
-                    Số lượng ảnh trong album: {album.imageCount} ảnh
+                    {t('Số lượng ảnh trong album: {count} ảnh', { count: album.imageCount })}
                   </span>
                 </div>
 
                 {/* Album Topic */}
                 {categoriesForDisplay.length > 0 && (
                   <p className="mt-3 text-xs leading-6 md:mt-4 md:text-sm">
-                    <span className="font-medium">Chủ đề:</span>{' '}
+                    <span className="font-medium">{t('Chủ đề:')}</span>{' '}
                     {categoriesForDisplay.map(category => category.name).join(', ')}
                   </p>
                 )}
@@ -387,7 +396,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                                 <img
                                   {...responsiveImageProps}
                                   src={image.largeUrl}
-                                  alt={image.altText || `${album.title} - Ảnh ${index + 1}`}
+                                  alt={image.altText || t('{0} - Ảnh {1}', { 0: album.title, 1: index + 1 })}
                                   width={dimensions.width}
                                   height={dimensions.height}
                                   className="album-image-reveal h-auto w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -407,7 +416,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
             </div>
           ) : (
             <div className="py-8 text-center md:py-12">
-              <p className="text-sm text-neutral-500 dark:text-neutral-400 md:text-base">Album này chưa có ảnh</p>
+              <p className="text-sm text-neutral-500 dark:text-neutral-400 md:text-base">{t('Album này chưa có ảnh')}</p>
             </div>
           )}
 
@@ -421,7 +430,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                     onClick={() => loadMore()}
                     className="text-sm text-red-500 underline underline-offset-2"
                   >
-                    Không thể tải thêm ảnh. Vui lòng thử lại.
+                    {t('Không thể tải thêm ảnh. Vui lòng thử lại.')}
                   </button>
                 </div>
               ) : null}
@@ -434,7 +443,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
           {/* Related Albums - Mobile Optimized */}
           {relatedAlbums.length > 0 && (
             <div className="mt-8 md:mt-10">
-              <h2 className="mb-6 text-left text-xl font-bold text-neutral-900 dark:text-neutral-100 md:mb-8 md:text-2xl">KHÁM PHÁ THÊM</h2>
+              <h2 className="mb-6 text-left text-xl font-bold text-neutral-900 dark:text-neutral-100 md:mb-8 md:text-2xl">{t('KHÁM PHÁ THÊM')}</h2>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4">
                 {relatedAlbums.slice(0, 8).map(related => (
                   <Link key={related.id ?? related.slug} href={`/thu-vien/${related.slug}`} className="group block">

@@ -112,7 +112,7 @@ export class CreateAlbumDto {
   googleDriveLink?: string;
 
   @ApiProperty({
-    example: 'Nàng Sen - Beauty Photos | NDT Studio',
+    example: 'Nàng Sen - Beauty Photos | NDTStudio',
     description: 'SEO meta title',
     required: false,
   })

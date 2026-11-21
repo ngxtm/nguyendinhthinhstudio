@@ -24,6 +24,8 @@ import { QueryAlbumsDto } from './dto/query-albums.dto';
 import { SetCoverDto } from './dto/set-cover.dto';
 import { RecommendationService } from './recommendation.service';
 import { compareGalleryAlbums } from './gallery-sort';
+import { localizePublicAlbums } from '../content-translations/public-content';
+import type { PublicLocale } from '@ndt/types';
 
 type CategoryAssignment = {
   categoryId: string;
@@ -167,7 +169,8 @@ export class AlbumsService {
     if (query.status && query.status !== 'published') {
       throw new BadRequestException('Public album status must be published');
     }
-    return this.findVisibleAlbums(query, true);
+    const page = await this.findVisibleAlbums(query, true);
+    return { ...page, data: await localizePublicAlbums(this.prisma, query.locale ?? 'vi', page.data) };
   }
 
   private validatePublicPagination(query: QueryAlbumsDto) {
@@ -546,7 +549,7 @@ export class AlbumsService {
    * endpoint (`POST /albums/:slug/view`) so prefetch/SSR metadata requests
    * don't double-count.
    */
-  async findBySlug(slug: string) {
+  async findBySlug(slug: string, locale: PublicLocale = 'vi') {
     const album = await this.prisma.album.findUnique({
       where: { slug, status: 'published', deleteStatus: 'active' },
       include: {
@@ -571,7 +574,8 @@ export class AlbumsService {
       throw new NotFoundException('Album not found');
     }
 
-    return this.presentPublicAlbum(album);
+    const [result] = await localizePublicAlbums(this.prisma, locale, [this.presentPublicAlbum(album)]);
+    return result;
   }
 
   /**
