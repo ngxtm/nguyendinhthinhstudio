@@ -20,7 +20,7 @@ interface SocialLinksProps {
 const SocialLinks: FC<SocialLinksProps> = ({
   items = [
     {
-      href: 'tel:+84123456789',
+      href: 'tel:+84983885473',
       icon: <FaPhoneAlt />,
       label: 'Phone',
       bgColor: 'bg-[#057611]'
@@ -44,7 +44,7 @@ const SocialLinks: FC<SocialLinksProps> = ({
       bgColor: 'bg-black opacity-[0.82]'
     },
     {
-      href: 'https://zalo.me/0899990497',
+      href: 'https://zalo.me/0983885473',
       icon: <SiZalo />,
       label: 'Zalo',
       bgColor: 'bg-[#0157da] opacity-[0.85]'
