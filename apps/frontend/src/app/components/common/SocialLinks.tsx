@@ -31,12 +31,12 @@ const SocialLinks: FC<SocialLinksProps> = ({
       label: 'Facebook',
       bgColor: 'bg-[#3a558e]'
     },
-    {
-      href: 'https://www.instagram.com/nguyendinhthinh.foto',
-      icon: <FaInstagram />,
-      label: 'Instagram',
-      bgColor: 'bg-gradient-to-r from-[#5b2c87] via-[#8b1538] to-[#a91b60]'
-    },
+    // {
+    //   href: 'https://www.instagram.com/nguyendinhthinh.foto',
+    //   icon: <FaInstagram />,
+    //   label: 'Instagram',
+    //   bgColor: 'bg-gradient-to-r from-[#5b2c87] via-[#8b1538] to-[#a91b60]'
+    // },
     {
       href: 'https://www.tiktok.com/@nguyendinhthinhstudio',
       icon: <FaTiktok />,
