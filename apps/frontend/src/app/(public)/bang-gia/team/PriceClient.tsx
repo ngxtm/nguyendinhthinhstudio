@@ -6,15 +6,17 @@ import ServiceCategories from '../components/ServiceCategories'
 import { serviceCategories, additionalServiceAndTerms, pricingPackages } from './data/team'
 import AdditionalServiceAndTerms from '../ca-nhan/components/AdditionalServiceAndTerms'
 import PricingModel from '../ca-nhan/components/PricingModel'
-import type { PricingPrices } from '@ndt/types'
+import type { PricingContent, PricingPrices } from '@ndt/types'
 import { applyPublishedPrices } from '@/lib/pricing'
 
 export default function TeamPrice({
   prices,
-  hiddenPackageIds = []
+  hiddenPackageIds = [],
+  content
 }: {
   prices: PricingPrices
   hiddenPackageIds?: string[]
+  content?: PricingContent
 }) {
   const { t } = useLocalization()
   const [openAccordions, setOpenAccordions] = useState<Set<string>>(new Set())
@@ -61,7 +63,7 @@ export default function TeamPrice({
           />
         </div>
       </div>
-      <PricingModel pricingPackages={applyPublishedPrices(pricingPackages, prices, hiddenPackageIds)} />
+      <PricingModel pricingPackages={applyPublishedPrices(pricingPackages, prices, hiddenPackageIds, content)} />
       <AdditionalServiceAndTerms service={additionalServiceAndTerms} />
     </div>
   )

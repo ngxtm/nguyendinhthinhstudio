@@ -11,12 +11,20 @@ import type {
   AdminPricing,
   PricingCategoryId,
   PricingCatalogCategory,
+  PricingContent,
+  PricingFeature,
   PricingPrices,
   PublicPricing,
+  TranslationLocale,
   UpdatePricing,
 } from '@ndt/types';
 import { PrismaService } from '../prisma/prisma.service';
-import { PRICING_SETTINGS_PREFIX } from './pricing.constants';
+import {
+  PRICING_CONTENT_MAX_LINES,
+  PRICING_CONTENT_MAX_LINE_LENGTH,
+  PRICING_SETTINGS_PREFIX,
+  PRICING_TRANSLATION_LOCALES,
+} from './pricing.constants';
 
 @Injectable()
 export class PricingService {
@@ -76,6 +84,118 @@ export class PricingService {
     return [...value] as string[];
   }
 
+  private defaultContent(categoryId: string): PricingContent {
+    const category = this.category(categoryId);
+    return {
+      packages: Object.fromEntries(
+        category.packages
+          .filter((item) => item.features !== undefined)
+          .map((item) => [
+            item.id,
+            item.features!.map((text) => ({ text, included: true })),
+          ]),
+      ),
+      tiers: Object.fromEntries(
+        (category.tiers ?? []).map((tier) => [
+          tier.id,
+          tier.features.map((feature) => ({ ...feature })),
+        ]),
+      ),
+    };
+  }
+
+  private validateFeatures(value: unknown): PricingFeature[] {
+    if (!Array.isArray(value) || value.length > PRICING_CONTENT_MAX_LINES) {
+      throw new BadRequestException(
+        `Mỗi danh sách nội dung có tối đa ${PRICING_CONTENT_MAX_LINES} dòng.`,
+      );
+    }
+    return value.map((line: unknown) => {
+      const item = line as Partial<PricingFeature> | null;
+      const text = typeof item?.text === 'string' ? item.text.trim() : '';
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        typeof item.included !== 'boolean' ||
+        text.length < 1 ||
+        text.length > PRICING_CONTENT_MAX_LINE_LENGTH
+      ) {
+        throw new BadRequestException(
+          `Mỗi dòng nội dung phải có từ 1 đến ${PRICING_CONTENT_MAX_LINE_LENGTH} ký tự.`,
+        );
+      }
+      const translations = this.validateTranslations(item.translations);
+      return translations
+        ? { text, included: item.included, translations }
+        : { text, included: item.included };
+    });
+  }
+
+  /** Blank translations are dropped so the page falls back to the static catalog. */
+  private validateTranslations(
+    value: unknown,
+  ): PricingFeature['translations'] | undefined {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      throw new BadRequestException('Bản dịch không hợp lệ.');
+    }
+    const result: Partial<Record<TranslationLocale, string>> = {};
+    for (const [locale, raw] of Object.entries(value)) {
+      if (
+        !PRICING_TRANSLATION_LOCALES.includes(locale as TranslationLocale) ||
+        typeof raw !== 'string'
+      ) {
+        throw new BadRequestException('Bản dịch không hợp lệ.');
+      }
+      const text = raw.trim();
+      if (text.length > PRICING_CONTENT_MAX_LINE_LENGTH) {
+        throw new BadRequestException(
+          `Mỗi bản dịch có tối đa ${PRICING_CONTENT_MAX_LINE_LENGTH} ký tự.`,
+        );
+      }
+      if (text) result[locale as TranslationLocale] = text;
+    }
+    return Object.keys(result).length ? result : undefined;
+  }
+
+  private validateContent(category: string, value: unknown): PricingContent {
+    const expected = this.defaultContent(category);
+    const keysMatch = (actual: unknown, wanted: object) =>
+      !!actual &&
+      typeof actual === 'object' &&
+      !Array.isArray(actual) &&
+      Object.keys(actual).length === Object.keys(wanted).length &&
+      Object.keys(wanted).every((key) =>
+        Object.prototype.hasOwnProperty.call(actual, key),
+      );
+    const input = value as Partial<PricingContent> | null;
+    if (
+      !input ||
+      typeof input !== 'object' ||
+      !keysMatch(input.packages, expected.packages) ||
+      !keysMatch(input.tiers, expected.tiers)
+    ) {
+      throw new BadRequestException('Nội dung các gói không hợp lệ.');
+    }
+    const clean = (
+      group: Record<string, unknown>,
+      wanted: Record<string, PricingFeature[]>,
+    ) =>
+      Object.fromEntries(
+        Object.keys(wanted).map((key) => [
+          key,
+          this.validateFeatures(group[key]),
+        ]),
+      );
+    return {
+      packages: clean(
+        input.packages as Record<string, unknown>,
+        expected.packages,
+      ),
+      tiers: clean(input.tiers as Record<string, unknown>, expected.tiers),
+    };
+  }
+
   private read(categoryId: string, value?: string): AdminPricing {
     const category = this.category(categoryId);
     if (value === undefined) {
@@ -91,6 +211,8 @@ export class PricingService {
         published: { ...defaults },
         draftHiddenPackageIds: [],
         publishedHiddenPackageIds: [],
+        draftContent: this.defaultContent(categoryId),
+        publishedContent: this.defaultContent(categoryId),
         draftSavedAt: null,
         publishedAt: null,
       };
@@ -126,6 +248,15 @@ export class PricingService {
             ? []
             : parsed.publishedHiddenPackageIds,
         ),
+        // Rows saved before editable content existed fall back to the catalog defaults.
+        draftContent:
+          parsed.draftContent === undefined
+            ? this.defaultContent(categoryId)
+            : this.validateContent(categoryId, parsed.draftContent),
+        publishedContent:
+          parsed.publishedContent === undefined
+            ? this.defaultContent(categoryId)
+            : this.validateContent(categoryId, parsed.publishedContent),
         draftSavedAt: parsed.draftSavedAt,
         publishedAt: parsed.publishedAt,
       };
@@ -150,6 +281,7 @@ export class PricingService {
       category: state.category,
       prices: state.published,
       hiddenPackageIds: state.publishedHiddenPackageIds,
+      content: state.publishedContent,
       publishedAt: state.publishedAt,
     };
   }
@@ -171,17 +303,24 @@ export class PricingService {
         ? current.draftHiddenPackageIds
         : input.hiddenPackageIds,
     );
+    // Same rule for content: omitted means keep what is saved.
+    const content =
+      input.content === undefined
+        ? current.draftContent
+        : this.validateContent(category, input.content);
     const now = new Date().toISOString();
     const next: AdminPricing = {
       ...current,
       revision: randomUUID(),
       draft: prices,
       draftHiddenPackageIds: hiddenPackageIds,
+      draftContent: content,
       draftSavedAt: now,
       ...(publish
         ? {
             published: { ...prices },
             publishedHiddenPackageIds: [...hiddenPackageIds],
+            publishedContent: structuredClone(content),
             publishedAt: now,
           }
         : {}),

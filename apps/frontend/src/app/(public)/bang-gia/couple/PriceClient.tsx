@@ -6,15 +6,17 @@ import DividerWithText from '@/app/components/common/DividerWithText'
 import ServiceCategories from '../components/ServiceCategories'
 import PricingModel from '../ca-nhan/components/PricingModel'
 import AdditionalServiceAndTerms from '../ca-nhan/components/AdditionalServiceAndTerms'
-import type { PricingPrices } from '@ndt/types'
+import type { PricingContent, PricingPrices } from '@ndt/types'
 import { applyPublishedPrices } from '@/lib/pricing'
 
 export default function CouplePrice({
   prices,
-  hiddenPackageIds = []
+  hiddenPackageIds = [],
+  content
 }: {
   prices: PricingPrices
   hiddenPackageIds?: string[]
+  content?: PricingContent
 }) {
   const { t } = useLocalization()
   const [openAccordions, setOpenAccordions] = useState<Set<string>>(new Set())
@@ -61,7 +63,7 @@ export default function CouplePrice({
           />
         </div>
       </div>
-      <PricingModel pricingPackages={applyPublishedPrices(pricingPackages, prices, hiddenPackageIds)} />
+      <PricingModel pricingPackages={applyPublishedPrices(pricingPackages, prices, hiddenPackageIds, content)} />
       <AdditionalServiceAndTerms service={additionalServiceAndTerms} />
     </div>
   )

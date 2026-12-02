@@ -15,6 +15,7 @@ interface ServiceItem {
   content: string
   isActive?: boolean
   angleLable?: string
+  translations?: Partial<Record<string, string>>
 }
 
 interface SubCard {
@@ -42,7 +43,9 @@ interface PricingModelProps {
 }
 
 export default function PricingModel({ pricingPackages }: Readonly<PricingModelProps>) {
-  const { t } = useLocalization()
+  const { t, locale } = useLocalization()
+  // Admin-entered translation first, then the static catalog, then the Vietnamese source.
+  const line = (service: ServiceItem) => service.translations?.[locale]?.trim() || t(service.content)
   if (pricingPackages.length === 0) return <EmptyPricing />
   return (
     <>
@@ -81,7 +84,7 @@ export default function PricingModel({ pricingPackages }: Readonly<PricingModelP
                         ) : (
                           <IoMdCloseCircleOutline className="h-4 w-4 text-black md:h-[21px] md:w-[21px] dark:text-neutral-100" />
                         )}
-                        {t(service.content)}
+                        {line(service)}
                       </p>
                     </div>
                   ))}
@@ -117,7 +120,7 @@ export default function PricingModel({ pricingPackages }: Readonly<PricingModelP
                     {card.services.map(service => (
                       <div key={service.id} className="text-center">
                         <p className="text-sm font-bold text-[#585858] md:text-[15px] dark:text-neutral-300">
-                          {t(service.content)}
+                          {line(service)}
                         </p>
                       </div>
                     ))}

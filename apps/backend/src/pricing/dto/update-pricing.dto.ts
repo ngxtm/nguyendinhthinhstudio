@@ -7,7 +7,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import type { PricingPrices } from '@ndt/types';
+import type { PricingContent, PricingPrices } from '@ndt/types';
 
 export class UpdatePricingDto {
   @IsString()
@@ -23,4 +23,9 @@ export class UpdatePricingDto {
   @ArrayUnique()
   @IsString({ each: true })
   hiddenPackageIds?: string[];
+
+  // Shape and limits are checked in PricingService against the category catalog.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  content?: PricingContent;
 }

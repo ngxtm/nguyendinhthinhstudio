@@ -1,5 +1,12 @@
 import catalog from '@ndt/types/pricing-catalog.json'
-import type { PricingCatalogCategory, PricingCatalogPackage, PricingPrices, PricingRate } from '@ndt/types'
+import type {
+  PricingCatalogCategory,
+  PricingCatalogPackage,
+  PricingContent,
+  PricingFeature,
+  PricingPrices,
+  PricingRate
+} from '@ndt/types'
 
 export const pricingCategories = catalog as PricingCatalogCategory[]
 
@@ -47,19 +54,51 @@ export function publishedPrice(prices: PricingPrices, name: string): number {
   return value
 }
 
-export function applyPublishedPrices<T extends { subCard: { title: string; price: number }[] }>(
-  packages: T[],
-  prices: PricingPrices,
-  hiddenPackageIds: string[] = []
-): T[] {
+type ServiceLine = {
+  id: string
+  content: string
+  isActive?: boolean
+  translations?: PricingFeature['translations']
+}
+
+function serviceLines(prefix: string, lines: PricingFeature[]): ServiceLine[] {
+  return lines.map((line, index) => ({
+    id: `${prefix}-${index}`,
+    content: line.text,
+    isActive: line.included,
+    translations: line.translations
+  }))
+}
+
+export function applyPublishedPrices<
+  T extends {
+    id: string
+    type: string
+    services: ServiceLine[]
+    subCard: { title: string; price: number; services: ServiceLine[] }[]
+  }
+>(packages: T[], prices: PricingPrices, hiddenPackageIds: string[] = [], content?: PricingContent): T[] {
   const hidden = new Set(hiddenPackageIds)
   return packages
-    .map(group => ({
-      ...group,
-      subCard: group.subCard
-        .filter(card => !hidden.has(pricingPackageId(card.title)))
-        .map(card => ({ ...card, price: publishedPrice(prices, card.title) / 1000 }))
-    }))
+    .map(group => {
+      // Published content replaces the built-in lines; a group or card missing from it keeps the built-in ones.
+      const tierLines = content?.tiers[group.type.toLowerCase()]
+      return {
+        ...group,
+        services: tierLines ? serviceLines(group.id, tierLines) : group.services,
+        subCard: group.subCard
+          .filter(card => !hidden.has(pricingPackageId(card.title)))
+          .map(card => {
+            const cardId = pricingPackageId(card.title)
+            const cardLines = content?.packages[cardId]
+            return {
+              ...card,
+              price: publishedPrice(prices, card.title) / 1000,
+              services: cardLines ? serviceLines(`${group.id}-${cardId}`, cardLines) : card.services
+            }
+          })
+      }
+    })
     .filter(group => group.subCard.length > 0)
 }
 

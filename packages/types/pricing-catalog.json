@@ -2,171 +2,574 @@
     {
         "id": "ca-nhan",
         "label": "Cá nhân",
+        "tiers": [
+            {
+                "id": "premium",
+                "label": "PREMIUM",
+                "features": [
+                    {
+                        "text": "BEST SELLER, BEST CHOICE",
+                        "included": true
+                    },
+                    {
+                        "text": "Dịch vụ phòng chờ riêng, phòng chụp ưu tiên",
+                        "included": true
+                    },
+                    {
+                        "text": "Photo, Retouch, Lighting, Studio, Setup",
+                        "included": true
+                    },
+                    {
+                        "text": "Makeup, Hair, Outfit, Nails, Poser",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout Premium/ Standard có sẵn",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá Nhân Hóa Layout (có thể có phụ thu)",
+                        "included": true
+                    }
+                ]
+            },
+            {
+                "id": "standard",
+                "label": "STANDARD",
+                "features": [
+                    {
+                        "text": "Mức giá TIẾT KIỆM NHẤT",
+                        "included": true
+                    },
+                    {
+                        "text": "Photo, Retouch, Lighting, Studio, Setup",
+                        "included": true
+                    },
+                    {
+                        "text": "Makeup, Hair, Outfit, Poser",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout Standard có sẵn",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá Nhân Hóa Layout (có thể có phụ thu)",
+                        "included": true
+                    },
+                    {
+                        "text": "Phòng chờ riêng, phòng chụp ưu tiên",
+                        "included": false
+                    },
+                    {
+                        "text": "Các Layout có độ phức tạp cao",
+                        "included": false
+                    }
+                ]
+            },
+            {
+                "id": "vip",
+                "label": "VIP",
+                "features": [
+                    {
+                        "text": "Chỉnh chu, hoàn hảo, trải nghiệm tốt nhất",
+                        "included": true
+                    },
+                    {
+                        "text": "Dịch vụ phòng chụp, makeup Private (riêng tư)",
+                        "included": true
+                    },
+                    {
+                        "text": "Dịch vụ ăn uống miễn phí theo sở thích",
+                        "included": true
+                    },
+                    {
+                        "text": "NDTStudio tư vấn sáng tạo, chuyên sâu và trực tiếp thực hiện",
+                        "included": true
+                    },
+                    {
+                        "text": "NDTStudio quy định Ekip thực hiện",
+                        "included": true
+                    },
+                    {
+                        "text": "Thiết bị & Công nghệ hình ảnh cao cấp nhất",
+                        "included": true
+                    }
+                ]
+            }
+        ],
         "packages": [
             {
                 "id": "premium-i",
                 "name": "PREMIUM I",
                 "tier": "Premium",
                 "priceVnd": 3500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Premium",
+                    "01 Layout Styling từ Head of Fashion Stylist",
+                    "01 Layout Makeup & Hairstyle",
+                    "03 giờ chuẩn bị và shooting",
+                    "05 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "premium-ii",
                 "name": "PREMIUM II",
                 "tier": "Premium",
                 "priceVnd": 6500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Premium",
+                    "02 Layout Styling từ Head of Fashion Stylist",
+                    "02 Layout Makeup & Hairstyle",
+                    "05 giờ chuẩn bị và shooting",
+                    "10 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "premium-iii",
                 "name": "PREMIUM III",
                 "tier": "Premium",
                 "priceVnd": 9500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "03 Layout Premium",
+                    "03 Layout Styling từ Head of Fashion Stylist",
+                    "03 Layout Makeup & Hairstyle",
+                    "07 giờ chuẩn bị và shooting",
+                    "15 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "standard-i",
                 "name": "STANDARD I",
                 "tier": "Standard",
                 "priceVnd": 1500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Standard",
+                    "01 Layout Makeup & Hairstyle",
+                    "03 giờ chuẩn bị và shooting",
+                    "05 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "standard-ii",
                 "name": "STANDARD II",
                 "tier": "Standard",
                 "priceVnd": 2500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Standard",
+                    "02 Layout Makeup & Hairstyle",
+                    "05 giờ chuẩn bị và shooting",
+                    "10 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "standard-iii",
                 "name": "STANDARD III",
                 "tier": "Standard",
                 "priceVnd": 3500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "03 Layout Standard",
+                    "03 Layout Makeup & Hairstyle",
+                    "07 giờ chuẩn bị và shooting",
+                    "15 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "vip-ii",
                 "name": "VIP II",
                 "tier": "VIP",
                 "priceVnd": 15000000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Chụp Ảnh Blocking",
+                    "02 Layout Styling từ Head of Fashion Stylist",
+                    "02 Layout Makeup & Hairstyle",
+                    "06 giờ chuẩn bị và shooting",
+                    "15 ảnh chỉnh sửa chất lượng siêu cao"
+                ]
             },
             {
                 "id": "vip-iii",
                 "name": "VIP III",
                 "tier": "VIP",
                 "priceVnd": 25000000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "03 Layout Chụp Ảnh Blocking",
+                    "03 Layout Styling từ Head of Fashion Stylist",
+                    "03 Layout Makeup & Hairstyle",
+                    "08 giờ chuẩn bị và shooting",
+                    "25 ảnh chỉnh sửa chất lượng siêu cao"
+                ]
             }
         ]
     },
     {
         "id": "couple",
         "label": "Cặp đôi",
+        "tiers": [
+            {
+                "id": "premium",
+                "label": "PREMIUM",
+                "features": [
+                    {
+                        "text": "BEST SELLER, BEST CHOICE",
+                        "included": true
+                    },
+                    {
+                        "text": "Dịch vụ phòng chờ riêng, phòng chụp ưu tiên",
+                        "included": true
+                    },
+                    {
+                        "text": "Photo, Retouch, Lighting, Studio, Setup",
+                        "included": true
+                    },
+                    {
+                        "text": "Makeup, Hair, Outfit, Nails, Poser",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout Premium/ Standard có sẵn",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá Nhân Hóa Layout (có thể có phụ thu)",
+                        "included": true
+                    },
+                    {
+                        "text": "Chưa bao gồm trang phục",
+                        "included": false
+                    }
+                ]
+            },
+            {
+                "id": "standard",
+                "label": "STANDARD",
+                "features": [
+                    {
+                        "text": "Mức giá TIẾT KIỆM NHẤT",
+                        "included": true
+                    },
+                    {
+                        "text": "Photo, Retouch, Lighting, Studio, Setup",
+                        "included": true
+                    },
+                    {
+                        "text": "Makeup, Hair, Outfit, Poser",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout Standard có sẵn",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá Nhân Hóa Layout (có thể có phụ thu)",
+                        "included": true
+                    },
+                    {
+                        "text": "Phòng chờ riêng, phòng chụp ưu tiên",
+                        "included": false
+                    },
+                    {
+                        "text": "Các Layout có độ phức tạp cao",
+                        "included": false
+                    },
+                    {
+                        "text": "Chưa bao gồm trang phục",
+                        "included": false
+                    }
+                ]
+            }
+        ],
         "packages": [
             {
                 "id": "premium-i",
                 "name": "PREMIUM I",
                 "tier": "Premium",
                 "priceVnd": 4200000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Premium",
+                    "01 Layout Makeup & Hairstyle",
+                    "03 giờ chuẩn bị và shooting",
+                    "10 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "premium-ii",
                 "name": "PREMIUM II",
                 "tier": "Premium",
                 "priceVnd": 7500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Premium",
+                    "02 Layout Makeup & Hairstyle",
+                    "05 giờ chuẩn bị và shooting",
+                    "20 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "standard-i",
                 "name": "STANDARD I",
                 "tier": "Standard",
                 "priceVnd": 1900000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Standard",
+                    "01 Layout Makeup & Hairstyle",
+                    "03 giờ chuẩn bị và shooting",
+                    "10 ảnh chỉnh sửa"
+                ]
             },
             {
                 "id": "standard-ii",
                 "name": "STANDARD II",
                 "tier": "Standard",
                 "priceVnd": 3500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Standard",
+                    "02 Layout Makeup & Hairstyle",
+                    "05 giờ chuẩn bị và shooting",
+                    "20 ảnh chỉnh sửa"
+                ]
             }
         ]
     },
     {
         "id": "gia-dinh",
         "label": "Gia đình",
+        "tiers": [],
         "packages": [
             {
                 "id": "family-i",
                 "name": "FAMILY I",
                 "tier": "Premium",
                 "priceVnd": 1500000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Đối với gia đình: 1 -> 5 người"
+                ]
             },
             {
                 "id": "family-ii",
                 "name": "FAMILY II",
                 "tier": "Premium",
                 "priceVnd": 1200000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Đối với gia đình: trên 8 người"
+                ]
             }
         ]
     },
     {
         "id": "wedding",
         "label": "Wedding",
+        "tiers": [
+            {
+                "id": "premium",
+                "label": "PREMIUM",
+                "features": [
+                    {
+                        "text": "Dịch vụ phòng chờ riêng cao cấp",
+                        "included": true
+                    },
+                    {
+                        "text": "Ekip Master thực hiện",
+                        "included": true
+                    },
+                    {
+                        "text": "Thiết bị và công nghệ hình ảnh hiện đại nhất",
+                        "included": true
+                    },
+                    {
+                        "text": "Quyền tư vấn trực tiếp về concept và câu chuyện",
+                        "included": true
+                    },
+                    {
+                        "text": "Quyền yêu cầu làm mới layout, concept - có phụ thu",
+                        "included": true
+                    },
+                    {
+                        "text": "Miễn phí các Set Design tầm trung",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá nhân hóa hình ảnh, làm việc 1-1 với các Master",
+                        "included": true
+                    }
+                ]
+            },
+            {
+                "id": "standard",
+                "label": "STANDARD",
+                "features": [
+                    {
+                        "text": "Dịch vụ Studio tiêu chuẩn",
+                        "included": true
+                    },
+                    {
+                        "text": "Ekip tiêu chuẩn thực hiện",
+                        "included": true
+                    },
+                    {
+                        "text": "Thiết bị và công nghệ mới, tiên tiến",
+                        "included": true
+                    },
+                    {
+                        "text": "Tư vấn Online về concept và câu chuyện",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout \"Ready To Sell\"",
+                        "included": true
+                    },
+                    {
+                        "text": "Miễn phí phông trơn, setup đơn giản",
+                        "included": false
+                    }
+                ]
+            }
+        ],
         "packages": [
             {
                 "id": "premium-mini",
                 "name": "PREMIUM MINI",
                 "tier": "Premium",
                 "priceVnd": 7500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Cưới",
+                    "02 Váy, 02 Vest",
+                    "1 Bộ phụ kiện",
+                    "20 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "1 ảnh cổng (60x90 - Khung: 3D-CF)",
+                    "5 ảnh (13x18 - trơn)",
+                    "Slide"
+                ]
             },
             {
                 "id": "premium-basic",
                 "name": "PREMIUM BASIC",
                 "tier": "Premium",
                 "priceVnd": 8900000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Cưới",
+                    "02 Váy, 02 Vest",
+                    "1 Bộ phụ kiện",
+                    "20 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "2 ảnh cổng (60x90 - Khung: 3D-CF)",
+                    "5 ảnh (13x18 - có khung)",
+                    "1 Album Photobook",
+                    "Slide"
+                ]
             },
             {
                 "id": "premium-signature",
                 "name": "PREMIUM SIGNATURE",
                 "tier": "Premium",
                 "priceVnd": 12000000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Cưới, 01 Layout Thời Trang",
+                    "1 Bộ phụ kiện",
+                    "20 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "2 ảnh cổng (60x90 - Cao cấp)",
+                    "5 ảnh (13x18 - có khung)",
+                    "1 Album Photobook",
+                    "Slide, USB"
+                ]
             },
             {
                 "id": "outdoor-indoor",
                 "name": "OUTDOOR-INDOOR",
                 "tier": "Premium",
                 "priceVnd": 13900000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Ngoại Cảnh, 01 Layout Studio Cơ Bản",
+                    "1 Bộ phụ kiện",
+                    "20 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "2 ảnh cổng (60x90 - Cao cấp)",
+                    "5 ảnh (13x18 - có khung)",
+                    "1 Album Photobook",
+                    "Slide, USB"
+                ]
             },
             {
                 "id": "standard-mini",
                 "name": "STANDARD MINI",
                 "tier": "Standard",
                 "priceVnd": 3500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Cưới",
+                    "01 Váy, 01 Vest",
+                    "1 Bộ phụ kiện",
+                    "6 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "1 ảnh cổng (60x90 - trơn)",
+                    "5 ảnh (13x18 - trơn)"
+                ]
             },
             {
                 "id": "standard-basic",
                 "name": "STANDARD BASIC",
                 "tier": "Standard",
                 "priceVnd": 4500000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "02 Layout Cưới",
+                    "02 Váy, 02 Vest",
+                    "1 Bộ phụ kiện",
+                    "7 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "2 ảnh cổng (60x90 - Khung: 3D-CF)",
+                    "5 ảnh (13x18 - trơn)"
+                ]
             },
             {
                 "id": "standard-signature",
                 "name": "STANDARD SIGNATURE",
                 "tier": "Standard",
                 "priceVnd": 6800000,
-                "unit": "gói"
+                "unit": "gói",
+                "features": [
+                    "01 Layout Cưới",
+                    "01 Váy, 01 Vest",
+                    "1 Bộ phụ kiện",
+                    "1 Setup Concept",
+                    "15 ảnh chỉnh sửa",
+                    "Makeup & HairStylist",
+                    "Stylist Cao Cấp tạo hình",
+                    "Retouch cá nhân hóa",
+                    "1 ảnh cổng (60x90 - Cao cấp)",
+                    "5 ảnh (13x18 - có khung)"
+                ]
             }
         ]
     },
@@ -214,48 +617,162 @@
     {
         "id": "team",
         "label": "Team & Ekip",
+        "tiers": [
+            {
+                "id": "premium",
+                "label": "PREMIUM",
+                "features": [
+                    {
+                        "text": "BEST SELLER, BEST CHOICE",
+                        "included": true
+                    },
+                    {
+                        "text": "Dịch vụ phòng chờ riêng, phòng chụp ưu tiên",
+                        "included": true
+                    },
+                    {
+                        "text": "Photo, Retouch, Lighting, Studio, Setup",
+                        "included": true
+                    },
+                    {
+                        "text": "Makeup, Hair, Outfit, Nails, Poser",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout Premium/ Standard có sẵn",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá Nhân Hóa Layout (có thể có phụ thu)",
+                        "included": true
+                    }
+                ]
+            },
+            {
+                "id": "standard",
+                "label": "STANDARD",
+                "features": [
+                    {
+                        "text": "Mức giá TIẾT KIỆM NHẤT",
+                        "included": true
+                    },
+                    {
+                        "text": "Photo, Retouch, Lighting, Studio, Setup",
+                        "included": true
+                    },
+                    {
+                        "text": "Makeup, Hair, Outfit, Poser",
+                        "included": true
+                    },
+                    {
+                        "text": "Layout Standard có sẵn",
+                        "included": true
+                    },
+                    {
+                        "text": "Cá Nhân Hóa Layout (có thể có phụ thu)",
+                        "included": true
+                    },
+                    {
+                        "text": "Phòng chờ riêng, phòng chụp ưu tiên",
+                        "included": false
+                    },
+                    {
+                        "text": "Các Layout có độ phức tạp cao",
+                        "included": false
+                    }
+                ]
+            }
+        ],
         "packages": [
             {
                 "id": "team-premium-x5",
                 "name": "TEAM PREMIUM x5",
                 "tier": "Premium",
                 "priceVnd": 4500000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Áp dụng cho team từ 3 - 5 người",
+                    "01 Layout Premium",
+                    "01 Layout Styling từ Head of Fashion Stylist cho mỗi người",
+                    "01 Layout Makeup & Hairstyle cho mỗi người",
+                    "05 ảnh chỉnh sửa cho mỗi người",
+                    "05 ảnh chỉnh sửa cho nhóm"
+                ]
             },
             {
                 "id": "team-premium-x10",
                 "name": "TEAM PREMIUM x10",
                 "tier": "Premium",
                 "priceVnd": 4000000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Áp dụng cho team từ 6 - 10 người",
+                    "01 Layout Premium",
+                    "01 Layout Styling từ Head of Fashion Stylist cho mỗi người",
+                    "01 Layout Makeup & Hairstyle cho mỗi người",
+                    "05 ảnh chỉnh sửa cho mỗi người",
+                    "05 ảnh chỉnh sửa cho nhóm"
+                ]
             },
             {
                 "id": "team-premium-max",
                 "name": "TEAM PREMIUM max",
                 "tier": "Premium",
                 "priceVnd": 3500000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Áp dụng cho team từ 11 người trở lên",
+                    "01 Layout Premium",
+                    "01 Layout Styling từ Head of Fashion Stylist cho mỗi người",
+                    "01 Layout Makeup & Hairstyle cho mỗi người",
+                    "05 ảnh chỉnh sửa cho mỗi người",
+                    "05 ảnh chỉnh sửa cho nhóm"
+                ]
             },
             {
                 "id": "team-standard-x5",
                 "name": "TEAM STANDARD x5",
                 "tier": "Standard",
                 "priceVnd": 2500000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Áp dụng cho team từ 3 - 5 người",
+                    "01 Layout Standard",
+                    "01 Layout Styling từ Head of Fashion Stylist cho mỗi người",
+                    "01 Layout Makeup & Hairstyle cho mỗi người",
+                    "05 ảnh chỉnh sửa cho mỗi người",
+                    "05 ảnh chỉnh sửa cho nhóm"
+                ]
             },
             {
                 "id": "team-standard-x10",
                 "name": "TEAM STANDARD x10",
                 "tier": "Standard",
                 "priceVnd": 2000000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Áp dụng cho team từ 6 - 10 người",
+                    "01 Layout Standard",
+                    "01 Layout Styling từ Head of Fashion Stylist cho mỗi người",
+                    "01 Layout Makeup & Hairstyle cho mỗi người",
+                    "05 ảnh chỉnh sửa cho mỗi người",
+                    "05 ảnh chỉnh sửa cho nhóm"
+                ]
             },
             {
                 "id": "team-standard-max",
                 "name": "TEAM STANDARD max",
                 "tier": "Standard",
                 "priceVnd": 1500000,
-                "unit": "người"
+                "unit": "người",
+                "features": [
+                    "Áp dụng cho team từ 11 người trở lên",
+                    "01 Layout Standard",
+                    "01 Layout Styling từ Head of Fashion Stylist cho mỗi người",
+                    "01 Layout Makeup & Hairstyle cho mỗi người",
+                    "05 ảnh chỉnh sửa cho mỗi người",
+                    "05 ảnh chỉnh sửa cho nhóm"
+                ]
             }
         ]
     },

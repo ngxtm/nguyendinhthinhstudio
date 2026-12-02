@@ -372,6 +372,162 @@ describe('pricing drafts and publication', () => {
     });
   });
 
+  describe('editable content lines', () => {
+    it('starts from the catalog lines, including crossed-out tier lines', async () => {
+      const state = await service.getConfiguration('ca-nhan');
+      expect(state.draftContent.packages['premium-i'][0]).toEqual({
+        text: '01 Layout Premium',
+        included: true,
+      });
+      expect(
+        state.draftContent.tiers['standard'].some((line) => !line.included),
+      ).toBe(true);
+      expect(Object.keys(state.draftContent.tiers)).toEqual([
+        'premium',
+        'standard',
+        'vip',
+      ]);
+      // Family has no tier block and the studio has no card lines.
+      expect(
+        (await service.getConfiguration('gia-dinh')).draftContent.tiers,
+      ).toEqual({});
+      expect(
+        (await service.getConfiguration('thue-studio')).draftContent.packages,
+      ).toEqual({});
+    });
+
+    it('keeps edited lines in the draft until published and trims text', async () => {
+      const initial = await service.getConfiguration('ca-nhan');
+      const content = structuredClone(initial.draftContent);
+      content.packages['premium-i'] = [
+        { text: '  Tặng 10 ảnh  ', included: true },
+      ];
+      content.tiers['standard'] = [
+        { text: 'Có phòng chờ', included: false },
+        { text: 'Mức giá tiết kiệm', included: true },
+      ];
+      const saved = await service.save(
+        'ca-nhan',
+        { revision: initial.revision, prices: initial.draft, content },
+        false,
+      );
+      expect(saved.draftContent.packages['premium-i']).toEqual([
+        { text: 'Tặng 10 ảnh', included: true },
+      ]);
+      expect(
+        (await service.getPublished('ca-nhan')).content.packages['premium-i'],
+      ).toEqual(initial.publishedContent.packages['premium-i']);
+
+      await service.save(
+        'ca-nhan',
+        { revision: saved.revision, prices: saved.draft, content },
+        true,
+      );
+      const published = await service.getPublished('ca-nhan');
+      expect(published.content.packages['premium-i']).toHaveLength(1);
+      expect(published.content.tiers['standard'][0].included).toBe(false);
+    });
+
+    it('preserves saved content for clients that only send prices', async () => {
+      const initial = await service.getConfiguration('ca-nhan');
+      const content = structuredClone(initial.draftContent);
+      content.packages['premium-i'] = [
+        { text: 'Nội dung mới', included: true },
+      ];
+      const saved = await service.save(
+        'ca-nhan',
+        { revision: initial.revision, prices: initial.draft, content },
+        false,
+      );
+      const after = await service.save(
+        'ca-nhan',
+        { revision: saved.revision, prices: saved.draft },
+        true,
+      );
+      expect(after.publishedContent.packages['premium-i'][0].text).toBe(
+        'Nội dung mới',
+      );
+    });
+
+    it('stores trimmed translations, drops blank ones and rejects bad locales', async () => {
+      let current = await service.getConfiguration('ca-nhan');
+      const save = async (translations: unknown) => {
+        const content = structuredClone(current.draftContent);
+        (content.tiers['vip'] as unknown[]) = [
+          { text: 'Dòng VIP', included: true, translations },
+        ];
+        current = await service.save(
+          'ca-nhan',
+          { revision: current.revision, prices: current.draft, content },
+          true,
+        );
+        return current;
+      };
+      await expect(save({ en: 'x'.repeat(201) })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(save({ vi: 'Dòng VIP' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(save({ en: 5 })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(save(['en'])).rejects.toBeInstanceOf(BadRequestException);
+      expect(rows.size).toBe(0);
+
+      const saved = await save({
+        en: '  VIP line  ',
+        ru: '   ',
+        'zh-Hans': '贵宾',
+      });
+      expect(saved.publishedContent.tiers['vip'][0].translations).toEqual({
+        en: 'VIP line',
+        'zh-Hans': '贵宾',
+      });
+      const blank = await save({ en: ' ' });
+      expect(blank.publishedContent.tiers['vip'][0]).toEqual({
+        text: 'Dòng VIP',
+        included: true,
+      });
+    });
+
+    it('rejects blank, oversized, malformed and unknown content', async () => {
+      const initial = await service.getConfiguration('ca-nhan');
+      const attempt = (mutate: (content: any) => void) => {
+        const content = structuredClone(initial.draftContent);
+        mutate(content);
+        return service.save(
+          'ca-nhan',
+          { revision: initial.revision, prices: initial.draft, content },
+          false,
+        );
+      };
+      const line = { text: 'ok', included: true };
+      await expect(
+        attempt((c) => (c.packages['premium-i'] = [{ ...line, text: '  ' }])),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        attempt(
+          (c) =>
+            (c.packages['premium-i'] = [{ ...line, text: 'x'.repeat(201) }]),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        attempt(
+          (c) => (c.tiers['vip'] = Array.from({ length: 21 }, () => line)),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        attempt((c) => (c.tiers['vip'] = [{ text: 'ok', included: 'yes' }])),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        attempt((c) => (c.packages['unknown'] = [line])),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        attempt((c) => delete c.tiers['vip']),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(rows.size).toBe(0);
+    });
+  });
+
   it('blocks the generic settings endpoint from bypassing the publication workflow', async () => {
     const settings = new SiteSettingsService(
       prisma as unknown as PrismaService,

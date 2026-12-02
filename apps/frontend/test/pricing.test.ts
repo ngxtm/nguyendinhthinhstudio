@@ -100,3 +100,77 @@ test('stopped packages disappear, empty tiers disappear, and remaining cards kee
   assert.equal(noStandard[0].type, 'PREMIUM')
   assert.deepEqual(applyPublishedPrices(wedding, prices, Object.keys(prices)), [])
 })
+
+test('catalog default content mirrors the built-in tier and card lines, including cross icons', () => {
+  type Group = {
+    type: string
+    offMain?: boolean
+    services: { content: string; isActive?: boolean }[]
+    subCard: { title: string; services: { content: string }[] }[]
+  }
+  const groupsByCategory: Record<string, Group[]> = { 'ca-nhan': individual, couple, 'gia-dinh': family, wedding, team }
+  for (const [id, groups] of Object.entries(groupsByCategory)) {
+    const category = pricingCategories.find(item => item.id === id)!
+    for (const group of groups) {
+      const tier = category.tiers?.find(item => item.id === group.type.toLowerCase())
+      if (group.offMain) assert.equal(tier, undefined, `${id}/${group.type} has no visible tier block`)
+      else
+        assert.deepEqual(
+          tier?.features,
+          group.services.map(line => ({ text: line.content, included: !!line.isActive })),
+          `${id}/${group.type} tier lines`
+        )
+      for (const card of group.subCard)
+        assert.deepEqual(
+          category.packages.find(item => item.id === pricingPackageId(card.title))?.features,
+          card.services.map(line => line.content),
+          `${id}/${card.title} card lines`
+        )
+    }
+  }
+})
+
+test('published content replaces tier and card lines and keeps built-in lines where content is absent', () => {
+  const prices = Object.fromEntries(
+    pricingCategories.find(item => item.id === 'wedding')!.packages.map(item => [item.id, item.priceVnd])
+  )
+  const content = {
+    tiers: {
+      standard: [
+        { text: 'Mức giá tốt', included: true },
+        { text: 'Không có phòng chờ', included: false }
+      ]
+    },
+    packages: { 'standard-mini': [{ text: 'Dòng mới', included: true }] }
+  }
+  const result = applyPublishedPrices(wedding, prices, [], content)
+  assert.deepEqual(
+    result[1].services.map(line => [line.content, line.isActive]),
+    [
+      ['Mức giá tốt', true],
+      ['Không có phòng chờ', false]
+    ]
+  )
+  assert.equal(new Set(result[1].services.map(line => line.id)).size, 2)
+  assert.deepEqual(
+    result[1].subCard[0].services.map(line => line.content),
+    ['Dòng mới']
+  )
+  assert.deepEqual(result[0].services, wedding[0].services)
+  assert.deepEqual(result[1].subCard[1].services, wedding[1].subCard[1].services)
+  assert.deepEqual(wedding[1].subCard[0].services.length > 1, true)
+})
+
+test('published translations are carried onto tier and card lines for the page to pick by locale', () => {
+  const prices = Object.fromEntries(
+    pricingCategories.find(item => item.id === 'wedding')!.packages.map(item => [item.id, item.priceVnd])
+  )
+  const content = {
+    tiers: { premium: [{ text: 'Dòng mới', included: true, translations: { en: 'New line', ru: 'Новая строка' } }] },
+    packages: { 'premium-mini': [{ text: 'Dòng thẻ', included: true }] }
+  }
+  const result = applyPublishedPrices(wedding, prices, [], content)
+  type Line = { translations?: unknown }
+  assert.deepEqual((result[0].services[0] as Line).translations, { en: 'New line', ru: 'Новая строка' })
+  assert.equal((result[0].subCard[0].services[0] as Line).translations, undefined)
+})
