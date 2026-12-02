@@ -14,11 +14,6 @@
   animation: overlay-out 0.6s ease 2.2s forwards;
 }
 
-/* Đã xem trong phiên này: script inline gắn data-intro="seen" lên <html> trước khi paint. */
-:global(html[data-intro='seen']) .overlay {
-  display: none;
-}
-
 .logo {
   width: min(70vw, 320px);
   height: auto;

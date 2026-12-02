@@ -137,9 +137,8 @@ export default async function RootLayout({
     inLanguage: locale
   }
 
-  // suppressHydrationWarning: IntroLoader gắn data-intro lên <html> trước khi hydrate.
   return (
-    <html lang={locale} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang={locale} data-scroll-behavior="smooth">
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${kapakana.variable} ${montserrat.variable} antialiased`}
       >
