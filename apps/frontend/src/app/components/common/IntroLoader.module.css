@@ -1,0 +1,68 @@
+/*
+ * Màn chờ khi mới vào site: chữ được "vẽ" từng nét (stroke) rồi tô màu, sau đó lớp phủ mờ dần.
+ * Toàn bộ timeline chạy bằng CSS nên lớp phủ vẫn tự ẩn kể cả khi JS lỗi hoặc chưa hydrate.
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #121212;
+  animation: overlay-out 0.6s ease 2.2s forwards;
+}
+
+/* Đã xem trong phiên này: script inline gắn data-intro="seen" lên <html> trước khi paint. */
+:global(html[data-intro='seen']) .overlay {
+  display: none;
+}
+
+.logo {
+  width: min(70vw, 320px);
+  height: auto;
+  overflow: visible;
+}
+
+.text {
+  font-family: var(--font-montserrat), Arial, sans-serif;
+  font-size: 64px;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  fill: transparent;
+  stroke: #fff;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation:
+    draw 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards,
+    fill-in 0.6s ease 1.3s forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fill-in {
+  to {
+    fill: #fff;
+    stroke-width: 0;
+  }
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay {
+    display: none;
+  }
+}
