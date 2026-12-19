@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { HomeImagesController } from './home-images.controller';
 import { SiteSettingsService } from './site-settings.service';
 import { SiteSettingsController } from './site-settings.controller';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -9,7 +10,11 @@ import { HomepageCollectionService } from './homepage-collection.service';
 
 @Module({
   imports: [PrismaModule, AuthModule, ImagesModule],
-  controllers: [SiteSettingsController, HomepageCollectionController],
+  controllers: [
+    SiteSettingsController,
+    HomepageCollectionController,
+    HomeImagesController,
+  ],
   providers: [SiteSettingsService, HomepageCollectionService],
   exports: [SiteSettingsService],
 })

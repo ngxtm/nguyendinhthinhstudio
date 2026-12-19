@@ -12,7 +12,7 @@ const nextConfig = {
     return createSeoRedirects()
   },
   images: {
-    // Retained during the rollback observation window; homepage assets are local.
+    // Retained during the rollback observation window.
     remotePatterns: [
       {
         protocol: 'https',

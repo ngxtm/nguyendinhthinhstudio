@@ -2,26 +2,19 @@
 
 import { useLocalization } from '@/lib/i18n/client'
 import { useCallback, useEffect, useState } from 'react'
-import Image from 'next/image'
+import HomePhoto from './HomePhoto'
+import type { HomeImage } from '@/config/images'
 
 import useHoverEffect from '@/app/hooks/useHoverEffect'
 import Link from 'next/link'
-import { heroImages } from '@/config/images'
-
-interface HeroImage {
-  src: string
-  alt: string
-  priority?: boolean
-}
 
 interface HeroProps {
   autoPlayInterval?: number
-  images?: HeroImage[]
+  images: HomeImage[]
 }
 
-const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customImages }) => {
+const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images }) => {
   const { t } = useLocalization()
-  const images = customImages || heroImages
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
 
   const nextImage = useCallback(() => {
@@ -34,15 +27,6 @@ const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customI
     const interval = setInterval(nextImage, autoPlayInterval)
     return () => clearInterval(interval)
   }, [nextImage, images.length, autoPlayInterval])
-
-  useEffect(() => {
-    images.forEach((image, index) => {
-      if (index !== 0) {
-        const img = new window.Image()
-        img.src = image.src
-      }
-    })
-  }, [images])
 
   const hoverEffect = useHoverEffect({
     enableScale: true,
@@ -70,20 +54,16 @@ const AppHero: React.FC<HeroProps> = ({ autoPlayInterval = 4000, images: customI
 
           return (
             <div
-              key={image.src}
+              key={image.fallback}
               className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
                 index === currentImageIndex ? 'opacity-100' : 'opacity-0'
               }`}
             >
-              <Image
-                src={image.src}
-                alt={image.alt}
-                fill
+              <HomePhoto
+                image={image}
+                alt={`Hero Image ${index + 1}`}
                 sizes="100vw"
-                className="object-cover object-center"
-                priority={image.priority || index === 0}
-                quality={85}
-                onError={() => console.error(`Failed to load image: ${image.src}`)}
+                priority={index === 0}
                 style={{
                   objectPosition: getObjectPosition(index)
                 }}

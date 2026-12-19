@@ -19,6 +19,13 @@ function image(overrides: Partial<Image> = {}): Image {
   }
 }
 
+test('Home includes the full 2560px hero and uses the actual width of the portrait variant', () => {
+  const hero = getResponsiveImageProps(image({ width: 2560, height: 1440 }), '100vw', true)
+  const card = getResponsiveImageProps(image({ width: 1707, height: 2560 }), '550px', true)
+  assert.match(hero.srcSet!, /xlarge 2560w$/)
+  assert.match(card.srcSet!, /small 533w, .*medium 800w, .*large 1280w, .*xlarge 1707w$/)
+})
+
 test('uses source dimensions for truthful landscape srcSet descriptors', () => {
   const result = getResponsiveImageProps(image(), '100vw')
 

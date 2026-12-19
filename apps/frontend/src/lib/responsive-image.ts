@@ -1,5 +1,10 @@
 import type { Image } from '@/lib/api/albums'
 
+export type ImageVariants = Pick<
+  Image,
+  'width' | 'height' | 'thumbnailUrl' | 'smallUrl' | 'mediumUrl' | 'largeUrl' | 'xlargeUrl'
+>
+
 export type ResponsiveImageProps = {
   src: string
   srcSet?: string
@@ -27,7 +32,7 @@ function getFitDimensions(width: number, height: number, maxEdge: number) {
   }
 }
 
-function getFallbackSource(image: Image): string {
+function getFallbackSource(image: ImageVariants): string {
   return image.smallUrl || image.mediumUrl || image.largeUrl || image.xlargeUrl || image.thumbnailUrl
 }
 
@@ -38,7 +43,11 @@ function getFallbackSource(image: Image): string {
  * as 800x800 is narrower than 800px. Width descriptors are therefore derived
  * from the source dimensions instead of the variant box dimensions.
  */
-export function getResponsiveImageProps(image: Image, sizes: string): ResponsiveImageProps {
+export function getResponsiveImageProps(
+  image: ImageVariants,
+  sizes: string,
+  includeXLarge = false
+): ResponsiveImageProps {
   const props: ResponsiveImageProps = {
     src: getFallbackSource(image),
     sizes
@@ -51,7 +60,10 @@ export function getResponsiveImageProps(image: Image, sizes: string): Responsive
   }
 
   const seenWidths = new Set<number>()
-  const srcSet = RESPONSIVE_VARIANTS.flatMap(({ key, maxEdge }) => {
+  const variants = includeXLarge
+    ? [...RESPONSIVE_VARIANTS, { key: 'xlargeUrl' as const, maxEdge: 2560 }]
+    : RESPONSIVE_VARIANTS
+  const srcSet = variants.flatMap(({ key, maxEdge }) => {
     const url = image[key]
     if (!url) return []
 

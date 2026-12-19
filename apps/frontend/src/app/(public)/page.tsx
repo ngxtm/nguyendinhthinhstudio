@@ -8,7 +8,7 @@ import SocialSection from '../components/common/SocialSection'
 import OneLayoutSection from '../components/layout/OneLayout'
 import LatestCollections from '../components/layout/LatestCollections'
 import { getHomepageCollection } from '@/lib/api/homepage-collection'
-import { collectionImages } from '@/config/images'
+import { getHomeImages } from '@/config/images'
 import { createLocalizedPublicMetadata } from '@/lib/i18n/metadata'
 import { categoryHref } from '@/lib/public-navigation'
 import { getPublicCategorySlugs } from '@/lib/server/public-categories'
@@ -27,8 +27,9 @@ export function generateMetadata() {
 
 export default async function Home() {
   const { locale, t } = await getPublicLocalization()
-  const [publicCategorySlugs, latestAlbums] = await Promise.all([
+  const [publicCategorySlugs, { heroImages, collectionImages }, latestAlbums] = await Promise.all([
     getPublicCategorySlugs(),
+    getHomeImages(),
     getHomepageCollection(locale).catch(error => {
       console.error('Failed to load latest collections:', error)
       return { albums: [] }
@@ -37,15 +38,14 @@ export default async function Home() {
 
   return (
     <div className="space-y-6 sm:space-y-8 md:space-y-10 lg:space-y-12">
-      <AppHero />
+      <AppHero images={heroImages} />
       <LatestCollections albums={latestAlbums.albums} />
       <div className="mt-6 sm:mt-8 md:mt-10">
         <OneLayoutSection
-          imgSrc={collectionImages[0].src}
+          imgSrc={collectionImages[0]}
           title={t('CHỤP ẢNH TẠI NHA TRANG')}
           titleButton={t('KHÁM PHÁ NGAY')}
           buttonLink="/thu-vien"
-          priority
         />
       </div>
       <AnimatedContent direction="horizontal" reverse={true} distance={800} duration={1.5} threshold={0.1}>
@@ -57,11 +57,11 @@ export default async function Home() {
       </AnimatedContent>
       <div className="space-y-6 sm:space-y-8 md:space-y-5">
         <TwoLayoutSection
-          pic1src={collectionImages[1].src}
+          pic1src={collectionImages[1]}
           pic1title={t('KHÁM PHÁ BỘ ẢNH')}
           pic1titleButton={t('DỄ THƯƠNG')}
           pic1ButtonLink={categoryHref('beauty', publicCategorySlugs)}
-          pic2src={collectionImages[3].src}
+          pic2src={collectionImages[3]}
           pic2title={t('KHÁM PHÁ BỘ ẢNH')}
           pic2titleButton={t('CÁ TÍNH')}
           pic2ButtonLink={categoryHref('quyen-ru', publicCategorySlugs)}
@@ -73,11 +73,11 @@ export default async function Home() {
           mobileStackVertical={true}
         />
         <TwoLayoutSection
-          pic1src={collectionImages[2].src}
+          pic1src={collectionImages[2]}
           pic1title={t('KHÁM PHÁ BỘ ẢNH')}
           pic1titleButton={t('WEDDING')}
           pic1ButtonLink={categoryHref('wedding', publicCategorySlugs)}
-          pic2src={collectionImages[4].src}
+          pic2src={collectionImages[4]}
           pic2title={t('KHÁM PHÁ BỘ ẢNH')}
           pic2titleButton={t('NÀNG THƠ')}
           pic2ButtonLink={categoryHref('cong-chua', publicCategorySlugs)}
@@ -98,7 +98,7 @@ export default async function Home() {
       </AnimatedContent>
       <AnimatedContent distance={200} direction="vertical" duration={1.5}>
         <OneLayoutSection
-          imgSrc={collectionImages[5].src}
+          imgSrc={collectionImages[5]}
           title={t('READY TO SHOOT')}
           titleButton={t('BOOKING NOW')}
           buttonLink="/lien-he#ho-tro-nhanh"

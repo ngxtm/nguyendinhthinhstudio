@@ -1,37 +1,23 @@
-interface SiteImage {
-  src: string
-  alt: string
-  priority?: boolean
+import { publicApiClient } from '@/lib/api/client'
+import type { ImageVariants } from '@/lib/responsive-image'
+
+export interface HomeImage {
+  fallback: string
+  variants?: ImageVariants
 }
 
-//** HERO IMAGE */
+export async function getHomeImages() {
+  const images = await publicApiClient<Record<string, ImageVariants>>('/home-images', {
+    next: { revalidate: 60 },
+    signal: AbortSignal.timeout(1500)
+  }).catch(() => null)
 
-const heroImagePaths = [
-  '/images/home/hero-01.webp',
-  '/images/home/hero-02.webp',
-  '/images/home/hero-03.webp',
-  '/images/home/hero-04.webp'
-]
+  function group(name: string, count: number): HomeImage[] {
+    return Array.from({ length: count }, (_, index) => {
+      const filename = name + '-' + String(index + 1).padStart(2, '0') + '.webp'
+      return { fallback: '/images/home/' + filename, variants: images?.[filename] }
+    })
+  }
 
-//** COLLECTION */
-
-const collectionImagePaths = [
-  '/images/home/collection-01.webp',
-  '/images/home/collection-02.webp',
-  '/images/home/collection-03.webp',
-  '/images/home/collection-04.webp',
-  '/images/home/collection-05.webp',
-  '/images/home/collection-06.webp'
-]
-
-export const heroImages: SiteImage[] = heroImagePaths.map((src, index) => ({
-  src,
-  alt: `Hero Image ${index + 1}`,
-  priority: index === 0
-}))
-
-export const collectionImages: SiteImage[] = collectionImagePaths.map((src, index) => ({
-  src,
-  alt: `Collection Image ${index + 1}`,
-  priority: index === 0
-}))
+  return { heroImages: group('hero', 4), collectionImages: group('collection', 6) }
+}

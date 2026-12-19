@@ -1,17 +1,18 @@
 'use client'
 
-import Image, { StaticImageData } from 'next/image'
+import HomePhoto from './HomePhoto'
+import type { HomeImage } from '@/config/images'
 import Link from 'next/link'
 import { useLocalization } from '@/lib/i18n/client'
 import AnimatedContent from '../common/AnimatedContent'
 
 interface TwoLayoutSectionProps {
-  pic1src?: string | StaticImageData
+  pic1src?: HomeImage
   pic1alt?: string
   pic1title?: string
   pic1titleButton?: string
   pic1ButtonLink?: string
-  pic2src?: string | StaticImageData
+  pic2src?: HomeImage
   pic2alt?: string
   pic2title?: string
   pic2titleButton?: string
@@ -25,12 +26,12 @@ interface TwoLayoutSectionProps {
 }
 
 export default function TwoLayoutSection({
-  pic1src = '',
+  pic1src,
   pic1alt = 'Ảnh 1',
   pic1title = 'KHÁM PHÁ BỘ ẢNH',
   pic1titleButton = 'NỮ',
   pic1ButtonLink = '#',
-  pic2src = '',
+  pic2src,
   pic2alt = 'Ảnh 2',
   pic2title = 'KHÁM PHÁ BỘ ẢNH',
   pic2titleButton = 'Nam',
@@ -67,7 +68,7 @@ export default function TwoLayoutSection({
           animateOpacity={true}
         >
           <div
-            className="relative overflow-hidden shadow-lg h-[60vh] lg:h-[85vh]"
+            className="relative h-[60vh] overflow-hidden shadow-lg lg:h-[85vh]"
             style={{
               width: `min(${pic1width}px, calc(100vw - 2rem))`,
               aspectRatio: `${pic1width} / ${pic1height}`,
@@ -76,15 +77,7 @@ export default function TwoLayoutSection({
             }}
           >
             {pic1src && (
-              <Image
-                src={pic1src}
-                alt={t(pic1alt)}
-                fill
-                className="object-cover transition-opacity duration-300"
-                priority={true}
-                placeholder="empty"
-                sizes="(max-width: 640px) 90vw, (max-width: 768px) 45vw, (max-width: 1024px) 40vw, 35vw"
-              />
+              <HomePhoto image={pic1src} alt={t(pic1alt)} sizes="(max-width: 582px) calc(100vw - 32px), 550px" />
             )}
 
             <div className="absolute inset-0 bg-black/20" />
@@ -113,7 +106,7 @@ export default function TwoLayoutSection({
           animateOpacity={true}
         >
           <div
-            className="relative overflow-hidden shadow-lg h-[60vh] lg:h-[85vh]"
+            className="relative h-[60vh] overflow-hidden shadow-lg lg:h-[85vh]"
             style={{
               width: `min(${pic2width}px, calc(100vw - 2rem))`,
               aspectRatio: `${pic2width} / ${pic2height}`,
@@ -122,15 +115,7 @@ export default function TwoLayoutSection({
             }}
           >
             {pic2src && (
-              <Image
-                src={pic2src}
-                alt={t(pic2alt)}
-                fill
-                className="object-cover transition-opacity duration-300"
-                priority={true}
-                placeholder="empty"
-                sizes="(max-width: 640px) 90vw, (max-width: 768px) 45vw, (max-width: 1024px) 40vw, 35vw"
-              />
+              <HomePhoto image={pic2src} alt={t(pic2alt)} sizes="(max-width: 582px) calc(100vw - 32px), 550px" />
             )}
 
             <div className="absolute inset-0 bg-black/20" />
