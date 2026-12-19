@@ -5,13 +5,15 @@
 
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Eye, Image as ImageIcon } from 'lucide-react'
 import useSWRInfinite from 'swr/infinite'
 import {
   type Album,
   type AlbumImagePage,
+  type Image as AlbumImage,
+  getAlbumImages,
   incrementAlbumView,
   normalizeAlbumCategories,
   normalizeAlbumTags
@@ -38,8 +40,45 @@ type Props = {
   initialImagePage: AlbumImagePage
 }
 
-type ImageLoadState = 'loaded' | 'failed'
-type ImageDimensions = { width: number; height: number }
+function zoomUrl(image: AlbumImage) {
+  return image.xlargeUrl || image.largeUrl || image.mediumUrl || image.smallUrl || image.thumbnailUrl
+}
+
+function AlbumThumbnail({ image, alt }: { image: AlbumImage; alt: string }) {
+  const [loaded, setLoaded] = useState(false)
+  const [retry, setRetry] = useState(false)
+  const responsive = getResponsiveImageProps(image, '(max-width: 768px) calc(50vw - 20px), 25vw')
+
+  // A cached image may have already finished before React attaches its handlers.
+  const checkImage = useCallback((node: HTMLImageElement | null) => {
+    if (!node?.complete) return
+    if (node.naturalWidth) {
+      setLoaded(true)
+      if (!image.width || !image.height) {
+        const link = node.closest('a')
+        if (link) {
+          link.dataset.pswpWidth = String(node.naturalWidth)
+          link.dataset.pswpHeight = String(node.naturalHeight)
+        }
+      }
+    } else {
+      setRetry(true)
+    }
+  }, [image.width, image.height])
+
+  return (
+    <img
+      ref={checkImage}
+      {...(retry ? { src: image.largeUrl || zoomUrl(image) } : responsive)}
+      alt={alt}
+      className={`${loaded ? 'album-image-reveal' : 'opacity-0'} h-auto w-full object-cover transition-transform duration-300 group-hover:scale-105`}
+      loading="lazy"
+      decoding="async"
+      onLoad={event => checkImage(event.currentTarget)}
+      onError={() => setRetry(true)}
+    />
+  )
+}
 
 function getAlbumImageConnection(): AlbumImageConnection | undefined {
   if (typeof navigator === 'undefined') return undefined
@@ -47,50 +86,21 @@ function getAlbumImageConnection(): AlbumImageConnection | undefined {
   return (navigator as Navigator & { connection?: AlbumImageConnection }).connection
 }
 
-function loadImage(src: string, fetchPriority: 'high' | 'low'): Promise<ImageDimensions | null> {
-  return new Promise(resolve => {
-    const image = new window.Image()
-    image.decoding = 'async'
-    image.fetchPriority = fetchPriority
-    image.onload = () => {
-      const decoded = typeof image.decode === 'function' ? image.decode().catch(() => undefined) : Promise.resolve()
-      void decoded.then(() => {
-        resolve({ width: image.naturalWidth, height: image.naturalHeight })
-      })
-    }
-    image.onerror = () => resolve(null)
-    image.src = src
-  })
-}
-
-async function loadImageWithRetry(src: string, fetchPriority: 'high' | 'low'): Promise<ImageDimensions | null> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const dimensions = await loadImage(src, fetchPriority)
-    if (dimensions) return dimensions
-  }
-
-  return null
-}
-
 export default function AlbumDetailClient({ album, relatedAlbums, initialImagePage }: Props) {
   const { locale, t } = useLocalization()
-  const [imageLoadStates, setImageLoadStates] = useState<Record<string, ImageLoadState>>({})
-  const [imageDimensions, setImageDimensions] = useState<Record<string, ImageDimensions>>({})
   const lightboxRef = useRef<PhotoSwipeLightbox | null>(null)
+  const zoomImagesRef = useRef<Promise<AlbumImage[]> | null>(null)
   const loadMoreRef = useRef<HTMLDivElement>(null)
   const requestInFlightRef = useRef(false)
-  const loadingImageIdsRef = useRef(new Set<string>())
-  const imageLoadStatesRef = useRef<Record<string, ImageLoadState>>({})
-  const loadMoreHandlerRef = useRef<() => void>(() => undefined)
-  const mountedRef = useRef(false)
   // In-memory dedupe for environments where sessionStorage is unavailable
   // (Safari private mode). Survives re-mounts within the same tab session.
   const viewedRef = useRef<Set<string>>(new Set())
 
   const fallbackData = useMemo(() => [initialImagePage], [initialImagePage])
-  const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<AlbumImagePage, Error>(
-    getAlbumImagePageKey(album.id, locale),
-    fetchAlbumImagePage,
+  const getKey = getAlbumImagePageKey(album.id, locale)
+  const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<AlbumImagePage, Error, typeof getKey>(
+    getKey,
+    key => (key[2] ? fetchAlbumImagePage(key) : Promise.resolve(initialImagePage)),
     { ...publicGallerySWRConfig, revalidateFirstPage: false, fallbackData }
   )
   const pages = data ?? fallbackData
@@ -98,12 +108,6 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
   const lastPage = pages[pages.length - 1] ?? fallbackData[0]
   const hasMore = lastPage.pagination.hasMore && Boolean(lastPage.pagination.nextCursor)
   const loadingMore = isLoading || (isValidating && size > 1)
-  const readyImages = useMemo(
-    () => images.filter(image => imageLoadStates[image.id] === 'loaded'),
-    [imageLoadStates, images]
-  )
-  const hasReadyImages = readyImages.length > 0
-  const initialImageIds = useMemo(() => new Set(initialImagePage.data.map(image => image.id)), [initialImagePage])
   const prefetchPolicy = useMemo(() => getAlbumImagePrefetchPolicy(getAlbumImageConnection()), [])
 
   const loadMore = useCallback(() => {
@@ -120,28 +124,19 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
   }, [hasMore, loadingMore, setSize])
 
   useEffect(() => {
-    loadMoreHandlerRef.current = loadMore
-  }, [loadMore])
-
-  useEffect(() => {
-    if (!prefetchPolicy.immediate || error || !hasMore) return
-
-    loadMore()
-  }, [error, hasMore, loadMore, prefetchPolicy.immediate])
-
-  useEffect(() => {
     const target = loadMoreRef.current
-    if (!target) return
+    if (!target || !hasMore || loadingMore || error) return
 
+    // Recheck after each batch, including when the viewport still isn't filled.
     const observer = new IntersectionObserver(
       entries => {
-        if (entries[0]?.isIntersecting) loadMoreHandlerRef.current()
+        if (entries[0]?.isIntersecting) loadMore()
       },
-      { threshold: 0.1, rootMargin: prefetchPolicy.rootMargin }
+      { rootMargin: prefetchPolicy.rootMargin }
     )
     observer.observe(target)
     return () => observer.disconnect()
-  }, [prefetchPolicy.rootMargin])
+  }, [hasMore, loadingMore, error, loadMore, prefetchPolicy.rootMargin, lastPage.pagination.nextCursor])
 
   const displayTags = normalizeAlbumTags(album.tags)
   const displayCategories = normalizeAlbumCategories(album.categories)
@@ -181,51 +176,58 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
       })
   }, [album.slug])
 
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
+  function openImage(event: MouseEvent<HTMLAnchorElement>, index: number) {
+    const lightbox = lightboxRef.current
+    if (!lightbox || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    event.preventDefault()
 
-  // Preload each image independently so one slow image never blocks
-  // already-ready images from appearing in the gallery.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
+    // Masonry groups DOM nodes by column. Keep the lightbox in album order.
+    const gallery = event.currentTarget.closest('#album-gallery')
+    const slides = images.map((image, position) => {
+      const element = gallery?.querySelector<HTMLAnchorElement>(`a[data-index="${position}"]`) ?? undefined
+      const thumbnail = element?.querySelector('img')
+      return {
+        element,
+        src: zoomUrl(image),
+        msrc: thumbnail?.currentSrc,
+        alt: thumbnail?.alt ?? image.altText,
+        width: Number(element?.dataset.pswpWidth) || image.width || 1707,
+        height: Number(element?.dataset.pswpHeight) || image.height || 2560
+      }
+    })
 
-    for (const image of images) {
-      if (imageLoadStatesRef.current[image.id] || loadingImageIdsRef.current.has(image.id)) continue
-
-      loadingImageIdsRef.current.add(image.id)
-      const fetchPriority = initialImageIds.has(image.id) ? 'high' : 'low'
-
-      void loadImageWithRetry(image.largeUrl, fetchPriority).then(dimensions => {
-        loadingImageIdsRef.current.delete(image.id)
-        if (!mountedRef.current) return
-
-        const state: ImageLoadState = dimensions ? 'loaded' : 'failed'
-        imageLoadStatesRef.current[image.id] = state
-        if (dimensions) {
-          setImageDimensions(current => ({
-            ...current,
-            [image.id]: {
-              width: dimensions.width || image.width || 3840,
-              height: dimensions.height || image.height || 2560
-            }
-          }))
+    // Fetch only metadata for the remaining slides alongside the first full-size image.
+    lightbox.options.openPromise = async () => {
+      if (!hasMore) return
+      const known = new Set(images.map(image => image.id))
+      try {
+        zoomImagesRef.current ??= getAlbumImages(album.id, locale)
+        const all = await zoomImagesRef.current
+        for (const image of all) {
+          if (!known.has(image.id)) {
+            slides.push({
+              element: undefined,
+              src: zoomUrl(image),
+              msrc: undefined,
+              alt: image.altText,
+              width: image.width || 1707,
+              height: image.height || 2560
+            })
+          }
         }
-        setImageLoadStates(current => ({ ...current, [image.id]: state }))
-      })
+      } catch {
+        // Keep already available slides usable, and retry on the next open.
+        zoomImagesRef.current = null
+      }
     }
-  }, [images, initialImageIds])
+    lightbox.loadAndOpen(index, slides)
+  }
 
-  // Initialize PhotoSwipe
   useEffect(() => {
-    if (!hasReadyImages) return
-
-    // Initialize PhotoSwipe with centralized config
     const lightbox = new PhotoSwipeLightbox({
       ...getDefaultPhotoSwipeOptions(),
+      gallery: undefined,
+      preload: [0, 1],
       closeTitle: t('Đóng ảnh'),
       zoomTitle: t('Thu phóng'),
       arrowPrevTitle: t('Ảnh trước'),
@@ -259,7 +261,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
         lightboxRef.current = null
       }
     }
-  }, [hasReadyImages, t])
+  }, [t])
 
   return (
     <>
@@ -282,8 +284,8 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                 {album.coverImage ? (
                   <div className="aspect-[3/4] overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900 shadow-lg">
                     <img
-                      {...getResponsiveImageProps(album.coverImage, '(max-width: 767px) 100vw, 50vw')}
-                      src={album.coverImage.largeUrl}
+                      {...getResponsiveImageProps(album.coverImage, '(max-width: 767px) calc(100vw - 32px), (max-width: 1152px) 50vw, 496px')}
+                      fetchPriority="high"
                       alt={album.title}
                       className="h-full w-full object-cover"
                     />
@@ -347,72 +349,34 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
           {/* Images Masonry Grid - PhotoSwipe Gallery */}
           {images.length > 0 ? (
             <div className="mb-12 md:mb-16">
-              {readyImages.length > 0 && (
-                <div id="album-gallery" className="mx-auto">
-                  <Masonry
-                    breakpointCols={{
-                      default: 4,
-                      1536: 4, // 2xl
-                      1280: 4, // xl
-                      1024: 4, // lg
-                      768: 2, // md
-                      640: 2, // sm
-                      480: 2 // xs
-                    }}
-                    className="-ml-2 flex w-auto md:-ml-3"
-                    style={{ maxWidth: 'none' }}
-                    columnClassName="bg-clip-padding pl-2 md:pl-3"
-                  >
-                    {images.map((image, index) => {
-                      const highQualityUrl =
-                        image.xlargeUrl || image.largeUrl || image.mediumUrl || image.smallUrl || image.thumbnailUrl
-                      const dimensions = imageDimensions[image.id] || {
-                        width: image.width || 3840,
-                        height: image.height || 2560
-                      }
-                      const responsiveImageProps = getResponsiveImageProps(
-                        imageDimensions[image.id] ? { ...image, ...imageDimensions[image.id] } : image,
-                        '(max-width: 767px) 50vw, 25vw'
-                      )
-                      const isInitialImage = initialImageIds.has(image.id)
-                      const isImageLoaded = imageLoadStates[image.id] === 'loaded'
-
-                      return (
-                        <div
-                          key={image.id}
-                          className={`mb-2 md:mb-3 ${isImageLoaded ? '' : 'invisible'}`}
-                          style={{ aspectRatio: `${dimensions.width} / ${dimensions.height}` }}
-                        >
-                          {isImageLoaded ? (
-                            <a
-                              href={highQualityUrl}
-                              data-pswp-width={dimensions.width}
-                              data-pswp-height={dimensions.height}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="group block cursor-pointer"
-                            >
-                              <div className="relative overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900 shadow-md transition-shadow hover:shadow-xl active:scale-[0.98] md:rounded-lg md:active:scale-100">
-                                <img
-                                  {...responsiveImageProps}
-                                  src={image.largeUrl}
-                                  alt={image.altText || t('{0} - Ảnh {1}', { 0: album.title, 1: index + 1 })}
-                                  width={dimensions.width}
-                                  height={dimensions.height}
-                                  className="album-image-reveal h-auto w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                  loading={isInitialImage ? 'eager' : 'lazy'}
-                                  fetchPriority={isInitialImage ? 'high' : 'low'}
-                                  decoding="async"
-                                />
-                              </div>
-                            </a>
-                          ) : null}
-                        </div>
-                      )
-                    })}
-                  </Masonry>
-                </div>
-              )}
+              <div id="album-gallery" className="mx-auto">
+                <Masonry
+                  breakpointCols={{ default: 4, 768: 2 }}
+                  className="-ml-2 flex w-auto md:-ml-3"
+                  style={{ maxWidth: 'none' }}
+                  columnClassName="bg-clip-padding pl-2 md:pl-3"
+                >
+                  {images.map((image, index) => (
+                    <a
+                      key={image.id}
+                      href={zoomUrl(image)}
+                      data-index={index}
+                      data-pswp-width={image.width}
+                      data-pswp-height={image.height}
+                      onClick={event => openImage(event, index)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group relative mb-2 block cursor-pointer overflow-hidden rounded-md bg-neutral-100 shadow-md transition-shadow hover:shadow-xl active:scale-[0.98] md:mb-3 md:rounded-lg md:active:scale-100 dark:bg-neutral-900"
+                      style={{ aspectRatio: image.width && image.height ? `${image.width} / ${image.height}` : 'auto 2 / 3' }}
+                    >
+                      <AlbumThumbnail
+                        image={image}
+                        alt={image.altText || t('{0} - Ảnh {1}', { 0: album.title, 1: index + 1 })}
+                      />
+                    </a>
+                  ))}
+                </Masonry>
+              </div>
             </div>
           ) : (
             <div className="py-8 text-center md:py-12">
@@ -441,7 +405,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
           <DividerWithText text="" className="mb-12" />
 
           {/* Related Albums - Mobile Optimized */}
-          {relatedAlbums.length > 0 && (
+          {(!hasMore || error) && relatedAlbums.length > 0 && (
             <div className="mt-8 md:mt-10">
               <h2 className="mb-6 text-left text-xl font-bold text-neutral-900 dark:text-neutral-100 md:mb-8 md:text-2xl">{t('KHÁM PHÁ THÊM')}</h2>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4">
@@ -455,7 +419,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                             related.coverImage,
                             '(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw'
                           )}
-                          src={related.coverImage.largeUrl}
+                          fetchPriority="low"
                           alt={related.title}
                           className="h-auto w-full object-cover transition-transform duration-500 group-hover:scale-105"
                           loading="lazy"

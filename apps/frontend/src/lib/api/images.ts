@@ -256,8 +256,8 @@ export async function uploadMultipleImages(
   }
 }
 
-export async function getAlbumImages(albumId: string): Promise<Image[]> {
-  return apiClient<Image[]>(`/images/album/${albumId}`)
+export async function getAlbumImages(albumId: string, locale?: PublicLocale): Promise<Image[]> {
+  return apiClient<Image[]>(withApiLocale(`/images/album/${encodeURIComponent(albumId)}`, locale))
 }
 
 export async function getAlbumImageBatch(albumId: string, cursor?: string, locale?: PublicLocale): Promise<AlbumImagePage> {

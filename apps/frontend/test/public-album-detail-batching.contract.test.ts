@@ -30,8 +30,10 @@ test('public album detail reveals ready images independently and prefetches with
   assert.match(detailClient, /fetchAlbumImagePage/)
   assert.match(detailClient, /mergeAlbumImagePages/)
   assert.match(detailClient, /loadMoreRef/)
-  assert.match(detailClient, /imageLoadStates/)
-  assert.match(detailClient, /readyImages/)
+  assert.match(detailClient, /onLoad=\{event => checkImage\(event.currentTarget\)\}/)
+  assert.match(detailClient, /if \(!node\?\.complete\) return/)
+  assert.match(detailClient, /onError=\{\(\) => setRetry\(true\)\}/)
+  assert.doesNotMatch(detailClient, /new window.Image|loadImageWithRetry|readyImages/)
   assert.match(detailClient, /album-image-reveal/)
   assert.match(detailClient, /fetchPriority/)
   assert.doesNotMatch(detailClient, /imagesLoaded/)
@@ -42,34 +44,37 @@ test('public album detail reveals ready images independently and prefetches with
 })
 
 test('public album detail zoom-out reveal stays inside the fixed masonry image frame', () => {
-  assert.match(detailClient, /src=\{image\.largeUrl\}[\s\S]*?className="[^"]*album-image-reveal/)
-  assert.doesNotMatch(detailClient, /isImageLoaded \? 'album-image-reveal' : 'invisible'/)
+  assert.match(detailClient, /loaded \? 'album-image-reveal' : 'opacity-0'/)
+  assert.match(detailClient, /overflow-hidden rounded-md/)
   assert.match(detailClient, /animation: albumImageReveal 700ms ease-out both/)
   assert.match(detailClient, /transform: scale\(1\.1\)/)
   assert.match(detailClient, /transform: scale\(1\)/)
   assert.match(detailClient, /prefers-reduced-motion: reduce[\s\S]*?animation: none/)
 })
 
-test('public album detail reserves invisible masonry slots until each image is ready', () => {
+test('album grid reserves responsive slots and lets the browser choose a single preview', () => {
   assert.match(detailClient, /\{images\.map\(\(image, index\) =>/)
-  assert.match(detailClient, /aspectRatio:\s*`\$\{dimensions\.width\}\s*\/\s*\$\{dimensions\.height\}`/)
-  assert.match(detailClient, /isImageLoaded[\s\S]*?invisible/)
-  assert.doesNotMatch(detailClient, /\{readyImages\.map\(/)
+  assert.match(detailClient, /aspectRatio: image\.width && image\.height/)
+  assert.match(detailClient, /getResponsiveImageProps\(image, '\(max-width: 768px\) calc\(50vw - 20px\), 25vw'/)
+  assert.match(detailClient, /breakpointCols=\{\{ default: 4, 768: 2 \}\}/)
+  assert.match(detailClient, /loading="lazy"/)
+  assert.match(detailClient, /getResponsiveImageProps\(album\.coverImage,[\s\S]*?fetchPriority="high"/)
+  assert.doesNotMatch(detailClient, /src=\{image\.largeUrl\}/)
 })
 
-test('public album detail keeps four masonry columns across desktop breakpoints', () => {
-  assert.match(detailClient, /1280:\s*4/)
-  assert.match(detailClient, /1024:\s*4/)
+test('only fetches the next batch near the viewport and defers related images', () => {
+  assert.doesNotMatch(detailClient, /prefetchPolicy\.immediate/)
+  assert.match(detailClient, /isIntersecting\) loadMore\(\)/)
+  assert.match(detailClient, /if \(!target \|\| !hasMore \|\| loadingMore \|\| error\) return/)
+  assert.match(detailClient, /\(!hasMore \|\| error\) && relatedAlbums\.length > 0/)
+  assert.match(detailClient, /related\.coverImage,[\s\S]*?fetchPriority="low"/)
 })
 
-test('public album detail keeps prefetching every remaining page on normal connections', () => {
-  assert.match(detailClient, /if \(!prefetchPolicy\.immediate \|\| error \|\| !hasMore\) return[\s\S]*?loadMore\(\)/)
-  assert.doesNotMatch(detailClient, /initialPrefetchStartedRef/)
-})
-
-test('related album cards use the same sharp cover variant as the main gallery', () => {
-  assert.match(detailClient, /src=\{related\.coverImage\.largeUrl\}/)
-  assert.doesNotMatch(detailClient, /src=\{related\.coverImage\.thumbnailUrl\}/)
+test('lightbox loads remaining album metadata on demand and limits adjacent preloading', () => {
+  assert.match(detailClient, /lightbox\.options\.openPromise = async \(\) => \{[\s\S]*?getAlbumImages\(album\.id, locale\)/)
+  assert.match(detailClient, /lightbox\.loadAndOpen\(index, slides\)/)
+  assert.match(detailClient, /preload: \[0, 1\]/)
+  assert.match(detailClient, /image\.xlargeUrl \|\| image\.largeUrl/)
 })
 
 test('album detail lets the gallery and related content use the available width', () => {

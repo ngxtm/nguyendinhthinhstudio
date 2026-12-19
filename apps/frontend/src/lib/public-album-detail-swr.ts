@@ -15,8 +15,7 @@ export function getAlbumImagePrefetchPolicy(connection?: AlbumImageConnection | 
   const constrained = connection?.saveData === true || constrainedConnectionTypes.has(connection?.effectiveType ?? '')
 
   return {
-    immediate: !constrained,
-    rootMargin: constrained ? '0px 0px 1200px 0px' : '0px 0px 800px 0px'
+    rootMargin: constrained ? '0px 0px 150px 0px' : '0px 0px 400px 0px'
   } as const
 }
 
