@@ -36,7 +36,11 @@ test('album preview: hover, reset, swipe, reduced motion and failed images', asy
           <NavigationLinks links={[{label:'Thư viện',href:'/thu-vien'}]}/>
           <ServiceCategories categories={[{id:'sample',title:'Dịch vụ',description:'Mô tả dịch vụ'}]} openAccordions={new Set(['sample'])} onToggleAccordion={() => {}} />
           <PricingModel pricingPackages={[{id:'price',title:'Gói ảnh',type:'Cá nhân',angleLable:'PRIVATE',subContent:'Chi tiết',services:[{id:'s',content:'Dịch vụ chụp',isActive:true}],subCard:[{title:'Cơ bản',price:500,services:[{id:'s',content:'Ảnh chỉnh sửa'}],subContent:'Thông tin gói'}]}]}/>
-        </> : <Card album={{
+        </> : location.search === '?pair' ? <div style={{display:'flex',gap:16,width:616}}>
+          {['first', 'second'].map(id => <div key={id} style={{width:300}}>
+            <Card album={{id, slug:id, title:id, imageCount:3, coverImage:images[0]}} animationDelay={0} />
+          </div>)}
+        </div> : <Card album={{
           id: 'album', slug: 'sample', title: 'Sample', imageCount: 3, coverImage: images[0]
         }} animationDelay={0} />);
       `,
@@ -103,6 +107,7 @@ test('album preview: hover, reset, swipe, reduced motion and failed images', asy
     await link.waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
     const button = page.getByRole('button', { name: 'Ảnh tiếp theo của Sample' })
+    assert.equal(await button.evaluate(node => getComputedStyle(node).opacity), '1')
     const buttonBox = await button.boundingBox()
     const iconBox = await button.locator('svg').boundingBox()
     assert.ok(Math.abs(buttonBox.width - buttonBox.height) < 1, 'navigation buttons must be circles')
@@ -163,6 +168,7 @@ test('album preview: hover, reset, swipe, reduced motion and failed images', asy
     await page.getByRole('button', { name: 'Ảnh tiếp theo của Sample' }).click()
     await page.waitForFunction(() => document.querySelector('a span')?.textContent === '2/3')
     await page.mouse.move(800, 800)
+    assert.equal(await button.evaluate(node => getComputedStyle(node).transitionDuration), '0s')
     await link.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: 220, clientY: 100 }] })
     await link.dispatchEvent('touchmove', { touches: [{ identifier: 1, clientX: 100, clientY: 105 }] })
     await link.dispatchEvent('touchend', { changedTouches: [{ identifier: 1, clientX: 100, clientY: 105 }] })
@@ -177,8 +183,53 @@ test('album preview: hover, reset, swipe, reduced motion and failed images', asy
     assert.equal(await counter.textContent(), '2/3')
     await page.getByRole('link', { name: 'Sample', exact: true }).click()
     assert.equal(new URL(page.url()).pathname, '/thu-vien/sample')
+    await page.mouse.move(800, 800)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(origin + '/?pair')
+    const first = card.first()
+    const second = card.last()
+    const controls = first.locator('button')
+    const motion = () =>
+      controls.evaluateAll(nodes =>
+        nodes.map(node => {
+          const style = getComputedStyle(node)
+          return [style.transitionDuration, style.transitionDelay, new DOMMatrix(style.transform).m41]
+        })
+      )
+    const opacities = target => target.locator('button').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).opacity))
+    const settle = target =>
+      target.locator('button').evaluateAll(nodes =>
+        Promise.all(nodes.flatMap(n => n.getAnimations().map(animation => animation.finished)))
+      )
+    await first.hover({ position: { x: 100, y: 100 } })
+    await settle(first)
+    assert.deepEqual(await opacities(first), ['1', '1'])
+    assert.deepEqual(await motion(), [
+      ['0.2s, 0.2s', '0s, 0s', 0],
+      ['0.2s, 0.2s', '0s, 0s', 0]
+    ])
+    await controls.last().click()
+    await second.hover({ position: { x: 100, y: 100 } })
+    await Promise.all([settle(first), settle(second)])
+    assert.deepEqual(await opacities(first), ['0', '0'], 'mouse focus must not pin the previous controls')
+    assert.deepEqual(await motion(), [
+      ['0.15s, 0.15s', '0s, 0s', -6],
+      ['0.15s, 0.15s', '0s, 0s', 6]
+    ])
+    assert.deepEqual(await opacities(second), ['1', '1'])
+    await page.mouse.move(800, 800)
+    await settle(second)
+    assert.deepEqual(await opacities(second), ['0', '0'])
+    await page.keyboard.press('Shift+Tab')
+    await settle(first)
+    assert.equal(await controls.first().evaluate(node => node.matches(':focus-visible')), true)
+    assert.deepEqual(await opacities(first), ['1', '1'])
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('a span')?.textContent === '3/3')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(origin)
     await page.route('**/image/blue', route => route.abort())
+    await link.hover()
     await page.getByRole('button', { name: 'Ảnh tiếp theo của Sample' }).click()
     await page.waitForTimeout(500)
     assert.equal(await page.locator('a span').textContent(), '1/3')

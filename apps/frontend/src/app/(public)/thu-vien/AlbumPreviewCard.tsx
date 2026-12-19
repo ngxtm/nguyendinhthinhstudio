@@ -15,7 +15,6 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
   const [frame, setFrame] = useState<{ current?: AlbumImage; previous?: AlbumImage }>({})
   const [position, setPosition] = useState(0)
   const [total, setTotal] = useState(album.imageCount)
-  const [engaged, setEngaged] = useState(false)
   const images = useRef<AlbumImage[]>(album.coverImage ? [album.coverImage] : [])
   const request = useRef<Promise<AlbumImage[]> | null>(null)
   const loaded = useRef(false)
@@ -45,7 +44,6 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
       current.current = album.coverImage
       setPosition(0)
       setFrame({})
-      setEngaged(false)
     }
   }
 
@@ -120,7 +118,6 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
       current.current = next
       index.current = nextIndex
       setPosition(nextIndex)
-      setEngaged(true)
       void preload(list[(nextIndex + 1) % list.length]).catch(() => undefined)
     } catch {
       // Keep the last successful image and preserve normal album navigation.
@@ -138,7 +135,6 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
 
   function startHover(pointerType: string) {
     if (pointerType !== 'mouse' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    setEngaged(true)
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     clearTimer()
     hovering.current = true
@@ -162,7 +158,7 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
         if (event.pointerType === 'mouse') stop(true)
       }}
     >
-      <div className="relative bg-neutral-100 dark:bg-neutral-900 rounded-lg overflow-hidden">
+      <div className="album-preview-surface relative bg-neutral-100 dark:bg-neutral-900 rounded-lg overflow-hidden">
         <Link
           href={`/thu-vien/${album.slug}`}
           className="block relative touch-pan-y"
@@ -239,15 +235,13 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
             />
           ) : null}
           {total > 1 ? (
-            <span
-              className={`pointer-events-none absolute right-2 bottom-2 rounded-full bg-black/50 px-2 py-1 text-xs text-white tabular-nums ${engaged ? '' : 'md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100'}`}
-            >
+            <span className="album-preview-counter pointer-events-none absolute right-2 bottom-2 rounded-full bg-black/50 px-2 py-1 text-xs text-white tabular-nums">
               {position + 1}/{total}
             </span>
           ) : null}
         </Link>
         {total > 1 ? (
-          <div className="top-1/2 absolute inset-x-2 flex justify-between md:opacity-0 focus-within:opacity-100 group-hover:opacity-100 -translate-y-1/2 pointer-events-none">
+          <div className="album-preview-controls top-1/2 absolute inset-x-2 flex justify-between -translate-y-1/2 pointer-events-none">
             <button
               type="button"
               aria-label={t('Ảnh trước của {0}', { 0: album.title })}
