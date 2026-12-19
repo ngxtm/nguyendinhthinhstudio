@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { VideosController } from '../videos/videos.controller';
 import { VideoAssetsController } from '../videos/video-assets.controller';
 import { VideoAssetsService } from '../videos/video-assets.service';
+import { TikTokPosterService } from '../videos/tiktok-poster.service';
 import { SiteImagesController } from './site-images.controller';
 import { HomeImagesController } from './home-images.controller';
 import { SiteSettingsService } from './site-settings.service';
@@ -22,7 +23,7 @@ import { HomepageCollectionService } from './homepage-collection.service';
     HomeImagesController,
     SiteImagesController,
   ],
-  providers: [SiteSettingsService, HomepageCollectionService, VideoAssetsService],
+  providers: [SiteSettingsService, HomepageCollectionService, VideoAssetsService, TikTokPosterService],
   exports: [SiteSettingsService],
 })
 export class SiteSettingsModule {}

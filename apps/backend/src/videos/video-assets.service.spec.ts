@@ -35,9 +35,61 @@ describe('VideoAssetsService', () => {
       'albums/private.mp4',
       'videos/../fake.webp',
       'videos/not-a-uuid.mp4',
+      'videos/tiktok/123456789.webp',
+      'videos/tiktok/1234567890123456789012345.webp',
+      'videos/tiktok/1234567890.mp4',
     ]) {
       await expect(assets.url(key)).rejects.toThrow(BadRequestException);
+      await expect(assets.hasPoster(key)).rejects.toThrow(BadRequestException);
+      await expect(assets.putPoster(key, Buffer.alloc(0))).rejects.toThrow(
+        BadRequestException,
+      );
     }
+  });
+
+  test('HEAD distinguishes an absent TikTok poster from unavailable R2', async () => {
+    const key = 'videos/tiktok/1234567890123456789.webp';
+    expect(await assets.url(key)).toBe('poster-url');
+    expect(await assets.hasPoster(key)).toBe(true);
+    send.mockImplementationOnce(async () => {
+      throw { name: 'NotFound', $metadata: { httpStatusCode: 404 } };
+    });
+    expect(await assets.hasPoster(key)).toBe(false);
+    for (const err of [
+      { name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } },
+      { name: 'AccessDenied', $metadata: { httpStatusCode: 403 } },
+      new Error('Timeout'),
+    ]) {
+      send.mockImplementationOnce(async () => {
+        throw err;
+      });
+      await expect(assets.hasPoster(key)).rejects.toBe(err);
+    }
+  });
+
+  test('poster writes are create-only and suppress only a race against another writer', async () => {
+    const key = 'videos/tiktok/1234567890123456789.webp';
+    const bytes = await sharp({
+      create: { width: 10, height: 10, channels: 3, background: 'red' },
+    })
+      .webp()
+      .toBuffer();
+    await expect(assets.putPoster(key, Buffer.from('invalid'))).rejects.toThrow(
+      BadRequestException,
+    );
+    send.mockImplementationOnce(async () => {
+      throw { $metadata: { httpStatusCode: 412 } };
+    });
+    await expect(assets.putPoster(key, bytes)).resolves.toBeUndefined();
+    expect(stored()).toMatchObject({
+      Key: key,
+      ContentType: 'image/webp',
+      IfNoneMatch: '*',
+    });
+    send.mockImplementationOnce(async () => {
+      throw new Error('Denied');
+    });
+    await expect(assets.putPoster(key, bytes)).rejects.toThrow('Denied');
   });
 
   test('rejects bad MIME, invalid data and oversize files without sending to R2', async () => {
@@ -98,7 +150,7 @@ describe('VideoAssetsService', () => {
         ],
         { windowsHide: true },
       );
-      const { url, key } = await assets.upload({
+      const { url, key, autoPosterUrl } = await assets.upload({
         path,
         size: 2000,
         mimetype: 'video/mp4',
@@ -110,8 +162,50 @@ describe('VideoAssetsService', () => {
       expect(Body.includes('avc1')).toBe(true);
       expect(Body.indexOf('moov')).toBeGreaterThan(0);
       expect(Body.indexOf('moov')).toBeLessThan(Body.indexOf('mdat'));
+      expect(autoPosterUrl).toBe('poster-url');
+      const derived = send.mock.calls[1][0].input as {
+        Body: Buffer;
+        Key: string;
+      };
+      expect(derived.Key).toBe(key.replace(/\.mp4$/, '.webp'));
+      expect(await sharp(derived.Body).metadata()).toMatchObject({
+        format: 'webp',
+        width: 72,
+        height: 128,
+      });
       expect(existsSync(path)).toBe(false);
       expect(existsSync(path + '.mp4')).toBe(false);
+    },
+    15000,
+  );
+
+  ffmpegTest(
+    'skips a black intro when generating a poster',
+    async () => {
+      const path = temp();
+      execFileSync(
+        'ffmpeg',
+        [
+          '-nostdin',
+          '-v',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'color=black:size=72x128:duration=1[b];color=red:size=72x128:duration=0.3[r];[b][r]concat=n=2:v=1:a=0',
+          '-c:v',
+          'mpeg4',
+          '-f',
+          'mp4',
+          path,
+        ],
+        { windowsHide: true },
+      );
+      await assets.upload({ path, size: 4000, mimetype: 'video/mp4' });
+      const derived = send.mock.calls[1][0].input as { Body: Buffer };
+      const stats = await sharp(derived.Body).stats();
+      expect(stats.channels[0].mean).toBeGreaterThan(200);
+      expect(stats.channels[1].mean).toBeLessThan(30);
     },
     15000,
   );

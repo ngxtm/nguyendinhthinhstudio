@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Get, Header, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, Header, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { PublicLocale } from '@ndt/types';
 import { Public } from '../auth/decorators/public.decorator';
@@ -8,6 +8,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { PublicLocalePipe } from '../content-translations/content-locale';
 import { PrismaService } from '../prisma/prisma.service';
 import { VideoAssetsService } from './video-assets.service';
+import { TikTokPosterService } from './tiktok-poster.service';
 import { type Catalog, initialCatalog, parseCatalog } from './video-catalog';
 
 const key = 'video-catalog';
@@ -16,7 +17,11 @@ const conflict = () => new ConflictException('Danh sách đã thay đổi. Hãy 
 @Controller('videos')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class VideosController {
-  constructor(private readonly prisma: PrismaService, private readonly assets: VideoAssetsService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly assets: VideoAssetsService,
+    private readonly posters: TikTokPosterService,
+  ) {}
 
   private async read(): Promise<Catalog> {
     const row = await this.prisma.siteSettings.findUnique({ where: { key } });
@@ -29,12 +34,28 @@ export class VideosController {
       .map(async item => {
         const { videoKey, posterKey, translations, ...fields } = item;
         const translated = locale && translations?.[locale];
+        const videoUrl = videoKey ? await this.assets.url(videoKey) : undefined;
+        let autoPosterUrl: string | undefined;
+        if (!posterKey || !locale) {
+          if (videoKey) {
+            autoPosterUrl = await this.assets.url(videoKey.replace(/\.mp4$/, '.webp'));
+          } else if (item.tiktokUrl) {
+            // A cache miss keeps warming R2 in the background even on slow upstreams.
+            let timer: NodeJS.Timeout;
+            autoPosterUrl = await Promise.race([
+              this.posters.resolve(item.tiktokUrl),
+              new Promise<undefined>(resolve => {
+                timer = setTimeout(() => resolve(undefined), 1800);
+              }),
+            ]).finally(() => clearTimeout(timer));
+          }
+        }
         return {
-          ...(locale ? fields : item),
+          ...(locale ? fields : { ...item, autoPosterUrl }),
           title: translated?.title || item.title,
           description: translated?.description || item.description,
-          videoUrl: videoKey ? await this.assets.url(videoKey) : undefined,
-          posterUrl: posterKey ? await this.assets.url(posterKey) : undefined,
+          videoUrl,
+          posterUrl: posterKey ? await this.assets.url(posterKey) : autoPosterUrl,
         };
       }));
     if (!locale) return { ...catalog, videos };
@@ -54,6 +75,13 @@ export class VideosController {
   @Header('Cache-Control', 'private, no-store')
   async admin() {
     return this.present(await this.read());
+  }
+
+  @Post('admin/tiktok-poster')
+  @Roles('admin')
+  @Header('Cache-Control', 'private, no-store')
+  async preview(@Body('tiktokUrl') link: unknown) {
+    return { posterUrl: await this.posters.resolve(link) };
   }
 
   @Patch('admin')

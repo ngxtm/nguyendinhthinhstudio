@@ -46,6 +46,7 @@ export function proxy(request: NextRequest) {
     `connect-src ${connect}`,
     imgSrc,
     "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
+    'frame-src https://www.tiktok.com',
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

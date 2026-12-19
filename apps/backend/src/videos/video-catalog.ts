@@ -54,6 +54,14 @@ function labels(value: Record<string, unknown>, required = false) {
   return { title: text(value.title, 150, required), description: text(value.description, 1000) };
 }
 
+export function parseTikTok(input: unknown) {
+  const link = text(input, 2048, true);
+  const match = /^https:\/\/(?:www\.)?tiktok\.com\/@([a-zA-Z0-9_.]+)\/(video|photo)\/(\d{10,24})\/?(?:[?#].*)?$/.exec(link);
+  check(match, 'Hãy dán liên kết TikTok đầy đủ');
+  const [, handle, type, id] = match;
+  return { id, handle, url: 'https://www.tiktok.com/@' + handle + '/' + type + '/' + id };
+}
+
 export function parseCatalog(input: unknown): Catalog {
   const { version, videos, categories } = object(input);
   check(Array.isArray(videos) && videos.length <= 300 && Array.isArray(categories) && categories.length <= 100);
@@ -74,10 +82,9 @@ export function parseCatalog(input: unknown): Catalog {
     check(Boolean(video) !== Boolean(tiktok), 'Chọn một nguồn TikTok hoặc MP4');
     let source = video;
     if (tiktok) {
-      const match = /^https:\/\/(?:www\.)?tiktok\.com\/(@[a-zA-Z0-9_.]+\/(?:video|photo)\/(\d{10,24}))\/?(?:[?#].*)?$/.exec(tiktok);
-      check(match, 'Hãy dán liên kết TikTok đầy đủ');
-      item.tiktokUrl = 'https://www.tiktok.com/' + match[1];
-      source = match[2];
+      const post = parseTikTok(tiktok);
+      item.tiktokUrl = post.url;
+      source = post.id;
     } else {
       check(video.endsWith('.mp4'));
       item.videoKey = video;

@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Images, Play, Star, X } from 'lucide-react'
-import HomePhoto from '@/app/components/layout/HomePhoto'
-import type { HomeImage } from '@/config/images'
 import type { Video, VideoCatalog } from '@/lib/api/videos'
 import { useLocalization } from '@/lib/i18n/client'
 
@@ -128,9 +126,8 @@ const retryLabels = {
   ru: 'Не удалось загрузить видео. Повторить', 'zh-Hant': '無法載入影片。重試', 'zh-Hans': '无法加载视频。重试'
 }
 
-function Poster({ item, cover, priority }: { item: Video; cover?: HomeImage; priority: boolean }) {
+function Poster({ item, priority }: { item: Video; priority: boolean }) {
   const [broken, setBroken] = useState(false)
-  const sizes = '(min-width: 1440px) 330px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw'
   const style = 'motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105'
   if (item.posterUrl && !broken) {
     return (
@@ -139,7 +136,6 @@ function Poster({ item, cover, priority }: { item: Video; cover?: HomeImage; pri
         ref={node => { if (node?.complete && !node.naturalWidth) setBroken(true) }} />
     )
   }
-  if (cover) return <HomePhoto image={cover} alt="" priority={priority} sizes={sizes} className={style} />
   return (
     <span aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_15%_10%,#bc9b89,transparent_60%),linear-gradient(140deg,#332324,#645653_50%,#221d20)]">
       <span className="absolute inset-3 border border-white/25 pt-5 text-center text-[10px] tracking-[.25em]">NDTSTUDIO</span>
@@ -147,9 +143,9 @@ function Poster({ item, cover, priority }: { item: Video; cover?: HomeImage; pri
   )
 }
 
-type GalleryProps = { catalog: VideoCatalog; covers: Record<string, HomeImage>; failed: boolean }
+type GalleryProps = { catalog: VideoCatalog; failed: boolean }
 
-export default function VideoGallery({ catalog, covers, failed }: GalleryProps) {
+export default function VideoGallery({ catalog, failed }: GalleryProps) {
   const { locale, t } = useLocalization()
   const [filter, setFilter] = useState('')
   const [selection, setSelection] = useState<number | null>(null)
@@ -186,7 +182,7 @@ export default function VideoGallery({ catalog, covers, failed }: GalleryProps) 
               <button key={item.id} onClick={() => setSelection(index)} aria-haspopup="dialog"
                 className="group flex min-w-0 cursor-pointer flex-col rounded-xl text-left focus-visible:outline-offset-4">
                 <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-xl bg-neutral-200 text-white dark:bg-neutral-800">
-                  <Poster item={item} cover={covers[item.id]} priority={index < 2} />
+                  <Poster key={item.posterUrl} item={item} priority={index < 2} />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
                   {item.featured && <Star aria-label={t('FEATURED')} className="absolute top-3 right-3 size-4 fill-white drop-shadow-md" />}
                   <span className="absolute top-1/2 left-1/2 grid size-11 -translate-1/2 place-items-center rounded-full border border-white/60 bg-black/20 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black md:size-14">

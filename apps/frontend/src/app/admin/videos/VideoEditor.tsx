@@ -5,6 +5,8 @@ import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react'
 import { Film, X } from 'lucide-react'
 import { uploadVideoAsset, type Video, type VideoCatalog } from '@/lib/api/videos'
 import AlbumPicker from '../homepage/AlbumPicker'
+import { useDebouncedValue } from '../hooks'
+import { CoverPreview, TikTokPreview } from './MediaPreview'
 import { getAdminErrorMessage } from '../error-message'
 
 const field =
@@ -17,14 +19,14 @@ const languages = [
 ]
 
 function usePreview(file?: File) {
-  const [url, setUrl] = useState<string>()
+  const [preview, setPreview] = useState<{ file: File; url: string }>()
   useEffect(() => {
     if (!file) return
     const objectUrl = URL.createObjectURL(file)
-    setUrl(objectUrl)
+    setPreview({ file, url: objectUrl })
     return () => URL.revokeObjectURL(objectUrl)
   }, [file])
-  return file ? url : undefined
+  return file && preview?.file === file ? preview.url : undefined
 }
 
 type Props = {
@@ -45,11 +47,37 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
   const [language, setLanguage] = useState('en')
   const locked = busy || !!progress
   const current = draft.translations?.[language] ?? { title: '', description: '' }
-  const videoSrc = usePreview(clip) ?? draft.videoUrl
-  const poster = usePreview(cover) ?? draft.posterUrl
+  const localClip = usePreview(clip)
+  const videoSrc = clip ? localClip : draft.videoUrl
+  const localCover = usePreview(cover)
   const link = draft.tiktokUrl?.trim().split(/[?#]/)[0].replace(/\/$/, '') ?? ''
   const postId = link.match(/^https:\/\/(?:www\.)?tiktok\.com\/@[\w.]+\/(?:video|photo)\/(\d{10,24})$/)?.[1]
   const patch = (changes: Partial<Video>) => setDraft(previous => ({ ...previous, ...changes }))
+  const stableLink = useDebouncedValue(!mp4 && postId ? link : '', 450)
+  const lookup = stableLink && stableLink === link && !mp4 ? stableLink : undefined
+  const manual = Boolean(cover || draft.posterKey)
+  const auto = mp4
+    ? draft.autoPosterUrl ?? (!draft.posterKey ? draft.posterUrl : undefined)
+    : link === video.tiktokUrl
+      ? video.autoPosterUrl ?? (!video.posterKey ? video.posterUrl : undefined)
+      : undefined
+  const poster = manual ? (cover ? localCover : draft.posterUrl) : auto
+
+  function changeSource(useMp4: boolean, tiktokUrl?: string) {
+    setMp4(useMp4)
+    setClip(undefined)
+    setCover(undefined)
+    setError('')
+    patch({
+      tiktokUrl,
+      videoKey: undefined,
+      videoUrl: undefined,
+      posterKey: undefined,
+      posterUrl: undefined,
+      autoPosterUrl: tiktokUrl === video.tiktokUrl && !useMp4 ? video.autoPosterUrl : undefined,
+      duration: undefined
+    })
+  }
 
   function translate(changes: Partial<typeof current>) {
     const translations = { ...draft.translations, [language]: { ...current, ...changes } }
@@ -87,7 +115,7 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
           const result = await uploadVideoAsset(clip)
           next.videoKey = result.key
           next.videoUrl = result.url
-          patch({ videoKey: result.key, videoUrl: result.url })
+          patch({ videoKey: result.key, videoUrl: result.url, autoPosterUrl: result.autoPosterUrl })
           setClip(undefined)
         }
       } else {
@@ -124,8 +152,8 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
     }
     setError('')
     if (isVideo) {
+      changeSource(true)
       setClip(file)
-      patch({ duration: undefined })
     } else setCover(file)
   }
 
@@ -139,7 +167,7 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
     >
       <div className="fixed inset-0 bg-gray-950/50" aria-hidden="true" />
       <div className="fixed inset-0 overflow-y-auto p-3 sm:p-8">
-        <DialogPanel className="mx-auto max-w-3xl rounded-2xl bg-white text-gray-900 [color-scheme:light] shadow-xl">
+        <DialogPanel className="mx-auto max-w-4xl rounded-2xl bg-white text-gray-900 [color-scheme:light] shadow-xl">
           <form
             onSubmit={event => {
               event.preventDefault()
@@ -160,7 +188,10 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                 <X size={19} />
               </button>
             </header>
-            <fieldset disabled={locked} className="grid min-w-0 gap-6 p-5 text-sm font-medium sm:grid-cols-[1fr_220px]">
+            <fieldset
+              disabled={locked}
+              className="grid min-w-0 gap-6 p-5 text-sm font-medium sm:grid-cols-[1fr_260px] lg:grid-cols-[1fr_320px]"
+            >
               <div className="min-w-0 space-y-4">
                 <div className="flex rounded-xl bg-gray-100 p-1">
                   {['TikTok', 'Tệp MP4'].map((name, i) => (
@@ -169,8 +200,7 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                       type="button"
                       aria-pressed={mp4 === Boolean(i)}
                       onClick={() => {
-                        setMp4(Boolean(i))
-                        setError('')
+                        if (mp4 !== Boolean(i)) changeSource(Boolean(i))
                       }}
                       className="flex-1 rounded-lg py-2 aria-pressed:bg-white aria-pressed:shadow-sm"
                     >
@@ -201,7 +231,12 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                       value={draft.tiktokUrl ?? ''}
                       placeholder="https://www.tiktok.com/@studio/video/…"
                       required
-                      onChange={e => patch({ tiktokUrl: e.target.value })}
+                      onChange={e => {
+                        const value = e.target.value
+                        if (postId && value.trim().split(/[?#]/)[0].replace(/\/$/, '') !== link)
+                          changeSource(false, value)
+                        else patch({ tiktokUrl: value })
+                      }}
                     />
                   </label>
                 )}
@@ -289,10 +324,10 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                 </details>
               </div>
               <div className="min-w-0 space-y-4">
-                <div className="mx-auto grid aspect-[9/16] max-w-52 place-items-center overflow-hidden rounded-xl bg-gray-950 text-white">
+                <div className="mx-auto max-w-80 space-y-2">
                   {mp4 && videoSrc ? (
                     <video
-                      className="size-full object-contain"
+                      className="aspect-[9/16] w-full rounded-xl bg-gray-950 object-contain"
                       controls
                       playsInline
                       preload="metadata"
@@ -303,17 +338,23 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                           patch({ duration: Math.ceil(e.currentTarget.duration) })
                       }}
                     />
-                  ) : poster ? (
-                    <img src={poster} alt="Xem trước ảnh bìa" className="size-full object-cover" />
+                  ) : lookup && postId ? (
+                    <TikTokPreview key={lookup} id={postId} link={lookup} />
                   ) : (
-                    <Film size={32} />
+                    <div className="grid min-h-32 place-items-center rounded-xl bg-gray-100 text-gray-500">
+                      <Film size={32} />
+                      <p>{mp4 ? 'Chọn tệp MP4 để xem trước' : 'Dán liên kết TikTok để xem trước'}</p>
+                    </div>
                   )}
                 </div>
-                {!mp4 && postId && (
-                  <a className="block text-center text-blue-700" href={link} target="_blank" rel="noreferrer">
-                    Xem trước trên TikTok ↗
-                  </a>
-                )}
+                <CoverPreview
+                  key={poster || localClip || lookup || 'empty'}
+                  video={draft}
+                  src={poster}
+                  manual={manual}
+                  localClip={manual ? undefined : localClip}
+                  lookup={manual ? undefined : lookup}
+                />
                 <label className="block">
                   Ảnh bìa 9∶16 · tối đa 8 MB
                   <input
@@ -326,7 +367,7 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                     }}
                   />
                 </label>
-                {poster && (
+                {manual && (
                   <button
                     className="text-red-600"
                     type="button"
@@ -335,7 +376,7 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                       patch({ posterKey: undefined, posterUrl: undefined })
                     }}
                   >
-                    Bỏ ảnh bìa
+                    Dùng ảnh bìa tự động
                   </button>
                 )}
                 <label className="flex items-center gap-2">

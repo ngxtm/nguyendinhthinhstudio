@@ -13,6 +13,7 @@ export type Video = {
   videoUrl?: string
   videoKey?: string
   posterUrl?: string
+  autoPosterUrl?: string
   posterKey?: string
   duration?: number
   albumSlug?: string
@@ -30,10 +31,18 @@ export function getAdminVideos() {
   return adminApiClient<VideoCatalog>('/videos/admin', { cache: 'no-store' })
 }
 
+export function getTikTokPoster(tiktokUrl: string, signal?: AbortSignal) {
+  return adminApiClient<{ posterUrl?: string }>('/videos/admin/tiktok-poster', {
+    method: 'POST',
+    body: JSON.stringify({ tiktokUrl }),
+    signal
+  })
+}
+
 export function saveVideos(catalog: VideoCatalog) {
   return adminApiClient<VideoCatalog>('/videos/admin', {
     method: 'PATCH',
-    body: JSON.stringify(catalog, (key, value) => key === 'videoUrl' || key === 'posterUrl' ? undefined : value)
+    body: JSON.stringify(catalog, (key, value) => ['videoUrl', 'posterUrl', 'autoPosterUrl'].includes(key) ? undefined : value)
   })
 }
 
@@ -41,7 +50,7 @@ export async function uploadVideoAsset(file: File, onProgress?: (percent: number
   const body = new FormData()
   body.append('file', file)
   onProgress?.(0)
-  const result = await adminApiClient<{ key: string; url: string }>('/videos/admin/assets', { method: 'POST', body })
+  const result = await adminApiClient<{ key: string; url: string; autoPosterUrl?: string }>('/videos/admin/assets', { method: 'POST', body })
   onProgress?.(100)
   return result
 }
