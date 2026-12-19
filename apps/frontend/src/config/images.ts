@@ -15,7 +15,7 @@ export async function getHomeImages() {
   function group(name: string, count: number): HomeImage[] {
     return Array.from({ length: count }, (_, index) => {
       const filename = name + '-' + String(index + 1).padStart(2, '0') + '.webp'
-      return { fallback: '/images/home/' + filename, variants: images?.[filename] }
+      return { fallback: '/images/home-fallback/' + filename, variants: images?.[filename] }
     })
   }
 

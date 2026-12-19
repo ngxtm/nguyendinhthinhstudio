@@ -18,13 +18,13 @@ export default function HomePhoto({ image, alt, sizes, priority = false, style }
   const remote = !failed && image.variants
   const source = remote ? getResponsiveImageProps(remote, sizes, true) : { src: image.fallback }
 
-  // imgproxy already supplies the resized WebPs. Keep the local copy for rolling deployments.
+  // Override the mobile img height reset so object-cover fills the entire frame.
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       {...source}
       alt={alt}
-      className="absolute inset-0 h-full w-full object-cover"
+      className="absolute inset-0 !h-full w-full object-cover"
       style={style}
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : 'auto'}
