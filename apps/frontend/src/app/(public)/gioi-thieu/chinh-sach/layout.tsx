@@ -1,3 +1,4 @@
+import SiteImages from '@/app/components/layout/SiteImages'
 import { createLocalizedPublicMetadata } from '@/lib/i18n/metadata'
 
 export function generateMetadata() {
@@ -9,5 +10,5 @@ export function generateMetadata() {
 }
 
 export default function PolicyLayout({ children }: { children: React.ReactNode }) {
-  return children
+  return <SiteImages section="about">{children}</SiteImages>
 }

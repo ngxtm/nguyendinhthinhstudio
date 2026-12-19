@@ -1,3 +1,4 @@
+import SiteImages from '@/app/components/layout/SiteImages'
 import { getPublicLocalization } from '@/lib/i18n/server'
 import { STUDIO_LOGO } from '@/config/brand'
 import Script from 'next/script'
@@ -66,7 +67,7 @@ export default async function Contact() {
   }
 
   return (
-    <>
+    <SiteImages section="contact">
       <div className="px-6 md:px-16">
         <div className="space-y-6 sm:space-y-4">
           <h1 className="mt-8 text-center text-xl font-bold md:text-4xl">
@@ -192,6 +193,6 @@ export default async function Contact() {
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumbSchema) }}
         strategy="beforeInteractive"
       />
-    </>
+    </SiteImages>
   )
 }

@@ -1,8 +1,8 @@
-import caNhan from '../images/ca-nhan.jpg'
-import couple from '../images/couple.jpg'
-import giaDinh from '../images/gia-dinh.jpg'
-import wedding from '../images/wedding.jpg'
 import { categoryHref } from '@/lib/public-navigation'
+const caNhan = 'pricing/ca-nhan.webp'
+const couple = 'pricing/couple.webp'
+const giaDinh = 'pricing/gia-dinh.webp'
+const wedding = 'pricing/wedding.webp'
 
 type PricingLinkDefinition = { title: string; categorySlug: string } | { title: string; href: string }
 

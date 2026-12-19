@@ -1,7 +1,8 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image from 'next/image'
-import img from '../images/cd.jpg'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
+
+const img = 'services/cd.webp'
 
 export default async function CreativeDirectorComponent() {
   const { t } = await getPublicLocalization()
@@ -10,7 +11,7 @@ export default async function CreativeDirectorComponent() {
       <div className="grid auto-rows-auto grid-cols-1 gap-10 sm:grid-cols-2">
         <AnimatedContent direction="horizontal" reverse={true} duration={1.5} distance={250} threshold={0.1}>
           <div className="relative order-2 aspect-[9/8] flex-shrink-0 sm:order-1">
-            <Image src={img} alt={t('cd-1')} fill className="rounded-2xl object-cover" />
+            <SitePhoto src={img} alt={t('cd-1')} className="rounded-2xl" />
           </div>
         </AnimatedContent>
         <AnimatedContent direction="horizontal" duration={1.5} distance={250} threshold={0.1} className='sm:my-auto'>

@@ -1,8 +1,8 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image, { StaticImageData } from 'next/image'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 
 interface RightProcedureProps {
-  image: string | StaticImageData
+  image: string
   title: string
   description: string
   number: string
@@ -14,7 +14,7 @@ export default async function RightProcedure({ image, title, description, number
     <>
       <div className="hidden h-screen flex-row md:flex">
         <div className="relative aspect-[3/4] flex-shrink-0 overflow-hidden md:w-1/3">
-          <Image src={image} alt={t('procedure')} fill className="object-cover" />
+          <SitePhoto src={image} alt={t('procedure')} sizes="(min-width: 768px) 33vw, 100vw" />
         </div>
         <div className="my-auto flex w-2/3 flex-col items-center justify-center gap-16 px-20 md:flex-row">
           <p className="font-montserrat my-auto text-9xl font-bold text-[#d8d8d8]">{number}</p>

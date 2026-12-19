@@ -1,8 +1,8 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image, { StaticImageData } from 'next/image'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 
 interface LeftProcedureProps {
-  image: string | StaticImageData
+  image: string
   title: string
   description: string
   number: string
@@ -21,7 +21,7 @@ export default async function LeftProcedure({ title, description, image, number 
           </div>
         </div>
         <div className="relative aspect-[3/4] flex-shrink-0 overflow-hidden md:w-1/3">
-          <Image src={image} alt={t('procedure')} fill className="object-cover" />
+          <SitePhoto src={image} alt={t('procedure')} sizes="(min-width: 768px) 33vw, 100vw" />
         </div>
       </div>
 

@@ -1,8 +1,9 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
 import SeeMoreDetail from './SeeMoreDetail'
-import SeeMoreDetail1Img from '../images/seemore1.jpg'
-import SeeMoreDetail2Img from '../images/seemore2.jpg'
-import SeeMoreDetail3Img from '../images/seemore3.jpg'
+
+const SeeMoreDetail1Img = 'contact/seemore1.webp'
+const SeeMoreDetail2Img = 'contact/seemore2.webp'
+const SeeMoreDetail3Img = 'contact/seemore3.webp'
 
 interface SeeMoreProps {
   className?: string

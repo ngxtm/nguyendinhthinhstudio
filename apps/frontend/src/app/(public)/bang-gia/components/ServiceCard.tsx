@@ -1,7 +1,7 @@
 'use client'
 
 import { useLocalization } from '@/lib/i18n/client'
-import Image, { StaticImageData } from 'next/image'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import SeeMoreList from './SeeMoreList'
 import Link from 'next/link'
 
@@ -9,7 +9,7 @@ interface ServiceCardProps {
   id: string
   title: string
   description: string
-  imageSrc: StaticImageData
+  imageSrc: string
   imageAlt: string
   imageWidth?: string
   seeMoreList: {
@@ -40,13 +40,7 @@ export default function ServiceCard({
         </Link>
       </div>
       <div className={`relative w-full ${imageWidth} group h-[75vh] overflow-hidden rounded-4xl shadow-lg md:h-[75vh]`}>
-        <Image
-          alt={t(imageAlt)}
-          src={imageSrc}
-          fill
-          className="object-cover transition-transform duration-300 group-hover:scale-125"
-          priority
-        />
+        <SitePhoto alt={t(imageAlt)} src={imageSrc} className="transition-transform duration-300 group-hover:scale-125" priority={id === 'ca-nhan'} sizes="(min-width: 768px) 45vw, 100vw" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       </div>
     </div>

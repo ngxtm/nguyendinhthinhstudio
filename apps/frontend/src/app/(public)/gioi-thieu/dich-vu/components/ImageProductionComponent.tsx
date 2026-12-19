@@ -1,9 +1,10 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image from 'next/image'
-import img1 from '../images/ip-1.jpg'
-import img2 from '../images/ip-2.jpg'
-import img3 from '../images/ip-3.jpg'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
+
+const img1 = 'services/ip-1.webp'
+const img2 = 'services/ip-2.webp'
+const img3 = 'services/ip-3.webp'
 
 export default async function ImageProductionComponent() {
   const { t } = await getPublicLocalization()
@@ -16,7 +17,7 @@ export default async function ImageProductionComponent() {
         </div>
         <div className="grid auto-rows-fr grid-cols-1 sm:grid-cols-3">
           <div className="relative aspect-[16/10] flex-shrink-0">
-            <Image src={img1} alt={t('ip-1')} fill className="rounded-2xl object-cover" />
+            <SitePhoto src={img1} alt={t('ip-1')} className="rounded-2xl" sizes="(min-width: 768px) 33vw, 100vw" />
           </div>
           <div className="my-auto space-y-4 text-center">
             <p className="text-2xl font-bold">
@@ -27,7 +28,7 @@ export default async function ImageProductionComponent() {
             </p>
           </div>
           <div className="relative aspect-[16/10] flex-shrink-0">
-            <Image src={img2} alt={t('ip-1')} fill className="rounded-2xl object-cover" />
+            <SitePhoto src={img2} alt={t('ip-1')} className="rounded-2xl" sizes="(min-width: 768px) 33vw, 100vw" />
           </div>
           <div className="my-auto space-y-4 text-center">
             <p className="text-2xl font-bold">
@@ -38,7 +39,7 @@ export default async function ImageProductionComponent() {
             </p>
           </div>
           <div className="relative aspect-[16/10] flex-shrink-0">
-            <Image src={img3} alt={t('ip-1')} fill className="rounded-2xl object-cover" />
+            <SitePhoto src={img3} alt={t('ip-1')} className="rounded-2xl" sizes="(min-width: 768px) 33vw, 100vw" />
           </div>
           <div className="my-auto space-y-4 text-center">
             <p className="text-2xl font-bold">

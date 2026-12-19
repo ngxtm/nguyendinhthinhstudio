@@ -1,14 +1,15 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image from 'next/image'
-import img from '../images/dv-2.jpg'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
+
+const img = 'services/dv-2.webp'
 export default async function StylistComponent() {
   const { t } = await getPublicLocalization()
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-[#2c2c2c] px-6 py-8 sm:gap-12 md:flex-row md:gap-16 lg:gap-28 lg:px-8">
       <AnimatedContent direction="horizontal" reverse={true} duration={1.5} distance={200} threshold={0.1} className='order-2 md:order-none'>
         <div className="relative aspect-[3/4] h-[50vh] w-[80vw] overflow-hidden rounded-2xl sm:aspect-[9/16] sm:h-[55vh] sm:w-[60vw] md:order-none md:h-[60vh] md:w-[35vw] lg:w-[22vw]">
-          <Image src={img} alt={t('Stylist')} fill className="object-cover" priority />
+          <SitePhoto src={img} alt={t('Stylist')} />
         </div>
       </AnimatedContent>
       <AnimatedContent direction="horizontal" duration={1.5} distance={200} threshold={0.1} className='order-1 md:order-none'>

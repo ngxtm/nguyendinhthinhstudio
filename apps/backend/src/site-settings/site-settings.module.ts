@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SiteImagesController } from './site-images.controller';
 import { HomeImagesController } from './home-images.controller';
 import { SiteSettingsService } from './site-settings.service';
 import { SiteSettingsController } from './site-settings.controller';
@@ -14,6 +15,7 @@ import { HomepageCollectionService } from './homepage-collection.service';
     SiteSettingsController,
     HomepageCollectionController,
     HomeImagesController,
+    SiteImagesController,
   ],
   providers: [SiteSettingsService, HomepageCollectionService],
   exports: [SiteSettingsService],

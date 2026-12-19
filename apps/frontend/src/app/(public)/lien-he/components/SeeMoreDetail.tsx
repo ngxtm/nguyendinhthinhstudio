@@ -1,10 +1,10 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
-import Image, { StaticImageData } from 'next/image'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import Link from 'next/link'
 
 interface SeeMoreDetailProps {
-  imgSrc: string | StaticImageData
+  imgSrc: string
   title: string
   description: string
   linkUrl: string
@@ -23,7 +23,7 @@ export default async function SeeMoreDetail({
   const { t } = await getPublicLocalization()
   return (
     <div className={`relative h-[50vh] w-full overflow-hidden ${className}`}>
-      <Image src={imgSrc} alt={t('SeeMoreDetail')} className="h-full w-full object-cover" fill />
+      <SitePhoto src={imgSrc} alt={t('SeeMoreDetail')} sizes="(min-width: 768px) 33vw, 100vw" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center text-white">

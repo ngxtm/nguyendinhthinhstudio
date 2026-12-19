@@ -1,8 +1,9 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image from 'next/image'
-import img from '../images/makeup-1.jpg'
-import img2 from '../images/makeup-2.jpg'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
+
+const img = 'services/makeup-1.webp'
+const img2 = 'services/makeup-2.webp'
 
 export default async function MakeupComponent() {
   const { t } = await getPublicLocalization()
@@ -26,7 +27,7 @@ export default async function MakeupComponent() {
             <AnimatedContent direction="vertical" reverse={true} duration={1.5} distance={250} threshold={0.1}>
               <div className="flex h-full flex-col gap-6">
                 <div className="relative order-1 aspect-[3/4] sm:aspect-[3/5] flex-shrink-0 overflow-hidden rounded-2xl transition-all duration-300 hover:scale-105">
-                  <Image src={img} alt={t('makeup')} fill className="object-cover" />
+                  <SitePhoto src={img} alt={t('makeup')} />
                 </div>
                 <p className="order-2 flex-grow text-sm leading-relaxed text-[#888888] dark:text-neutral-400">
                   <span className="font-bold">{t('Makeup (Trang Điểm):')}</span> {t('người làm cho khuôn mặt của nhân vật trở nên đẹp và phù hợp phong cách thời trang của bộ ảnh. Với kinh nghiệm và sự đa dạng phong cách, Makeup của NDTStudio có thể “biến hình” theo bất cứ “concept” nào.')}
@@ -40,7 +41,7 @@ export default async function MakeupComponent() {
                   <span className="font-bold">{t('HairStylist (Nhà Tạo Mẫu):')}</span> {t('Mái tóc là cái khá quan trọng trong bức ảnh và là nhân tố cân đối lại tất cả. Luôn tìm tòi những mẫu tóc mới và thiết kế lại dựa trên đặc điểm khách hàng từ đó cho ra đời những layout vừa đẹp lại phù hợp, đó là tiêu chí của NDTStudio.')}
                 </p>
                 <div className="relative order-1 aspect-[3/4] sm:aspect-[3/5] flex-shrink-0 overflow-hidden rounded-2xl transition-all duration-300 hover:scale-105 sm:order-2">
-                  <Image src={img2} alt={t('makeup-2')} fill className="object-cover" />
+                  <SitePhoto src={img2} alt={t('makeup-2')} />
                 </div>
               </div>
             </AnimatedContent>

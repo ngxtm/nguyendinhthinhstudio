@@ -1,3 +1,4 @@
+import SiteImages from '@/app/components/layout/SiteImages'
 import { getPublicLocalization } from '@/lib/i18n/server'
 import ServiceComponent from './components/ServiceComponent'
 import StylistComponent from './components/StylistComponent'
@@ -21,36 +22,38 @@ export function generateMetadata() {
 export default async function Service() {
   const { t } = await getPublicLocalization()
   return (
-    <div className="pt-10 sm:pt-14">
-      <ServiceComponent />
-      <StylistComponent />
-      <MakeupComponent />
-      <ImageProductionComponent />
-      <CreativeDirectorComponent />
-      <AnimatedContent direction="horizontal" duration={1.5} distance={250} threshold={0.1} className="h-fit sm:h-full">
-        <DividerWithText
-          text={t('QUY TRÌNH DỊCH VỤ')}
-          textClassName="text-[#888888] dark:text-neutral-400 text-sm md:text-base"
-          className="px-4 sm:px-6 md:px-8 lg:px-12"
-        />
-      </AnimatedContent>
+    <SiteImages section="services">
+      <div className="pt-10 sm:pt-14">
+        <ServiceComponent />
+        <StylistComponent />
+        <MakeupComponent />
+        <ImageProductionComponent />
+        <CreativeDirectorComponent />
+        <AnimatedContent direction="horizontal" duration={1.5} distance={250} threshold={0.1} className="h-fit sm:h-full">
+          <DividerWithText
+            text={t('QUY TRÌNH DỊCH VỤ')}
+            textClassName="text-[#888888] dark:text-neutral-400 text-sm md:text-base"
+            className="px-4 sm:px-6 md:px-8 lg:px-12"
+          />
+        </AnimatedContent>
 
-      <ServiceProcessComponnent />
-      <AnimatedContent
-        direction="horizontal"
-        reverse={true}
-        duration={1.5}
-        distance={250}
-        threshold={0.1}
-        className="h-fit sm:h-full"
-      >
-        <DividerWithText
-          text="XEM THÊM"
-          textClassName="text-[#888888] dark:text-neutral-400 text-sm md:text-base"
-          className="mb-10 px-4 sm:px-6 md:px-8 lg:px-12"
-        />
-      </AnimatedContent>
-      <SeeMore className="mb-4 px-4 sm:px-6 md:px-8 lg:px-12" />
-    </div>
+        <ServiceProcessComponnent />
+        <AnimatedContent
+          direction="horizontal"
+          reverse={true}
+          duration={1.5}
+          distance={250}
+          threshold={0.1}
+          className="h-fit sm:h-full"
+        >
+          <DividerWithText
+            text="XEM THÊM"
+            textClassName="text-[#888888] dark:text-neutral-400 text-sm md:text-base"
+            className="mb-10 px-4 sm:px-6 md:px-8 lg:px-12"
+          />
+        </AnimatedContent>
+        <SeeMore className="mb-4 px-4 sm:px-6 md:px-8 lg:px-12" />
+      </div>
+    </SiteImages>
   )
 }

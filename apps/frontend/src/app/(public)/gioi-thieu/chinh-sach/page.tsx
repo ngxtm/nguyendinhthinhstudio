@@ -1,10 +1,11 @@
 'use client'
 
 import { useLocalization } from '@/lib/i18n/client'
-import Image from 'next/image'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import { useState } from 'react'
 import { faq } from './data/chinh-sach'
-import img from '../images/gioi-thieu-2.png'
+
+const img = 'about/gioi-thieu-2.webp'
 export default function Policy() {
   const { t } = useLocalization()
   const [openFAQ, setOpenFAQ] = useState<string | null>(null)
@@ -25,7 +26,7 @@ export default function Policy() {
         </div>
 
         <div className='relative aspect-[7/3] h-[70vh] mb-8 rounded-xl overflow-hidden mx-auto'>
-          <Image src={img} alt={t('chinh-sach')} fill className='object-cover object-[47%_20%] md:object-[10%_40%]'  priority/>
+          <SitePhoto src={img} alt={t('chinh-sach')} className='object-[47%_20%] md:object-[10%_40%]' priority sizes="100vw" />
         </div>
 
         {/* Main Policy Cards Section */}

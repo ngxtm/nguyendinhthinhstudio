@@ -10,10 +10,11 @@ interface Props {
   alt: string
   sizes: string
   priority?: boolean
+  className?: string
   style?: CSSProperties
 }
 
-export default function HomePhoto({ image, alt, sizes, priority = false, style }: Props) {
+export default function HomePhoto({ image, alt, sizes, priority = false, className = '', style }: Props) {
   const [failed, setFailed] = useState(false)
   const remote = !failed && image.variants
   const source = remote ? getResponsiveImageProps(remote, sizes, true) : { src: image.fallback }
@@ -28,7 +29,7 @@ export default function HomePhoto({ image, alt, sizes, priority = false, style }
         // An SSR image can finish with an error before React attaches onError.
         if (remote && element?.complete && element.naturalWidth === 0) setFailed(true)
       }}
-      className="absolute inset-0 !h-full w-full object-cover"
+      className={`absolute inset-0 !h-full w-full object-cover ${className}`}
       style={style}
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : 'auto'}

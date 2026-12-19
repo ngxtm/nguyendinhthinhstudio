@@ -1,11 +1,12 @@
 import { getPublicLocalization } from '@/lib/i18n/server'
-import Image from 'next/image'
+import SitePhoto from '@/app/components/layout/SitePhoto'
 import Link from 'next/link'
-import img1 from '../images/dv.jpg'
-import img2 from '../../images/gioi-thieu-1.png'
 import AnimatedContent from '@/app/components/common/AnimatedContent'
 import { FaCameraRetro, FaLightbulb } from 'react-icons/fa'
 import { FaArrowsRotate, FaShop } from 'react-icons/fa6'
+
+const img1 = 'services/dv.webp'
+const img2 = 'about/gioi-thieu-1.webp'
 
 export default async function ServiceComponent() {
   const { t } = await getPublicLocalization()
@@ -28,14 +29,7 @@ export default async function ServiceComponent() {
         <div className="w-full lg:flex-1">
           <AnimatedContent direction="horizontal" reverse={true} duration={1.5} distance={200} threshold={0.1}>
             <div className="relative h-[50vh] w-full overflow-hidden rounded-[16px] sm:h-[60vh] md:h-[70vh] lg:h-[80vh] xl:h-[90vh] lg:rounded-[24px]">
-              <Image
-                src={img1}
-                alt={t('Không gian studio chụp ảnh với thiết bị và ánh sáng chuyên dụng')}
-                fill
-                className="object-cover"
-                priority
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 50vw"
-              />
+              <SitePhoto src={img1} alt={t('Không gian studio chụp ảnh với thiết bị và ánh sáng chuyên dụng')} priority sizes="(min-width: 1024px) 50vw, 100vw" />
             </div>
           </AnimatedContent>
         </div>
@@ -68,14 +62,7 @@ export default async function ServiceComponent() {
         <div className="w-full lg:flex-1">
           <AnimatedContent direction="horizontal" reverse={true} duration={1.5} distance={200} threshold={0.1}>
             <div className="relative h-[50vh] w-full overflow-hidden rounded-[16px] sm:h-[60vh] md:h-[70vh] lg:h-[80vh] xl:h-[90vh] lg:rounded-[24px]">
-              <Image
-                src={img2}
-                alt={t('Thiết bị và không gian sản xuất hình ảnh trong studio')}
-                fill
-                className="object-cover"
-                priority
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 50vw"
-              />
+              <SitePhoto src={img2} alt={t('Thiết bị và không gian sản xuất hình ảnh trong studio')} sizes="(min-width: 1024px) 50vw, 100vw" />
             </div>
           </AnimatedContent>
         </div>
