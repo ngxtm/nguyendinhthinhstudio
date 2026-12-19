@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { VideosController } from '../videos/videos.controller';
+import { VideoAssetsController } from '../videos/video-assets.controller';
+import { VideoAssetsService } from '../videos/video-assets.service';
 import { SiteImagesController } from './site-images.controller';
 import { HomeImagesController } from './home-images.controller';
 import { SiteSettingsService } from './site-settings.service';
@@ -12,12 +15,14 @@ import { HomepageCollectionService } from './homepage-collection.service';
 @Module({
   imports: [PrismaModule, AuthModule, ImagesModule],
   controllers: [
+    VideosController,
+    VideoAssetsController,
     SiteSettingsController,
     HomepageCollectionController,
     HomeImagesController,
     SiteImagesController,
   ],
-  providers: [SiteSettingsService, HomepageCollectionService],
+  providers: [SiteSettingsService, HomepageCollectionService, VideoAssetsService],
   exports: [SiteSettingsService],
 })
 export class SiteSettingsModule {}

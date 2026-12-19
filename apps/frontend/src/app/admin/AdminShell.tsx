@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard,
   House,
+  Film,
   Image as ImageIcon,
   Tag,
   FolderOpen,
@@ -28,6 +29,7 @@ type NavEntry = NavItem | NavGroup
 const NAV_ENTRIES: NavEntry[] = [
   { href: '/admin', label: 'Bảng điều khiển', icon: <LayoutDashboard size={18} /> },
   { href: '/admin/homepage', label: 'Trang chủ', icon: <House size={18} /> },
+  { href: '/admin/videos', label: 'Video', icon: <Film size={18} /> },
   { href: '/admin/pricing', label: 'Bảng giá', icon: <Banknote size={18} /> },
   {
     group: 'Quản lý thư viện',

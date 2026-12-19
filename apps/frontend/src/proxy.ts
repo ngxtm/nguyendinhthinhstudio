@@ -45,6 +45,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     `connect-src ${connect}`,
     imgSrc,
+    "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

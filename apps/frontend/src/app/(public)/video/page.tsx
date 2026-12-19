@@ -1,80 +1,39 @@
-'use client';
-import { useLocalization } from '@/lib/i18n/client'
-import NavigationLinks from "../../components/common/NavigationLinks";
-import { TikTokEmbed } from './components';
-import {
-  getContentGroupedByType,
-  getAllCustomTypes,
-  getTypeSectionTitle,
-  getTypeDescription
-} from './data/video-content';
+import { publicApiClient } from '@/lib/api/client'
+import { defaultCatalog, getVideos } from '@/lib/api/videos'
+import { getSiteRequest } from '@/lib/i18n/server'
+import type { ImageVariants } from '@/lib/responsive-image'
+import type { HomeImage } from '@/config/images'
+import VideoGallery from './components/VideoGallery'
 
-export default function Video() {
-  const { t } = useLocalization()
-  // Lấy tất cả custom types và group content theo type
-  const allTypes = getAllCustomTypes();
-  const groupedContent = getContentGroupedByType();
+export const dynamic = 'force-dynamic'
 
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <div className="px-4 md:px-8 lg:px-16">
-        <div className="max-w-6xl mx-auto">
-          {/* Header Section */}
-          <div className="text-center mb-16">
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4">{t('CONTENT COLLECTIONS')}</h1>
+// Studio illustrations for the original TikTok posts until an editor supplies a poster.
+const illustrations: Record<string, string> = {
+  '7531227572168920338': 'process/p2.webp',
+  '7536610904654368008': 'process/qt-11.webp',
+  '7484559239889816840': 'pricing/wedding.webp',
+  '7535426507011902738': 'process/qt-9.webp',
+  '7522692690752867602': 'process/qt-10.webp'
+}
 
-            {/* Navigation Links */}
-            <div className="flex justify-center mt-6 mb-6">
-              <NavigationLinks
-                links={[
-                  { label: t('Thư Viện Ảnh'), href: '/thu-vien' },
-                  { label: t('Bảng Giá Video'), href: '/bang-gia/video' },
-                  { label: t('Đặt Lịch'), href: '/lien-he#ho-tro-nhanh' }
-                ]}
-                linkClassName="text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 font-medium transition-colors"
-                separatorClassName="text-gray-300"
-              />
-            </div>
+export default async function VideoPage() {
+  const { locale } = await getSiteRequest()
+  const catalog = await getVideos(locale).catch(() => defaultCatalog)
+  const covers: Record<string, HomeImage> = {}
+  const missing = catalog.videos.filter(video => !video.posterUrl && illustrations[video.id])
+  const sections = new Set(missing.map(video => illustrations[video.id].split('/')[0]))
+  await Promise.all([...sections].map(async section => {
+    const variants = await publicApiClient<Record<string, ImageVariants>>('/site-images/' + section, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(2000)
+    }).catch(() => null)
+    for (const video of missing) {
+      const name = illustrations[video.id]
+      if (name.startsWith(section + '/')) {
+        covers[video.id] = { variants: variants?.[name], fallback: '/images/site-fallback/' + name }
+      }
+    }
+  }))
 
-            <p className="text-lg text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
-              {t('Khám phá các bộ sưu tập nội dung được phân loại theo từng chủ đề riêng biệt. Mỗi loại mang một phong cách và mục đích khác nhau.')}
-            </p>
-          </div>
-
-          {/* Dynamic Sections Based on Custom Types */}
-          {allTypes.map((customType) => {
-            const contentInType = groupedContent[customType];
-            if (!contentInType || contentInType.length === 0) return null;
-
-            return (
-              <section key={customType} className="mb-16">
-                <hr className="mb-8"/>
-                <div className="text-center mb-8">
-                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
-                    {t(getTypeSectionTitle(customType))}
-                  </h2>
-                  <p className="text-gray-600 dark:text-gray-300 max-w-6xl mx-auto text-sm md:text-base leading-relaxed">
-                    {getTypeDescription(customType, t)}
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {contentInType.map((content) => (
-                    <TikTokEmbed 
-                      key={content.id}
-                      url={content.url}
-                      title={t(content.title)}
-                      customType={content.type}
-                      description={content.description && t(content.description)}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-
-
-        </div>
-      </div>
-    </div>
-  );
+  return <VideoGallery key={locale} catalog={catalog} covers={covers} failed={catalog === defaultCatalog} />
 }

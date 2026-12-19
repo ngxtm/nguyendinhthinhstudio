@@ -31,6 +31,9 @@ export class SiteSettingsService {
    * Upsert a setting. The value is JSON-encoded before persistence.
    */
   async upsert(key: string, value: unknown): Promise<unknown> {
+    if (key === 'video-catalog') {
+      throw new BadRequestException('Hãy lưu video qua mục Video trong admin.');
+    }
     if (key.startsWith(PRICING_SETTINGS_PREFIX)) {
       throw new BadRequestException(
         'Hãy lưu và xuất bản giá qua mục Bảng giá trong admin.',

@@ -115,7 +115,7 @@ export async function adminApiClient<T>(endpoint: string, options?: RequestInit)
   const request = async (token: string): Promise<Response> => {
     const headers = new Headers(options?.headers);
     headers.delete('Authorization');
-    if (!headers.has('Content-Type') && options?.body) headers.set('Content-Type', 'application/json');
+    if (!headers.has('Content-Type') && options?.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
     headers.set('Authorization', `Bearer ${token}`);
     return fetch(url, { ...options, headers, redirect: 'error' });
   };

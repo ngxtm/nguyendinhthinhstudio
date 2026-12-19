@@ -43,6 +43,7 @@ RUN mkdir -p runtime-dist/src runtime-dist/scripts && \
 
 # Stage 2: Production
 FROM base AS runner
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 ENV NODE_ENV=production
 ARG IMAGE_UPLOAD_RELEASE_COMMIT
