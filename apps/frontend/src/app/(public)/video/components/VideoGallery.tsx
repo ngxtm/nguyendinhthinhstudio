@@ -166,7 +166,7 @@ export default function VideoGallery({ catalog, covers, failed }: GalleryProps) 
           <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
             {['', ...categories].map(category => (
               <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}
-                className="cursor-pointer rounded-full border border-neutral-300 px-4 py-2.5 text-sm whitespace-nowrap transition-colors hover:border-current aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white dark:border-neutral-600 dark:aria-pressed:bg-white dark:aria-pressed:text-black">
+                className="shrink-0 cursor-pointer rounded-full border border-neutral-300 px-3 py-2.5 text-sm whitespace-nowrap transition-colors hover:border-current aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white md:px-4 dark:border-neutral-600 dark:aria-pressed:bg-white dark:aria-pressed:text-black">
                 {category ? t(category) : labels[locale][0]}
               </button>
             ))}
