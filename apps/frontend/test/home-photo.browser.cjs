@@ -21,9 +21,15 @@ test('Home photos fill their frames across the mobile image reset breakpoint', a
       resolveDir: root,
       loader: 'tsx',
       contents: `
-        import { createRoot } from 'react-dom/client'
+        import { createRoot, hydrateRoot } from 'react-dom/client'
         import HomePhoto from './src/app/components/layout/HomePhoto'
-        createRoot(document.body).render(
+        const broken = document.getElementById('broken')
+        if (broken) {
+          hydrateRoot(broken, <HomePhoto image={{
+            fallback: '/images/home-fallback/collection-01.webp',
+            variants: { smallUrl: '/missing.webp' }
+          }} priority alt="collection" sizes="100vw" />)
+        } else createRoot(document.body).render(
           [['hero', '40vh'], ['collection', '600px']].map(([name, height]) => (
             <div key={name} style={{ position: 'relative', height }}>
               <HomePhoto image={{ fallback: '/images/home-fallback/' + name + '-01.webp' }} alt={name} sizes="100vw" />
@@ -38,6 +44,7 @@ test('Home photos fill their frames across the mobile image reset breakpoint', a
     const page = await browser.newPage()
     await page.route('https://home.test/**', route => {
       const url = new URL(route.request().url())
+      if (url.pathname === '/missing.webp') return route.abort()
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })
       return route.fulfill({ path: path.join(root, 'public', url.pathname) })
     })
@@ -53,6 +60,15 @@ test('Home photos fill their frames across the mobile image reset breakpoint', a
       )
       assert.deepEqual(gaps, [0, 0], 'viewport width ' + width)
     }
+
+    // Reproduce the browser finishing an unsuccessful request before hydration.
+    await page.goto('https://home.test/')
+    await page.setContent(`<div id="broken"><img src="/missing.webp" sizes="100vw" alt="collection"
+      class="absolute inset-0 !h-full w-full object-cover" loading="eager" fetchpriority="high" decoding="async"></div>`)
+    assert.equal(await page.locator('img').evaluate(i => i.complete && !i.naturalWidth), true)
+    await page.addScriptTag({ content: bundle.outputFiles[0].text })
+    await page.waitForFunction(() => document.images[0]?.naturalHeight === 400, null, { timeout: 5000 })
+    assert.ok((await page.locator('img').getAttribute('src')).endsWith('/home-fallback/collection-01.webp'))
   } finally {
     await browser.close()
   }

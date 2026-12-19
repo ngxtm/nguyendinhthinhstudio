@@ -24,6 +24,10 @@ export default function HomePhoto({ image, alt, sizes, priority = false, style }
     <img
       {...source}
       alt={alt}
+      ref={element => {
+        // An SSR image can finish with an error before React attaches onError.
+        if (remote && element?.complete && element.naturalWidth === 0) setFailed(true)
+      }}
       className="absolute inset-0 !h-full w-full object-cover"
       style={style}
       loading={priority ? 'eager' : 'lazy'}
