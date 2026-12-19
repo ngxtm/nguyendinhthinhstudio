@@ -48,11 +48,13 @@ test('desktop remembers languages and renders identical VND amounts at the same 
   }
 
   const russianHtml = await page.reload()
+  if (!russianHtml) throw new Error('Reloading the Russian pricing page returned no response')
   await expect(page.getByRole('heading', { name: 'Цены на аренду студии', exact: true })).toBeVisible()
-  expect(russianHtml?.ok()).toBe(true)
-  expect((await russianHtml!.text()).match(/<html[^>]*>/)?.[0]).toContain('lang="ru"')
-  expect(russianHtml.headers()['cache-control']).toMatch(/no-store|no-cache/)
-  expect(russianHtml.headers()['cache-control']).not.toContain('s-maxage')
+  expect(russianHtml.ok()).toBe(true)
+  expect((await russianHtml.text()).match(/<html[^>]*>/)?.[0]).toContain('lang="ru"')
+  const cacheControl = russianHtml.headers()['cache-control']
+  expect(cacheControl).toMatch(/no-store|no-cache/)
+  expect(cacheControl).not.toContain('s-maxage')
   await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'ru_RU')
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://ndtstudio.com.vn/bang-gia/thue-studio')
 
