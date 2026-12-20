@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, ChevronLeft, ChevronRight, Images, Play, Star, X } from 'lucide-react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Images, Pause, Play, Star, Volume2, VolumeX, X } from 'lucide-react'
 import type { Video, VideoCatalog } from '@/lib/api/videos'
 import { useLocalization } from '@/lib/i18n/client'
+import { previewFrameScript } from '@/lib/preview-frame'
 
 const labels = {
   vi: ['Tất cả', 'Đóng', 'Trước', 'Tiếp theo', 'Chưa có video', 'Không phát được video'],
@@ -18,14 +19,69 @@ function duration(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
 }
 
-function Media({ item }: { item: Video }) {
+function ScaledVideo({ post, title, scale }: { post: string; title: string; scale: number }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(true)
+  const origin = 'https://www.tiktok.com'
+  const send = (type: string) => frame.current?.contentWindow?.postMessage({ 'x-tiktok-player': true, type }, origin)
+  useEffect(() => {
+    function receive(event: MessageEvent) {
+      if (event.source !== frame.current?.contentWindow || event.origin !== origin) return
+      const { type, value } = event.data || {}
+      if (type === 'onStateChange') setPlaying(value === 1)
+      if (type === 'onPlayerReady') {
+        send('mute')
+        send('play')
+      }
+    }
+    window.addEventListener('message', receive)
+    return () => window.removeEventListener('message', receive)
+  }, [])
+  // The emulated iframe's hit targets do not follow the enlarged picture.
+  return (
+    <>
+      <iframe
+        ref={frame}
+        title={title}
+        className="absolute top-0 left-0 max-w-none! border-0"
+        style={{ width: `${100 * scale}%`, height: `${100 * scale}%` }}
+        src={`${origin}/player/v1/${post}?autoplay=1&muted=1&controls=0&timestamp=0&rel=0`}
+        allow="autoplay; fullscreen; picture-in-picture"
+      />
+      <button
+        className="absolute inset-0 grid place-items-center"
+        aria-label={playing ? 'Pause' : 'Play'}
+        onClick={() => send(playing ? 'pause' : 'play')}
+      >
+        {!playing && <Play className="size-14 rounded-full bg-black/60 p-4" />}
+      </button>
+      <button
+        className="absolute bottom-10 left-2 grid size-11 place-items-center rounded-full bg-black/60"
+        aria-label={muted ? 'Unmute' : 'Mute'}
+        onClick={() => {
+          send(muted ? 'unMute' : 'mute')
+          setMuted(!muted)
+        }}
+      >
+        {muted ? <VolumeX /> : <Volume2 />}
+      </button>
+    </>
+  )
+}
+
+function Media({ item, scale }: { item: Video; scale: number }) {
   const { t, locale } = useLocalization()
   const [failed, setFailed] = useState(false)
   const post = item.tiktokUrl?.match(/\/(?:photo|video)\/(\d+)/)?.[1]
   if (post) {
+    if (scale > 1 && item.tiktokUrl?.includes('/video/')) {
+      return <ScaledVideo post={post} title={t(item.title)} scale={scale} />
+    }
     return (
       <iframe
-        className="h-full w-full border-0"
+        className="absolute top-0 left-0 max-w-none! border-0"
+        style={{ width: `${100 * scale}%`, height: `${100 * scale}%` }}
         title={t(item.title)}
         src={`https://www.tiktok.com/player/v1/${post}?autoplay=1&rel=0`}
         allow="autoplay; fullscreen; picture-in-picture"
@@ -55,6 +111,46 @@ function Viewer({ items, start, close }: { items: Video[]; start: number; close:
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [index, setIndex] = useState(start)
   const item = items[index]
+  const probe = useRef<HTMLIFrameElement>(null)
+  const [scale, setScale] = useState(1)
+  const embedded = Boolean(item.tiktokUrl)
+  useEffect(() => {
+    const frame = probe.current
+    if (!frame || !embedded) return
+    function measure(event: MessageEvent) {
+      if (event.origin !== 'null' || event.source !== frame?.contentWindow || !frame) return
+      const width = event.data?.previewWidth
+      if (Number.isFinite(width) && width >= 100 && width <= 600) setScale(frame.clientWidth / width)
+    }
+    window.addEventListener('message', measure)
+    frame.srcdoc = `<script>${previewFrameScript}</script>`
+    return () => window.removeEventListener('message', measure)
+  }, [embedded])
+
+  useEffect(() => {
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+    const node = dialog.current
+    const screen = window.visualViewport
+    if (!embedded || scale <= 1 || !viewport || !node || !screen) return
+    // Edge clips isolated frames at the layout viewport even when the iframe is enlarged.
+    // Keep the dialog within the visible screen while allowing the entire player to paint.
+    const original = viewport.content
+    function fit() {
+      if (!screen || !node || !viewport || screen.scale !== 1) return
+      node.style.width = `${screen.width}px`
+      node.style.height = `${screen.height}px`
+      const content = `width=${Math.ceil(screen.width * scale)},initial-scale=1`
+      if (viewport.content !== content) viewport.content = content
+    }
+    fit()
+    screen.addEventListener('resize', fit)
+    return () => {
+      screen.removeEventListener('resize', fit)
+      viewport.content = original
+      node.style.width = ''
+      node.style.height = ''
+    }
+  }, [embedded, scale])
   const step = (offset: number) => setIndex(i => (i + offset + items.length) % items.length)
 
   useEffect(() => {
@@ -72,7 +168,7 @@ function Viewer({ items, start, close }: { items: Video[]; start: number; close:
   return (
     <dialog
       ref={dialog}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 text-white backdrop:bg-black/70"
+      className="@container fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 text-white backdrop:bg-black/70"
       aria-label={t(item.title)}
       onCancel={close}
       onKeyDown={event => {
@@ -92,18 +188,23 @@ function Viewer({ items, start, close }: { items: Video[]; start: number; close:
         touch.current = null
       }}
     >
-      <div className="flex h-full flex-col items-center gap-3 p-3 md:p-5" onClick={e => { if (e.target === e.currentTarget) close() }}>
+      {embedded && (
+        <div className="pointer-events-none absolute size-px overflow-hidden opacity-0" aria-hidden="true">
+          <iframe ref={probe} sandbox="allow-scripts" tabIndex={-1} title="Viewport" className="h-1 w-[600px] max-w-none! border-0" />
+        </div>
+      )}
+      <div className="flex h-full flex-col items-center gap-3 p-3 @3xl:p-5" onClick={e => { if (e.target === e.currentTarget) close() }}>
         <div className="flex w-full items-center justify-between pl-3">
           <span className="text-sm tracking-widest tabular-nums">{index + 1} / {items.length}</span>
           <button aria-label={dismiss} className={control} onClick={close}><X /></button>
         </div>
         <div className="flex min-h-0 w-full flex-1 justify-center" onClick={e => { if (e.target === e.currentTarget) close() }}>
-          <div className="grid aspect-[9/16] h-full max-w-full place-items-center overflow-hidden rounded-xl bg-black">
-            <Media key={item.id} item={item} />
+          <div className="relative grid aspect-[9/16] h-full max-w-full place-items-center overflow-hidden rounded-xl bg-black">
+            <Media key={item.id} item={item} scale={scale} />
           </div>
         </div>
         <div className="flex w-full max-w-xl items-center gap-2 pb-[env(safe-area-inset-bottom)]">
-          {items.length > 1 && <button className={control + ' md:fixed md:top-1/2 md:left-8'} aria-label={previous} onClick={() => step(-1)}><ChevronLeft /></button>}
+          {items.length > 1 && <button className={control + ' @3xl:fixed @3xl:top-1/2 @3xl:left-8'} aria-label={previous} onClick={() => step(-1)}><ChevronLeft /></button>}
           <div aria-live="polite" className="min-w-0 flex-1 text-center">
             <h2 className="line-clamp-2 font-semibold">{t(item.title)}</h2>
             {item.description && <p className="mt-1 line-clamp-2 text-sm text-neutral-300">{t(item.description)}</p>}
@@ -114,7 +215,7 @@ function Viewer({ items, start, close }: { items: Video[]; start: number; close:
               {item.albumSlug && <Link href={'/thu-vien/' + encodeURIComponent(item.albumSlug)}>{t('Thư Viện Ảnh')}</Link>}
             </div>
           </div>
-          {items.length > 1 && <button className={control + ' md:fixed md:top-1/2 md:right-8'} aria-label={next} onClick={() => step(1)}><ChevronRight /></button>}
+          {items.length > 1 && <button className={control + ' @3xl:fixed @3xl:top-1/2 @3xl:right-8'} aria-label={next} onClick={() => step(1)}><ChevronRight /></button>}
         </div>
       </div>
     </dialog>
