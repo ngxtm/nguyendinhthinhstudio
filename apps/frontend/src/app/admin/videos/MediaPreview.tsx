@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Images, Play, Star } from 'lucide-react'
 import { getTikTokPoster, type Video } from '@/lib/api/videos'
+import { previewFrameScript } from '@/lib/preview-frame'
 
 export function TikTokPreview({ id, link }: { id: string; link: string }) {
   const frame = useRef<HTMLIFrameElement>(null)
+  const probe = useRef<HTMLIFrameElement>(null)
+  const [scale, setScale] = useState(1)
   const [error, setError] = useState(false)
   useEffect(() => {
     const timeout = window.setTimeout(() => setError(true), 15000)
     function handleMessage(event: MessageEvent) {
+      if (event.origin === 'null' && event.source === probe.current?.contentWindow && probe.current) {
+        const width = event.data?.previewWidth
+        // Measure the isolated viewport instead of scaling all high-DPI phones.
+        if (Number.isFinite(width) && width >= 100 && width <= 600) {
+          setScale(probe.current.clientWidth / width)
+        }
+        return
+      }
       if (event.origin !== 'https://www.tiktok.com' || event.source !== frame.current?.contentWindow) return
       const type = event.data?.type
       if (type === 'onPlayerReady' || type === 'onError' || type === 'onPlayerError') {
@@ -16,6 +27,7 @@ export function TikTokPreview({ id, link }: { id: string; link: string }) {
       }
     }
     window.addEventListener('message', handleMessage)
+    if (probe.current) probe.current.srcdoc = `<script>${previewFrameScript}</script>`
     return () => {
       window.clearTimeout(timeout)
       window.removeEventListener('message', handleMessage)
@@ -23,14 +35,28 @@ export function TikTokPreview({ id, link }: { id: string; link: string }) {
   }, [])
   return (
     <>
-      <iframe
-        ref={frame}
-        src={`https://www.tiktok.com/player/v1/${id}?autoplay=0&rel=0`}
-        title="Xem trước TikTok"
-        allowFullScreen
-        onError={() => setError(true)}
-        className="aspect-[9/16] w-full rounded-xl border-0 bg-gray-950"
-      />
+      <div
+        className="relative mx-auto aspect-[9/16] w-full overflow-hidden rounded-xl bg-gray-950"
+        style={{ maxWidth: scale > 1 ? `${100 / scale}vw` : undefined }}
+      >
+        <iframe
+          ref={probe}
+          sandbox="allow-scripts"
+          tabIndex={-1}
+          aria-hidden="true"
+          title="Đo kích thước khung"
+          className="pointer-events-none absolute top-0 left-0 h-1 w-[600px] max-w-none! border-0 opacity-0"
+        />
+        <iframe
+          ref={frame}
+          src={`https://www.tiktok.com/player/v1/${id}?autoplay=0&rel=0`}
+          title="Xem trước TikTok"
+          allowFullScreen
+          onError={() => setError(true)}
+          style={{ width: `${100 * scale}%`, height: `${100 * scale}%` }}
+          className="absolute top-0 left-0 max-w-none! border-0"
+        />
+      </div>
       {error && (
         <p role="status" className="text-xs text-amber-800">
           TikTok chưa phát được nội dung này. Thử mở liên kết bên dưới.

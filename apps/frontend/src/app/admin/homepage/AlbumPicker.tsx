@@ -105,7 +105,15 @@ function AlbumSearchPanel({
 
   return (
     <div>
-      <Combobox value={selected} by="id" onChange={onChange} immediate>
+      {/* Blurring the empty search input can emit null after a selection. Only the clear button removes it. */}
+      <Combobox
+        value={selected}
+        by="id"
+        onChange={album => {
+          if (album) onChange(album)
+        }}
+        immediate
+      >
         <div className="relative">
           <Search
             size={16}

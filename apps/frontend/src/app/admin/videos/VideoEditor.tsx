@@ -5,6 +5,7 @@ import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react'
 import { Film, X } from 'lucide-react'
 import { uploadVideoAsset, type Video, type VideoCatalog } from '@/lib/api/videos'
 import AlbumPicker from '../homepage/AlbumPicker'
+import type { HomepageCollectionAlbum } from '@/lib/api/homepage-collection'
 import { useDebouncedValue } from '../hooks'
 import { CoverPreview, TikTokPreview } from './MediaPreview'
 import { getAdminErrorMessage } from '../error-message'
@@ -39,6 +40,11 @@ type Props = {
 
 export default function VideoEditor({ video, catalog, busy, onClose, onSave }: Props) {
   const [draft, setDraft] = useState(video)
+  const [selectedAlbum, setSelectedAlbum] = useState<HomepageCollectionAlbum | null>(null)
+  function selectAlbum(album: HomepageCollectionAlbum | null) {
+    setSelectedAlbum(album)
+    patch({ albumSlug: album?.slug })
+  }
   const [mp4, setMp4] = useState(Boolean(video.videoKey))
   const [clip, setClip] = useState<File>()
   const [cover, setCover] = useState<File>()
@@ -278,17 +284,17 @@ export default function VideoEditor({ video, catalog, busy, onClose, onSave }: P
                   {draft.albumSlug && (
                     <div className="flex justify-between gap-2 rounded bg-blue-50 p-2 text-blue-800">
                       <span className="truncate">{draft.albumSlug}</span>
-                      <button type="button" onClick={() => patch({ albumSlug: undefined })}>
+                      <button type="button" disabled={locked} onClick={() => selectAlbum(null)}>
                         Bỏ
                       </button>
                     </div>
                   )}
                   <AlbumPicker
                     disabled={locked}
-                    selected={null}
+                    selected={selectedAlbum}
                     slots={[null, null, null]}
                     index={0}
-                    onChange={album => patch({ albumSlug: album?.slug })}
+                    onChange={selectAlbum}
                   />
                 </div>
                 <details className="space-y-2">

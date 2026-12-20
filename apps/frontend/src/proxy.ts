@@ -1,5 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { previewFrameScript } from './lib/preview-frame';
 import { NextRequest, NextResponse } from 'next/server';
+
+const previewHash = createHash('sha256').update(previewFrameScript).digest('base64');
 
 function configuredOrigin(raw: string | undefined, name: string, production: boolean): string {
   if (!raw?.trim()) throw new Error(`${name} is required for admin security headers`);
@@ -41,7 +44,7 @@ export function proxy(request: NextRequest) {
     : "img-src 'self' data: blob: https: http://localhost:8080 http://127.0.0.1:8080";
   const csp = [
     "default-src 'self'",
-    scriptSrc,
+    `${scriptSrc} 'sha256-${previewHash}'`,
     "style-src 'self' 'unsafe-inline'",
     `connect-src ${connect}`,
     imgSrc,
