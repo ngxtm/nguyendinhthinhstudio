@@ -1,43 +1,58 @@
 # Quản lý bảng giá
 
-Admin mở **Bảng giá** tại `/admin/pricing` để chỉnh giá của 34 gói thuộc 7 nhóm: Cá nhân, Cặp đôi, Gia đình, Wedding, Video, Team & Ekip và Thuê studio.
+Admin mở **Bảng giá** tại `/admin/pricing` để chỉnh giá của 35 gói thuộc 7 nhóm gồm Cá nhân, Cặp đôi, Gia đình, Wedding, Video, Team & Ekip và Thuê studio.
 
 - Nhập số tiền đầy đủ bằng VNĐ, ví dụ `3500000` hoặc `3.500.000`. Giá phải là số nguyên từ 1 đến 999.999.999 đồng. Đơn vị theo người của các gói Gia đình và Team được giữ nguyên.
-- Bấm **Ngừng bán** bên cạnh từng gói để chuẩn bị ẩn gói đó. Không nhập chữ vào ô giá. Bấm **Mở bán lại** để khôi phục gói với giá đã giữ lại; vẫn có thể sửa giá trước khi mở bán.
+- Bấm **Ngừng bán** bên cạnh từng gói để chuẩn bị ẩn gói đó. Bấm **Mở bán lại** để khôi phục gói với giá đã giữ lại. Bạn có thể sửa giá trước khi mở bán.
 - **Lưu nháp** lưu giá và trạng thái bán của nhóm đang chọn để tiếp tục chỉnh sửa sau. Khách truy cập vẫn thấy bản đã xuất bản.
 - **Xuất bản giá** lưu và công khai toàn bộ giá và trạng thái bán đang chỉnh sửa trong nhóm đang chọn. Không bắt buộc lưu nháp trước. Các nhóm khác không bị ảnh hưởng.
-- **Hủy thay đổi** trở về bản nháp được lưu gần nhất; không xóa bản nháp đã lưu.
+- **Hủy thay đổi** đưa các ô nhập về bản nháp được lưu gần nhất.
 - Khi có phiên khác lưu trước, admin phải tải lại bảng giá. Thay đổi đang nhập được giữ khi lưu thất bại.
 - Nút **Xem bảng giá** mở trang công khai, chỉ hiển thị giá đã xuất bản.
-- Trên trang công khai, gói ngừng bán được ẩn hoàn toàn, gồm giá, nội dung và nút đặt lịch. Nhóm Premium/Standard không còn gói nào cũng được ẩn. Một gói còn lại được căn giữa với chiều rộng giới hạn; hai gói chia hai cột; trên điện thoại xếp một cột. Khi tất cả các gói ngừng bán, trang hiển thị thông báo tạm ngừng mở bán và nút **Liên hệ tư vấn**.
+- Trên trang công khai, gói ngừng bán được ẩn hoàn toàn, gồm giá, nội dung và nút liên hệ. Nhóm Premium/Standard không còn gói nào cũng được ẩn. Trên máy tính, nếu còn một gói thì thẻ giá được căn giữa, hai gói chia hai cột. Trên điện thoại, các thẻ xếp một cột. Khi tất cả các gói ngừng bán, trang hiển thị thông báo tạm ngừng mở bán và nút **Liên hệ tư vấn**.
 
-- Nhóm **Thuê studio** có hai lựa chọn Phông vô cực và Phông giấy tại `/bang-gia/thue-studio`. Mỗi lựa chọn có hai ô giá: **2 giờ đầu** và **Mỗi giờ tiếp theo**. Lưu nháp/xuất bản cả hai mức giá cùng nhau; nút ngừng bán ẩn toàn bộ lựa chọn phông, không ẩn riêng một mức giá.
-- Giá khởi tạo: Phông vô cực 750.000đ/2 giờ đầu, 350.000đ/giờ tiếp theo; Phông giấy 350.000đ/2 giờ đầu, 150.000đ/giờ tiếp theo. Tiện ích và khoản thuê thêm máy ảnh 400.000đ/giờ là nội dung cố định của trang; đèn LED, phụ kiện và trang phục liên hệ báo giá riêng.
+## Thuê studio
 
-Phạm vi quản lý hiện tại là giá chính, giá gia hạn theo giờ của gói thuê studio và trạng thái bán của từng gói. Nội dung gói, dịch vụ kèm thêm, phụ thu và điều khoản vẫn lấy từ các tệp dữ liệu hiện có.
+Trong **Bảng giá → Thuê studio**, mỗi gói có hai ô giá. Bảng dưới đây ghi giá khởi tạo tại `/bang-gia/thue-studio`.
+
+| Gói          | 2 giờ đầu | Mỗi giờ tiếp theo |
+| ------------ | --------: | ----------------: |
+| Phông vô cực | 750.000 ₫ |         350.000 ₫ |
+| Phông giấy   | 350.000 ₫ |         150.000 ₫ |
+| Phòng Makeup | 150.000 ₫ |          70.000 ₫ |
+
+Ví dụ, thuê Phòng Makeup 3 giờ theo giá khởi tạo hết 220.000 ₫. Chọn **Lưu nháp** để giữ riêng giá đang sửa. Chọn **Xuất bản giá** để áp dụng cả hai mức giá và trạng thái bán của từng gói trong nhóm. **Ngừng bán** ẩn toàn bộ gói sau khi xuất bản. **Mở bán lại** giữ hai mức giá đã lưu.
+
+Phòng Makeup có nút **Liên hệ thuê phòng** dẫn đến `/lien-he#ho-tro-nhanh`. Bàn makeup vẫn là tiện ích khi thuê studio chụp ảnh. Khi chỉ cho thuê Phòng Makeup, trang ẩn phần không gian chụp, tiện ích và thiết bị thuê thêm của studio. Giá thuê thêm máy lạnh là 400.000 ₫/giờ. Đèn LED, phụ kiện và trang phục cần liên hệ báo giá riêng.
+
+Trang hỗ trợ tiếng Việt, Anh, Nga, Trung giản thể và Trung phồn thể. Khi đổi ngôn ngữ, khách vẫn ở cùng URL và thấy cùng số tiền bằng VNĐ.
+
+Admin quản lý giá và trạng thái bán của ba gói thuê. Tiện ích và phụ phí thuê thêm của studio lấy từ nội dung cố định trên trang.
 
 ## Lưu trữ và triển khai
 
 Mỗi nhóm dùng một bản ghi trong bảng `SiteSettings`, với key `pricing.<category>`. Bản ghi chứa giá nháp/công khai, danh sách ID gói ẩn `draftHiddenPackageIds`/`publishedHiddenPackageIds`, thời điểm lưu/xuất bản và revision. Ghi có điều kiện trên giá trị bản ghi ngăn các phiên ghi đè nhau. Endpoint cấu hình tổng quát không được phép ghi vào các key này.
 
-Không cần migration hoặc seed. Trước lần lưu đầu tiên, giá được lấy từ `packages/types/pricing-catalog.json`; bộ kiểm thử đối chiếu giá khởi tạo này với tất cả gói hiện có. Khi thêm, đổi tên hoặc xóa gói, cần cập nhật catalog và chuyển đổi các bản ghi đã lưu tương ứng.
+Riêng việc thêm Phòng Makeup không cần migration hay seed. Trước lần lưu đầu tiên, giá lấy từ `packages/types/pricing-catalog.json`. Khi đọc bản ghi `pricing.thue-studio` cũ có đủ bốn giá phông và thiếu cả hai giá phòng, backend bổ sung hai giá phòng mặc định trong bộ nhớ. Gói mới hiển thị mặc định. Các gói đã ẩn vẫn ẩn. Backend xử lý bản nháp và bản công khai độc lập, giữ nguyên giá cũ, revision và thời điểm lưu. Thao tác đọc không ghi lại dữ liệu. Thiếu riêng một mức giá phòng hoặc bất kỳ giá phông nào vẫn là lỗi.
 
 Bản ghi cũ chưa có danh sách gói ẩn được hiểu là tất cả gói đang bán. Client cũ chỉ gửi giá sẽ giữ danh sách ẩn của bản nháp gần nhất. Danh sách ẩn có dữ liệu sai bị từ chối, không tự mở bán lại gói.
 
-Triển khai backend trước frontend. Ảnh Docker backend phải chứa workspace `packages/types` để đọc catalog lúc chạy. Chưa có thao tác triển khai nào trong thay đổi này.
+Triển khai backend trước frontend, dùng cùng phiên bản `packages/types` cho cả hai. Tải lại tab admin cũ trước khi lưu vì backend mới yêu cầu sáu giá. Kể từ lần lưu nháp hoặc xuất bản đầu tiên theo định dạng mới, backend cũ chỉ hiểu bốn giá sẽ từ chối bản ghi này. Nếu cần quay lại giao diện cũ, giữ backend tương thích với sáu giá.
 
 ## API
 
 | Endpoint                                | Quyền     | Ý nghĩa                                   |
 | --------------------------------------- | --------- | ----------------------------------------- |
-| `GET /pricing/:category`                | Công khai | Chỉ giá đã xuất bản và thời điểm xuất bản |
+| `GET /pricing/:category`                | Công khai | Giá, nội dung, ID gói ẩn và thời điểm xuất bản |
 | `GET /pricing/admin/:category`          | Admin     | Giá nháp, giá công khai và revision       |
 | `PUT /pricing/admin/:category/draft`    | Admin     | Lưu nháp                                  |
 | `POST /pricing/admin/:category/publish` | Admin     | Lưu và xuất bản                           |
 
-Hai endpoint ghi nhận `{ revision, prices, hiddenPackageIds? }`, với `prices` là map đầy đủ các ID gói của nhóm sang số tiền VNĐ, kể cả gói ngừng bán. `hiddenPackageIds` là danh sách ID duy nhất thuộc nhóm; `[]` mở bán tất cả, bỏ qua trường này giữ trạng thái nháp hiện có. API công khai trả `hiddenPackageIds` từ bản đã xuất bản cùng `prices`. Revision không còn khớp trả về HTTP 409. Các endpoint dùng `Cache-Control: no-store`; các trang Next.js lấy giá công khai ở server với `cache: 'no-store'`. Giá và trạng thái bán mới xuất hiện khi tải lại trang công khai. Nếu không thể tải giá, trang báo lỗi để thử lại, thay vì hiển thị lại giá khởi tạo cũ.
+Hai endpoint ghi nhận `{ revision, prices, hiddenPackageIds?, content? }`. Trường `prices` phải có đủ các giá của nhóm tính bằng VNĐ, kể cả gói ngừng bán. Trường `hiddenPackageIds` chỉ nhận ID thuộc nhóm và không được trùng. Gửi `[]` để mở bán tất cả. Bỏ qua `hiddenPackageIds` hoặc `content` để giữ giá trị tương ứng trong bản nháp. Revision không còn khớp trả về HTTP 409.
 
-Các mức giá gia hạn được định nghĩa trong `additionalRates` của catalog. Map `prices` của nhóm Thuê studio phải có đủ `phong-vo-cuc`, `phong-vo-cuc-hourly`, `phong-giay`, `phong-giay-hourly`. Danh sách `hiddenPackageIds` chỉ nhận ID gói chính. Thêm nhóm mới dùng key `pricing.thue-studio`, không sửa cấu trúc dữ liệu của sáu nhóm cũ và không cần migration.
+API công khai trả về toàn bộ giá đã xuất bản cùng danh sách gói ẩn. Giao diện dùng danh sách này để lọc thẻ giá. Các endpoint dùng `Cache-Control: no-store` và Next.js lấy giá với `cache: 'no-store'`. Khách thấy thay đổi sau khi tải lại trang. Nếu không thể tải giá, trang báo lỗi để khách thử lại.
+
+Các mức giá gia hạn được định nghĩa trong `additionalRates` của catalog. Khi lưu nháp hoặc xuất bản nhóm Thuê studio, `prices` phải có đủ sáu khóa `phong-vo-cuc`, `phong-vo-cuc-hourly`, `phong-giay`, `phong-giay-hourly`, `phong-makeup` và `phong-makeup-hourly`. Danh sách `hiddenPackageIds` chỉ nhận ID gói chính. Dùng `phong-makeup` để ẩn cả hai giá phòng.
 
 ## Kiểm tra
 

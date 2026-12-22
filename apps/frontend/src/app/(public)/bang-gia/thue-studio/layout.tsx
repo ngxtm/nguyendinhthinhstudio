@@ -4,7 +4,7 @@ export function generateMetadata() {
   return createLocalizedPublicMetadata({
     title: 'Bảng giá thuê studio tại Nha Trang | NDTStudio',
     description:
-      'Thuê studio tại Nha Trang với phông vô cực hoặc phông giấy. Xem giá 2 giờ đầu, giá mỗi giờ tiếp theo và các tiện ích đi kèm tại NDTStudio.',
+      'Xem bảng giá thuê studio tại NDTStudio Nha Trang, gồm giá 2 giờ đầu và chi phí mỗi giờ tiếp theo của từng gói.',
     path: '/bang-gia/thue-studio'
   })
 }

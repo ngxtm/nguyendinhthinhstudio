@@ -809,6 +809,21 @@
                         "unit": "giờ"
                     }
                 ]
+            },
+            {
+                "id": "phong-makeup",
+                "name": "Phòng Makeup",
+                "tier": "Thuê studio",
+                "priceVnd": 150000,
+                "unit": "2 giờ đầu",
+                "additionalRates": [
+                    {
+                        "id": "phong-makeup-hourly",
+                        "label": "Mỗi giờ tiếp theo",
+                        "priceVnd": 70000,
+                        "unit": "giờ"
+                    }
+                ]
             }
         ]
     }

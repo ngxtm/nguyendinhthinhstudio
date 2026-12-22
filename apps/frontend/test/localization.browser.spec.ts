@@ -72,7 +72,8 @@ test('desktop remembers languages and renders identical VND amounts at the same 
 
   if (album) {
     await expect(page.getByRole('heading', { name: 'Бумажный фон' })).toHaveCount(0)
-    expect(originalPrices).toEqual(['2.345.678 ₫', '456.789 ₫'])
+    await expect(page.getByRole('heading', { name: 'Гримёрная', exact: true })).toBeVisible()
+    expect(originalPrices).toEqual(['2.345.678 ₫', '456.789 ₫', '150.000 ₫', '70.000 ₫'])
     await page.goto(`${base}/bang-gia/ca-nhan`)
     await expect(page.getByRole('heading', { name: 'PREMIUM II', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'PREMIUM I', exact: true }).locator('..')).toContainText(/4\.567\s*k/)
