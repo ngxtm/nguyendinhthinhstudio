@@ -19,6 +19,7 @@ export type AlbumScan = {
   kind: LabelKind
   labelId: string
   renamed: boolean
+  meaningChanged: boolean
   status: 'queued' | 'running' | 'paused' | 'failed' | 'completed'
   total: number | null
   processed: number
@@ -53,6 +54,13 @@ export async function loadSuggestions(tab: 'reviews' | 'scans', page: number, sc
     if (pending !== reviews.total) return { scans, reviews: await readReviews() }
   }
   return { scans, reviews }
+}
+
+export type LabelGuidance = { meaning: string; excludedTagIds?: string[] }
+
+export function getLabelGuidance(kind: LabelKind, id: string) {
+  const labels = kind === 'tag' ? '/tags/' : '/categories/'
+  return adminApiClient<LabelGuidance>(labels + encodeURIComponent(id) + '/ai-guidance', { cache: 'no-store' })
 }
 
 export type ReviewAction = 'approve' | 'dismiss'

@@ -123,6 +123,14 @@ export class CategoriesController {
     return this.categoriesService.checkUsage(id);
   }
 
+  @Get(':id/ai-guidance')
+  @Roles('admin')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Giải thích cho AI' })
+  aiGuidance(@Param('id') id: string) {
+    return this.categoriesService.aiGuidance(id);
+  }
+
   @Post(':id/bulk-remove')
   @Roles('admin')
   @ApiOperation({ summary: 'Gỡ danh mục khỏi các bộ ảnh đã xác nhận' })

@@ -16,6 +16,7 @@ import { useLabelDeletion } from '../components/useLabelDeletion'
 import ContentTranslationButton from '../components/ContentTranslationDialog'
 import { getAdminErrorMessage } from '../error-message'
 import { useLabelCreated } from '../ai-suggestions/useLabelCreated'
+import AiGuidanceFields, { useAiGuidance } from '../components/AiGuidanceFields'
 
 export default function TagsPage() {
   const notifyCreated = useLabelCreated()
@@ -31,6 +32,7 @@ export default function TagsPage() {
     description: ''
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const guidance = useAiGuidance('tag')
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null)
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function TagsPage() {
   function handleOpenCreateModal() {
     setEditingTag(null)
     setFormData({ name: '', slug: '', description: '' })
+    void guidance.load()
     setIsModalOpen(true)
   }
 
@@ -69,6 +72,7 @@ export default function TagsPage() {
       slug: tag.slug,
       description: tag.description || ''
     })
+    void guidance.load(tag.id)
     setIsModalOpen(true)
   }
 
@@ -87,10 +91,10 @@ export default function TagsPage() {
 
     try {
       if (editingTag) {
-        await updateTag(editingTag.id, formData)
+        await updateTag(editingTag.id, { ...formData, ...guidance.payload })
         toast.success('Cập nhật thẻ thành công!')
       } else {
-        const created = await createTag(formData)
+        const created = await createTag({ ...formData, ...guidance.payload })
         notifyCreated('Tạo thẻ thành công!', created)
       }
       setIsModalOpen(false)
@@ -265,7 +269,7 @@ export default function TagsPage() {
       {/* Create/Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
             <h2 className="text-xl font-semibold text-gray-900">{editingTag ? 'Chỉnh sửa thẻ' : 'Thêm thẻ mới'}</h2>
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               <div>
@@ -305,6 +309,7 @@ export default function TagsPage() {
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
                 />
               </div>
+              <AiGuidanceFields guidance={guidance} otherTags={tags.filter(tag => tag.id !== editingTag?.id)} />
               <div className="flex justify-end gap-3">
                 <button
                   type="button"

@@ -104,7 +104,7 @@ describe('application table privileges on PostgreSQL 17', () => {
 
   it('closes table and column grants while preserving stored data and the migration owner', async () => {
     const tables = await tableAccess();
-    expect(tables).toHaveLength(30);
+    expect(tables).toHaveLength(32);
     expect(tables.filter((row) => !row.rls || row.exposed)).toEqual([]);
     const { rows } = await owner.query(`
       SELECT current_user, rolsuper, rolbypassrls, rolcreaterole,
@@ -269,6 +269,8 @@ describe('application table privileges on PostgreSQL 17', () => {
         'UPDATE public."SiteSettings" SET value = value',
         'SELECT * FROM public._prisma_migrations',
         'SELECT * FROM public."AlbumSuggestion"',
+        'SELECT * FROM public."LabelGuidance"',
+        'DELETE FROM public."TagExclusion"',
         'INSERT INTO public."AlbumScan" DEFAULT VALUES',
         "INSERT INTO public.\"Tag\" (id, name, slug) VALUES ('probe', 'demo', 'demo')",
         'UPDATE public."Tag" SET name = \'changed\'',

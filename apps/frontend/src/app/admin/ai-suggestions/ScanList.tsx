@@ -70,6 +70,7 @@ export default function ScanList({
     <ul className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white shadow-sm">
       {items.map(job => {
         const active = job.status === 'running' || job.status === 'queued'
+        const outdated = job.renamed || job.meaningChanged
         const retry = job.status === 'failed'
         const ActionIcon = active ? Pause : retry ? RotateCw : Play
         const Icon = job.kind === 'tag' ? Tag : Folder
@@ -119,8 +120,10 @@ export default function ScanList({
                   Đã bỏ qua {job.skipped} bộ ảnh do thay đổi dữ liệu, lỗi tải ảnh bìa hoặc AI từ chối nội dung.
                 </p>
               )}
-              {job.renamed ? (
-                <p className="mt-2 text-xs text-amber-800">Nhãn đã đổi tên. Hãy tạo lượt quét mới.</p>
+              {outdated ? (
+                <p className="mt-2 text-xs text-amber-800">
+                  {job.renamed ? 'Nhãn đã đổi tên.' : 'Phần giải thích cho AI đã đổi.'} Hãy tạo lượt quét mới.
+                </p>
               ) : (
                 job.lastError && (
                   <p className="mt-2 text-xs leading-5 text-amber-800">
@@ -138,7 +141,7 @@ export default function ScanList({
               >
                 {job.pendingCount} gợi ý {job.pendingCount > 0 && <ArrowRight size={15} />}
               </button>
-              {job.status !== 'completed' && !job.renamed && (
+              {job.status !== 'completed' && !outdated && (
                 <button
                   className={secondary}
                   disabled={!!busy || (!enabled && !active)}

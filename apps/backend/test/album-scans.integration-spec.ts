@@ -2646,6 +2646,282 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     expect(http).not.toHaveBeenCalled();
   });
 
+  describe('guidance for the AI', () => {
+    const meaning = 'Chụp trong phòng, phông nền dựng; không phải ngoài trời';
+    const scans = root + '/scans';
+
+    async function newTag(name: string, slug: string, extra: object = {}) {
+      const { body } = await api
+        .post('/tags')
+        .send({ name, slug, ...extra })
+        .expect(201)
+        .then(asJson<CreatedLabel>);
+      return body;
+    }
+    async function tagged(...tagIds: string[]) {
+      const a = await album();
+      await db.albumTag.createMany({
+        data: tagIds.map((tagId) => ({ albumId: a.id, tagId })),
+      });
+      return a;
+    }
+    async function scan(tagId: string) {
+      await api.post(scans).send({ tagId }).expect(201);
+      const worker = app.get(AlbumScanWorker);
+      while (await worker.runNext());
+    }
+    function questions() {
+      return http.mock.calls
+        .filter(([url]) => url === 'http://omniroute:20128/v1/responses')
+        .map(([, init]) => {
+          const { input } = JSON.parse(init.body as string) as {
+            input: { content: { text?: string }[] }[];
+          };
+          return JSON.parse(input[0].content[0].text) as object[];
+        });
+    }
+
+    beforeEach(() => {
+      config.ALBUM_AI_AUTO_SCAN_ENABLED = 'false';
+    });
+
+    it('asks with the saved meaning and never offers a tag to an album that has an excluded one', async () => {
+      const outdoor = await newTag('Ngoại Cảnh', 'ngoai-canh');
+      const studio = await newTag('Studio', 'studio', {
+        aiMeaning: '  ' + meaning + '  ',
+        excludedTagIds: [outdoor.id],
+      });
+      const plain = await album();
+      await tagged(outdoor.id);
+      const indoor = await tagged(studio.id);
+      await classify({ t0: 0.98 });
+
+      await scan(studio.id);
+      expect(await db.albumSuggestion.findMany()).toMatchObject([
+        { albumId: plain.id },
+      ]);
+      expect(questions()).toEqual([
+        [{ key: 't0', kind: 'tag', name: 'Studio', meaning }],
+      ]);
+      // The choice was saved on one tag and applies to both.
+      await scan(outdoor.id);
+      const offered = await db.albumSuggestion.findMany({
+        where: { scan: { tagId: outdoor.id } },
+      });
+      expect(offered.map(({ albumId }) => albumId)).toEqual([plain.id]);
+      const { body } = await api
+        .get(root + '/candidates')
+        .query({ tagId: outdoor.id, includeTotal: 'true' })
+        .expect(200)
+        .then(asJson<{ total: number }>);
+      expect(body.total).toBe(1);
+
+      const preview = '/albums/admin/' + indoor.id + '/ai-suggestions';
+      http.mockClear();
+      await api.post(preview).send({});
+      expect(questions()).toHaveLength(1);
+      expect(JSON.stringify(questions())).not.toContain('Ngoại Cảnh');
+    });
+
+    it('requires a fresh scan after the meaning changes and then replaces the old proposals', async () => {
+      const studio = await newTag('Studio', 'studio');
+      const a = await album();
+      await classify({ t0: 0.98 });
+      await scan(studio.id);
+      const [old] = await db.albumSuggestion.findMany();
+      expect(old.albumId).toBe(a.id);
+      await api.post(scans).send({ tagId: studio.id }).expect(409);
+
+      const { id } = await db.albumScan.update({
+        where: { tagId: studio.id },
+        data: { status: 'paused' },
+      });
+      await api
+        .patch('/tags/' + studio.id)
+        .send({ aiMeaning: meaning })
+        .expect(200);
+      await api.post(scans + '/' + id + '/resume').expect(409);
+      await api
+        .get(scans)
+        .expect(200)
+        .expect(({ body }: Json<ResultPage>) =>
+          expect(body.items).toMatchObject([
+            { renamed: false, meaningChanged: true },
+          ]),
+        );
+      await classify({ t0: 0.1 });
+      await scan(studio.id);
+      expect(await db.albumSuggestion.count()).toBe(0);
+    });
+
+    it('discards an answer if the meaning changes while the AI is working', async () => {
+      const studio = await newTag('Studio', 'studio');
+      await album();
+      await classify({ t0: 0.98 });
+      const answer = http.getMockImplementation();
+      http.mockImplementation(async (url, init) => {
+        if (url === 'http://omniroute:20128/v1/responses') {
+          await db.labelGuidance.create({
+            data: { tagId: studio.id, meaning },
+          });
+        }
+        return answer(url, init);
+      });
+      await scan(studio.id);
+      expect(questions()).toHaveLength(1);
+      expect(await db.albumSuggestion.count()).toBe(0);
+      expect(
+        await db.albumScan.findUnique({ where: { tagId: studio.id } }),
+      ).toMatchObject({ status: 'failed', lastError: 'label_changed' });
+    });
+
+    it('drops a proposal once its album has an excluded tag and refuses both tags in one approval', async () => {
+      const outdoor = await newTag('Ngoại Cảnh', 'ngoai-canh');
+      const studio = await newTag('Studio', 'studio');
+      const a = await album();
+      const b = await album();
+      await classify({ t0: 0.98 });
+      await scan(studio.id);
+      await scan(outdoor.id);
+      await api
+        .patch('/tags/' + studio.id)
+        .send({ excludedTagIds: [outdoor.id] })
+        .expect(200);
+      const pending = await db.albumSuggestion.findMany();
+      expect(pending).toHaveLength(4);
+      const decide = (ids: string[], status: number) =>
+        api
+          .post(root + '/reviews')
+          .send({ action: 'approve', ids })
+          .expect(status);
+      await decide(
+        pending.map(({ id }) => id),
+        409,
+      );
+      expect(await db.albumSuggestion.count()).toBe(4);
+      expect(await db.albumTag.count()).toBe(0);
+
+      await db.albumTag.create({
+        data: { albumId: a.id, tagId: outdoor.id },
+      });
+      const scanOf = await db.albumScan.findUnique({
+        where: { tagId: studio.id },
+      });
+      const forStudio = pending.filter(({ scanId }) => scanId === scanOf.id);
+      await api
+        .get(root + '/reviews')
+        .query({ scanId: scanOf.id })
+        .expect(200)
+        .expect(
+          ({
+            body,
+          }: Json<{ items: { stale: boolean; album: { id: string } }[] }>) =>
+            expect(
+              body.items.map((item) => [item.album.id === a.id, item.stale]),
+            ).toEqual(
+              expect.arrayContaining([
+                [true, true],
+                [false, false],
+              ]),
+            ),
+        );
+      await decide(
+        forStudio.map(({ id }) => id),
+        200,
+      );
+      expect(
+        await db.albumTag.findMany({ where: { tagId: studio.id } }),
+      ).toMatchObject([{ albumId: b.id }]);
+    });
+
+    it('stays private, survives edits that omit it, and can be cleared', async () => {
+      const outdoor = await newTag('Ngoại Cảnh', 'ngoai-canh');
+      const studio = await newTag('Studio', 'studio', {
+        aiMeaning: meaning,
+        excludedTagIds: [outdoor.id],
+      });
+      const { body: beach } = await api
+        .post('/categories')
+        .send({ name: 'Biển', slug: 'bien', aiMeaning: meaning })
+        .expect(201)
+        .then(asJson<CreatedLabel>);
+      const a = await tagged(studio.id);
+      await db.albumCategory.create({
+        data: { albumId: a.id, categoryId: beach.id },
+      });
+      const guest = request(app.getHttpServer() as Server);
+      for (const path of [
+        '/tags',
+        '/tags/' + studio.id,
+        '/tags/slug/studio/albums',
+        '/categories',
+        '/categories/' + beach.id,
+        '/categories/slug/bien',
+        '/categories/indexable',
+        '/albums',
+        '/albums/' + a.slug,
+      ]) {
+        const { text } = await guest.get(path).expect(200);
+        expect(text).not.toContain(meaning);
+        expect(text).not.toMatch(/guidance|exclusion|excluded/i);
+      }
+      const saved = '/tags/' + studio.id + '/ai-guidance';
+      await guest.get(saved).expect(401);
+      await guest.get('/categories/' + beach.id + '/ai-guidance').expect(401);
+
+      await api
+        .patch('/tags/' + studio.id)
+        .send({ name: 'Trong studio' })
+        .expect(200);
+      await api
+        .get(saved)
+        .expect(200)
+        .expect({ meaning, excludedTagIds: [outdoor.id] });
+      await api
+        .get('/categories/' + beach.id + '/ai-guidance')
+        .expect(200)
+        .expect({ meaning });
+
+      for (const body of [
+        { excludedTagIds: [studio.id] },
+        { excludedTagIds: [randomUUID()] },
+        { excludedTagIds: ['x'] },
+        { aiMeaning: 'a'.repeat(501) },
+      ]) {
+        await api
+          .patch('/tags/' + studio.id)
+          .send(body)
+          .expect(400);
+      }
+      // Clearing it from the other tag removes both directions.
+      await api
+        .patch('/tags/' + outdoor.id)
+        .send({ excludedTagIds: [] })
+        .expect(200);
+      await api
+        .patch('/tags/' + studio.id)
+        .send({ aiMeaning: ' ' })
+        .expect(200);
+      await api.get(saved).expect({ meaning: '', excludedTagIds: [] });
+      expect(await db.tagExclusion.count()).toBe(0);
+    });
+
+    it('starts an automatic scan with the meaning entered for a new label', async () => {
+      config.ALBUM_AI_AUTO_SCAN_ENABLED = 'true';
+      const studio = await newTag('Studio', 'studio', { aiMeaning: meaning });
+      await album();
+      await db.album.updateMany({
+        data: { createdAt: new Date('2026-01-01') },
+      });
+      await classify({ t0: 0.98 });
+      expect(await app.get(AlbumScanWorker).runNext()).toBe(true);
+      expect(
+        await db.albumSuggestion.count({ where: { scanId: studio.aiScan.id } }),
+      ).toBe(1);
+      expect(questions()[0]).toMatchObject([{ meaning }]);
+    });
+  });
+
   it('resumes automatically on backend startup and proposes only eligible older covers, without applying labels', async () => {
     const eligible = await album();
     await album('draft');

@@ -52,6 +52,7 @@ model Category {
   albums AlbumCategory[]
   translations CategoryTranslation[]
   aiScan AlbumScan?
+  guidance LabelGuidance?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -425,6 +426,9 @@ model Tag {
   albums      AlbumTag[]
   translations TagTranslation[]
   aiScan      AlbumScan?
+  guidance    LabelGuidance?
+  exclusions  TagExclusion[] @relation("TagExclusions")
+  excludedBy  TagExclusion[] @relation("ExcludedTags")
   createdAt   DateTime   @default(now())
 
   @@index([slug])
@@ -452,6 +456,7 @@ model AlbumScan {
   tag         Tag?      @relation(fields: [tagId], references: [id], onDelete: Cascade)
   category    Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   label       String
+  meaning     String    @default("")
   status      String    @default("queued")
   cursor      String?
   total       Int?
@@ -468,6 +473,27 @@ model AlbumScan {
 
   @@index([status, availableAt])
   @@index([createdAt, id])
+}
+
+// Notes for the AI. Kept apart from Tag and Category because public endpoints return whole label rows.
+model LabelGuidance {
+  id         String    @id @default(uuid())
+  tagId      String?   @unique
+  categoryId String?   @unique
+  tag        Tag?      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  meaning    String
+}
+
+// Tags the AI must not suggest together. Every pair is stored in both directions.
+model TagExclusion {
+  tagId      String
+  otherTagId String
+  tag        Tag    @relation("TagExclusions", fields: [tagId], references: [id], onDelete: Cascade)
+  otherTag   Tag    @relation("ExcludedTags", fields: [otherTagId], references: [id], onDelete: Cascade)
+
+  @@id([tagId, otherTagId])
+  @@index([otherTagId])
 }
 
 // Only pending decisions. Consuming one and applying its link are a single transaction.

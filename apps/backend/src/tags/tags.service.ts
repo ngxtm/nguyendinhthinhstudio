@@ -13,8 +13,17 @@ import {
 import { RecommendationService } from '../albums/recommendation.service';
 import { ConfigService } from '@nestjs/config';
 import { automaticScan } from '../albums/ai-suggestions/album-scan.config';
+import {
+  readExclusions,
+  readMeaning,
+  saveExclusions,
+  saveMeaning,
+} from '../albums/ai-suggestions/label-guidance';
 import { AlbumsService } from '../albums/albums.service';
-import { deleteUnusedLabel } from '../albums/album-label-locks';
+import {
+  deleteUnusedLabel,
+  writeClassification,
+} from '../albums/album-label-locks';
 import { publicAlbum, publicAlbumListInclude } from '../albums/public-album';
 import { QueryTagAlbumsDto } from './dto/query-tag-albums.dto';
 import {
@@ -53,10 +62,18 @@ export class TagsService {
       }
     }
 
-    const aiScan = automaticScan(this.config, createTagDto.name);
-    return this.prisma.tag.create({
-      data: { ...createTagDto, aiScan },
-      include: { aiScan: !!aiScan && { select: { id: true } } },
+    const { aiMeaning, excludedTagIds, ...data } = createTagDto;
+    const aiScan = automaticScan(this.config, data.name, aiMeaning);
+    // The scan must not start before its guidance is saved.
+    return writeClassification(this.prisma, async (tx) => {
+      const tag = await tx.tag.create({
+        data: { ...data, aiScan },
+        include: { aiScan: !!aiScan && { select: { id: true } } },
+      });
+      if (aiMeaning) await saveMeaning(tx, { tagId: tag.id }, aiMeaning);
+      if (excludedTagIds?.length)
+        await saveExclusions(tx, tag.id, excludedTagIds);
+      return tag;
     });
   }
 
@@ -122,10 +139,23 @@ export class TagsService {
       }
     }
 
-    return this.prisma.tag.update({
-      where: { id },
-      data: updateTagDto,
+    const { aiMeaning, excludedTagIds, ...data } = updateTagDto;
+    return writeClassification(this.prisma, async (tx) => {
+      const tag = await tx.tag.update({ where: { id }, data });
+      // Omitted fields stay as they are, for clients that do not know them.
+      if (typeof aiMeaning === 'string')
+        await saveMeaning(tx, { tagId: id }, aiMeaning);
+      if (excludedTagIds) await saveExclusions(tx, id, excludedTagIds);
+      return tag;
     });
+  }
+
+  async aiGuidance(id: string) {
+    const [meaning, excludedTagIds] = await Promise.all([
+      readMeaning(this.prisma, { tagId: id }),
+      readExclusions(this.prisma, id),
+    ]);
+    return { meaning, excludedTagIds };
   }
 
   remove(id: string, usageVersion: string) {

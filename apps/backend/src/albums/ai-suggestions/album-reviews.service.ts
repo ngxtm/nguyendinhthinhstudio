@@ -21,7 +21,9 @@ const reviewSelect = {
       label: true,
       tagId: true,
       categoryId: true,
-      tag: { select: { name: true } },
+      tag: {
+        select: { name: true, exclusions: { select: { otherTagId: true } } },
+      },
       category: { select: { name: true } },
     },
   },
@@ -57,6 +59,10 @@ function auditTarget({ id, scanId, album, scan }: Review) {
   };
 }
 
+function excludes(scan: Review['scan'], tagId: string) {
+  return scan.tag?.exclusions.some(({ otherTagId }) => otherTagId === tagId);
+}
+
 function isCurrent({ album, scan, coverImageId, coverKey }: Review) {
   const cover = album.coverImage;
   return (
@@ -69,7 +75,9 @@ function isCurrent({ album, scan, coverImageId, coverKey }: Review) {
     coverKey.startsWith('albums/') &&
     (scan.tag ?? scan.category)?.name === scan.label &&
     (scan.tagId
-      ? !album.tags.some(({ tagId }) => tagId === scan.tagId)
+      ? !album.tags.some(
+          ({ tagId }) => tagId === scan.tagId || excludes(scan, tagId),
+        )
       : !album.categories.some(
           ({ categoryId, source }) =>
             categoryId === scan.categoryId && source !== 'parent',
@@ -128,6 +136,20 @@ export class AlbumReviewsService {
             throw new ConflictException({ code: 'review_changed' });
           if (action === 'dismiss') return pending.map(auditTarget);
           const valid = pending.filter(isCurrent);
+          // Selecting a whole page can include both tags of an excluded pair.
+          const clash = valid.find((row) =>
+            valid.some(
+              (other) =>
+                other.album.id === row.album.id &&
+                excludes(row.scan, other.scan.tagId),
+            ),
+          );
+          if (clash) {
+            throw new ConflictException({
+              code: 'excluded_tags_selected',
+              message: `Bộ ảnh "${clash.album.title}" đang được chọn cho hai thẻ không đi cùng nhau. Hãy bỏ chọn một thẻ.`,
+            });
+          }
           // Serialize changes to the same album in a stable order. Never replace a
           // list of tags submitted by another editor with the UI's earlier snapshot.
           for (const albumId of new Set(valid.map((row) => row.album.id))) {

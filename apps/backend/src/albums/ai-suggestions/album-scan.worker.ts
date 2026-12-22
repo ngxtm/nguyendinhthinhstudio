@@ -153,7 +153,12 @@ export class AlbumScanWorker
             : { categoryId: job.categoryId }),
           page: 1,
         },
-        { ...cover, label: job.label, checkLease: () => this.checkLease(job) },
+        {
+          ...cover,
+          label: job.label,
+          meaning: job.meaning,
+          checkLease: () => this.checkLease(job),
+        },
       );
     } catch (error) {
       const lastError = failureCode(error);
@@ -223,18 +228,23 @@ export class AlbumScanWorker
       // database lock while the provider is processing a thumbnail.
       if (proposal) await lockReviewLabels(tx, [job]);
       const [owned] = await tx.$queryRaw<
-        { availableAt: Date; name: string; slug: string }[]
+        { availableAt: Date; name: string; slug: string; meaning: string }[]
       >`
         SELECT clock_timestamp() + ${delaySeconds} * INTERVAL '1 second' AS "availableAt",
-               COALESCE(t.name, c.name) AS name, COALESCE(t.slug, c.slug) AS slug
+               COALESCE(t.name, c.name) AS name, COALESCE(t.slug, c.slug) AS slug,
+               COALESCE(g."meaning", '') AS meaning
         FROM "AlbumScan" s
         LEFT JOIN "Tag" t ON t.id = s."tagId"
         LEFT JOIN "Category" c ON c.id = s."categoryId"
+        LEFT JOIN "LabelGuidance" g ON g."tagId" = t.id OR g."categoryId" = c.id
         WHERE ${activeLease(job)} FOR UPDATE OF s
       `;
       if (!owned) return;
       const stale =
-        proposal && (owned.name !== job.label || owned.slug !== proposal.slug);
+        proposal &&
+        (owned.name !== job.label ||
+          owned.meaning !== job.meaning ||
+          owned.slug !== proposal.slug);
       const outcome = stale
         ? { status: 'failed', lastError: 'label_changed' }
         : changes;

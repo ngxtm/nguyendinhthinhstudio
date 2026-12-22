@@ -5,6 +5,7 @@ import { ArrowUpRight, Check, CheckCheck, Folder, ImageOff, Tag, X } from 'lucid
 import { toast } from 'sonner'
 import { decideReviews, type AlbumReview, type ReviewAction } from '@/lib/api/album-suggestions'
 import Dialog, { primary, secondary } from './Dialog'
+import { getAdminErrorMessage } from '../error-message'
 
 type Decision = { action: ReviewAction; items: AlbumReview[] }
 
@@ -156,8 +157,8 @@ export default function ReviewList({
       setSelected([])
       close()
       onDecision()
-    } catch {
-      setError('Chưa thể lưu kết quả. Vui lòng thử lại.')
+    } catch (error) {
+      setError(getAdminErrorMessage(error, 'Chưa thể lưu kết quả. Vui lòng thử lại.'))
     } finally {
       setBusy(false)
     }

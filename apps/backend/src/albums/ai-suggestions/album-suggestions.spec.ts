@@ -600,7 +600,14 @@ describe('admin album suggestions', () => {
       expect(db.$queryRaw).toHaveBeenCalledTimes(1);
       expect(db.$queryRaw).toHaveBeenCalledWith(
         expect.any(Array),
-        expect.objectContaining({ values: [...Object.values(query), albumId] }),
+        expect.objectContaining({
+          // A tag is also looked up among the exclusions.
+          values: [
+            ...Object.values(query),
+            ...('tagId' in query ? [query.tagId] : []),
+            albumId,
+          ],
+        }),
         2,
       );
       expect(http).not.toHaveBeenCalled();

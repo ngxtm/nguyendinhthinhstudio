@@ -17,7 +17,9 @@ const category = {
 }
 const album = (id, tags) => ({ id, slug: id, title: `Album ${id}`, tags, categories: [], coverImage: null })
 
-let server, browser, page, bundle, writes, tagAlbums
+const other = { id: 't2', name: 'Biển', slug: 'bien', description: '' }
+
+let server, browser, page, bundle, writes, tagAlbums, guidance
 
 function bundlePage() {
   return build({
@@ -54,6 +56,7 @@ function bundlePage() {
           b.onResolve({ filter: /^@\/lib\/api$/ }, fixture('api'))
           b.onResolve({ filter: /^@\/lib\/api\/tags$/ }, fixture('api'))
           b.onResolve({ filter: /^@\/lib\/api\/albums$/ }, fixture('api'))
+          b.onResolve({ filter: /^@\/lib\/api\/album-suggestions$/ }, fixture('suggestions'))
           b.onResolve({ filter: /useLabelCreated$/ }, fixture('created'))
           b.onResolve({ filter: /useLabelDeletion$/ }, fixture('deletion'))
           b.onResolve({ filter: /ContentTranslationDialog$/ }, fixture('empty'))
@@ -75,6 +78,11 @@ function bundlePage() {
                 export const getTagAlbums = () => get('/tag-page')
                 export const listAlbums = () => get('/tag-page')
               `,
+              suggestions: `export const getLabelGuidance = async (kind, id) => {
+                const response = await fetch('/guidance/' + kind + '/' + id)
+                if (!response.ok) throw new Error('failed')
+                return response.json()
+              }`,
               created: 'export const useLabelCreated = () => () => {}',
               deletion: 'export const useLabelDeletion = () => ({ modal: null, open() {} })',
               empty: 'export default () => null'
@@ -97,7 +105,11 @@ before(async () => {
       res.setHeader('Content-Type', 'text/javascript')
       return res.end(bundle)
     }
-    if (req.url === '/tags.json') return json([tag])
+    if (req.url.startsWith('/guidance/')) {
+      if (!guidance) res.statusCode = 500
+      return json(guidance ?? {})
+    }
+    if (req.url === '/tags.json') return json([tag, other])
     if (req.url === '/categories.json') return json([category])
     if (req.url === '/tag-page')
       return json({
@@ -125,6 +137,7 @@ after(async () => {
 
 async function open(pathname) {
   writes = []
+  guidance = { meaning: 'Ý nghĩa đã lưu', excludedTagIds: ['t2'] }
   await page?.close()
   page = await browser.newPage()
   await page.goto(`http://127.0.0.1:${server.address().port}${pathname}`)
@@ -152,12 +165,58 @@ for (const [pathname, label, slug] of [
     await page.getByRole('button', { name: 'Tạo mới' }).click()
     await expect.poll(() => writes.length).toBe(1)
     expect(writes[0]).toMatchObject({ name: 'Mùa xuân', slug: 'mua-xuan' })
+    expect(writes[0]).not.toHaveProperty('aiMeaning')
   })
 }
 
+test('an editor sees and changes what the AI is told about a tag', { timeout: 60000 }, async () => {
+  await open('/tags')
+  await page.getByTitle('Chỉnh sửa').first().click()
+  const meaning = page.getByLabel('Giải thích cho AI')
+  await expect(meaning).toHaveValue('Ý nghĩa đã lưu')
+  const excluded = page.getByRole('group', { name: 'Không đi cùng thẻ' })
+  await expect(excluded.getByRole('checkbox')).toHaveCount(1)
+  await expect(excluded.getByLabel('Biển')).toBeChecked()
+  await meaning.fill('Có hoa sen thật')
+  await excluded.getByLabel('Biển').uncheck()
+  await page.getByRole('button', { name: 'Cập nhật' }).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0]).toMatchObject({ aiMeaning: 'Có hoa sen thật', excludedTagIds: [] })
+  // The next new tag starts empty.
+  await page.getByRole('button', { name: /Thêm thẻ/i }).first().click()
+  await expect(meaning).toHaveValue('')
+  await expect(excluded.getByRole('checkbox', { checked: true })).toHaveCount(0)
+})
+
+test('saving a label keeps its guidance when that could not be loaded', { timeout: 60000 }, async () => {
+  for (const pathname of ['/tags', '/categories']) {
+    await open(pathname)
+    guidance = null
+    await page.getByTitle('Chỉnh sửa').first().click()
+    await expect(page.getByRole('alert')).toContainText('Không tải được')
+    await expect(page.getByLabel('Giải thích cho AI')).toBeDisabled()
+    await page.getByRole('button', { name: 'Cập nhật' }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    expect(writes[0]).not.toHaveProperty('aiMeaning')
+    expect(writes[0]).not.toHaveProperty('excludedTagIds')
+  }
+})
+
+test('a category has a meaning but no excluded tags', { timeout: 60000 }, async () => {
+  await open('/categories')
+  await page.getByTitle('Chỉnh sửa').first().click()
+  await expect(page.getByLabel('Giải thích cho AI')).toHaveValue('Ý nghĩa đã lưu')
+  await expect(page.getByRole('group', { name: 'Không đi cùng thẻ' })).toHaveCount(0)
+  await page.getByLabel('Giải thích cho AI').fill('Có váy cưới')
+  await page.getByRole('button', { name: 'Cập nhật' }).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0]).toMatchObject({ aiMeaning: 'Có váy cưới' })
+  expect(writes[0]).not.toHaveProperty('excludedTagIds')
+})
+
 test('the admin tag card opens the page that lists that tag', { timeout: 60000 }, async () => {
   await open('/tags')
-  await expect(page.getByRole('link', { name: /Xem trên trang chủ/ })).toHaveAttribute('href', '/thu-vien/tag/hoa-sen')
+  await expect(page.getByRole('link', { name: /Xem trên trang chủ/ }).first()).toHaveAttribute('href', '/thu-vien/tag/hoa-sen')
 })
 
 test('the tag page separates tagged albums from other suggestions', { timeout: 60000 }, async () => {
