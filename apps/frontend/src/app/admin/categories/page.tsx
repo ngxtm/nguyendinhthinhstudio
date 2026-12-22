@@ -7,29 +7,25 @@ import {
   getCategories,
   createCategory,
   updateCategory,
-  deleteCategory,
-  checkCategoryUsage,
-  bulkRemoveCategoryFromAlbums,
   generateSlug,
   type Category,
   type CreateCategoryDto
 } from '@/lib/api'
 import DeleteConfirmModal from '../components/DeleteConfirmModal'
+import { useLabelDeletion } from '../components/useLabelDeletion'
 import ContentTranslationButton from '../components/ContentTranslationDialog'
 import SearchableCombobox from '../components/SearchableCombobox'
 import { getAdminErrorMessage } from '../error-message'
+import { useLabelCreated } from '../ai-suggestions/useLabelCreated'
 
 export default function CategoriesPage() {
+  const notifyCreated = useLabelCreated()
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const deletion = useLabelDeletion('category', () => loadCategories(true))
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
-  const [deletingCategory, setDeletingCategory] = useState<{
-    category: Category
-    usage: { isUsed: boolean; albumCount: number; albums: any[] }
-  } | null>(null)
   const [formData, setFormData] = useState<CreateCategoryDto>({
     name: '',
     slug: '',
@@ -44,9 +40,9 @@ export default function CategoriesPage() {
     loadCategories()
   }, [])
 
-  async function loadCategories() {
+  async function loadCategories(background = false) {
     try {
-      setLoading(true)
+      if (!background) setLoading(true)
       const data = await getCategories(true)
       setCategories(data)
     } catch (error) {
@@ -103,65 +99,21 @@ export default function CategoriesPage() {
 
     try {
       if (editingCategory) {
-        await updateCategory(editingCategory.id, formData)
+        const parentId = formData.parentId ?? null
+        await updateCategory(editingCategory.id, {
+          ...formData,
+          parentId: parentId === (editingCategory.parentId ?? null) ? undefined : parentId
+        })
         toast.success('Cập nhật danh mục thành công!')
       } else {
-        await createCategory(formData)
-        toast.success('Tạo danh mục thành công!')
+        const created = await createCategory(formData)
+        notifyCreated('Tạo danh mục thành công!', created)
       }
       setIsModalOpen(false)
       loadCategories()
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error:', error)
       toast.error(getAdminErrorMessage(error, 'Có lỗi xảy ra'))
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  async function handleDeleteClick(category: Category) {
-    try {
-      const usage = await checkCategoryUsage(category.id)
-      setDeletingCategory({ category, usage })
-      setIsDeleteModalOpen(true)
-    } catch (error) {
-      console.error('Error checking usage:', error)
-      toast.error('Không thể kiểm tra tình trạng sử dụng của danh mục')
-    }
-  }
-
-  async function handleConfirmDelete() {
-    if (!deletingCategory) return
-
-    setIsSubmitting(true)
-    try {
-      await deleteCategory(deletingCategory.category.id)
-      toast.success('Xóa danh mục thành công!')
-      setIsDeleteModalOpen(false)
-      setDeletingCategory(null)
-      loadCategories()
-    } catch (error: any) {
-      console.error('Error:', error)
-      toast.error(getAdminErrorMessage(error, 'Không thể xóa danh mục'))
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  async function handleBulkRemove(): Promise<boolean> {
-    if (!deletingCategory) return false
-
-    setIsSubmitting(true)
-    try {
-      const result = await bulkRemoveCategoryFromAlbums(deletingCategory.category.id)
-      toast.success(`Đã xóa danh mục khỏi ${result.removed} bộ ảnh!`)
-      const newUsage = await checkCategoryUsage(deletingCategory.category.id)
-      setDeletingCategory({ ...deletingCategory, usage: newUsage })
-      return true
-    } catch (error: any) {
-      console.error('Error:', error)
-      toast.error(getAdminErrorMessage(error, 'Không thể xóa hàng loạt'))
-      return false
     } finally {
       setIsSubmitting(false)
     }
@@ -216,7 +168,7 @@ export default function CategoriesPage() {
                   Danh mục cha
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
-                  Số bộ ảnh / Danh mục con
+                  Tổng bộ ảnh / Danh mục con
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
                   Hiển thị / Thứ tự
@@ -256,7 +208,10 @@ export default function CategoriesPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex gap-2">
-                        <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                        <span
+                          title="Bao gồm bản nháp và bộ ảnh kế thừa từ danh mục con"
+                          className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800"
+                        >
                           {category.albumCount} bộ ảnh
                         </span>
                         {category.childrenCount !== undefined && category.childrenCount > 0 && (
@@ -294,7 +249,7 @@ export default function CategoriesPage() {
                           iconOnly
                         />
                         <button
-                          onClick={() => handleDeleteClick(category)}
+                          onClick={() => deletion.open(category)}
                           className="rounded p-1.5 text-red-600 hover:bg-red-50"
                           title="Xóa"
                         >
@@ -313,7 +268,7 @@ export default function CategoriesPage() {
       {/* Create/Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
             <h2 className="text-xl font-semibold text-gray-900">
               {editingCategory ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}
             </h2>
@@ -420,25 +375,7 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      {/* Delete Modal */}
-      {isDeleteModalOpen && deletingCategory && (
-        <DeleteConfirmModal
-          isOpen={isDeleteModalOpen}
-          onClose={() => {
-            setIsDeleteModalOpen(false)
-            setDeletingCategory(null)
-          }}
-          onConfirm={handleConfirmDelete}
-          onBulkRemove={deletingCategory.usage.isUsed ? handleBulkRemove : undefined}
-          title="Xóa danh mục"
-          itemName={deletingCategory.category.name}
-          itemType="category"
-          isUsed={deletingCategory.usage.isUsed}
-          albumCount={deletingCategory.usage.albumCount}
-          albums={deletingCategory.usage.albums}
-          isLoading={isSubmitting}
-        />
-      )}
+      {deletion.modal && <DeleteConfirmModal key={deletion.modal.usageVersion} {...deletion.modal} />}
     </div>
   )
 }

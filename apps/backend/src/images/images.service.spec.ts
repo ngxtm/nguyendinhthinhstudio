@@ -43,7 +43,7 @@ const uploadRequest = {
   clientRequestId: CLIENT_REQUEST_ID,
   albumId: ALBUM_ID,
   filename: 'portrait.webp',
-  contentType: 'image/webp',
+  contentType: 'image/webp' as const,
   fileSize: 1024,
   processedSha256: PROCESSED_SHA256,
 };
@@ -174,6 +174,7 @@ describe('ImagesService read presentation', () => {
       expect.objectContaining({
         where: {
           albumId: ALBUM_ID,
+          album: { status: 'published', deleteStatus: 'active' },
           uploadStatus: 'completed',
           OR: [
             { orderIndex: { gt: 8 } },
@@ -190,7 +191,9 @@ function createHarness(session = activeUpload()) {
     images: [] as Array<Record<string, unknown>>,
     upload: session,
   };
-  const prisma: any = {
+  const prisma = {
+    $transaction: jest.fn(),
+    $executeRaw: jest.fn(),
     album: {
       findUnique: jest.fn().mockResolvedValue({
         id: ALBUM_ID,
@@ -327,7 +330,7 @@ function createHarness(session = activeUpload()) {
     promotions,
     semaphore,
     inspector,
-    createService: () =>
+    createService: (): ImagesService =>
       new (ImagesService as any)(
         prisma,
         storage,
@@ -497,6 +500,24 @@ describe('ImagesService upload sessions', () => {
     });
     expect(harness.prisma.imageUpload.create).not.toHaveBeenCalled();
     expect(harness.storage.signFixedExpiryPut).not.toHaveBeenCalled();
+  });
+
+  it('rejects a draft-only upload on a published album before signing', async () => {
+    const harness = createHarness();
+    harness.prisma.album.findUnique.mockResolvedValueOnce({
+      id: ALBUM_ID,
+      status: 'published',
+      deleteStatus: 'active',
+    });
+    await expect(
+      harness
+        .createService()
+        .getUploadUrl(
+          { ...uploadRequest, expectedAlbumStatus: 'draft' },
+          ADMIN_ID,
+        ),
+    ).rejects.toMatchObject({ response: { code: 'upload_request_conflict' } });
+    expect(harness.prisma.imageUpload.create).not.toHaveBeenCalled();
   });
 
   it('allows presign admission above the former album capacity', async () => {

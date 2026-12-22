@@ -57,6 +57,9 @@ test('manual poster wins in public and admin, removal restores the same automati
   const catalog = structuredClone(initialCatalog);
   catalog.videos[0].posterKey = 'videos/manual.webp';
   const saved = await controller.save(catalog);
+  if (!('version' in saved)) {
+    throw new Error('Saving an admin catalog must return its version');
+  }
   expect(saved.videos[0]).toMatchObject({ posterUrl: 'signed/videos/manual.webp', autoPosterUrl: 'signed/automatic.webp' });
   expect((await controller.list()).videos[0].posterUrl).toBe('signed/videos/manual.webp');
   delete catalog.videos[0].posterKey;

@@ -37,8 +37,8 @@ export async function getTag(id: string): Promise<Tag> {
 /**
  * Create new tag (Admin only)
  */
-export async function createTag(data: CreateTagDto): Promise<Tag> {
-  return adminApiClient<Tag>('/tags', {
+export async function createTag(data: CreateTagDto) {
+  return adminApiClient<Tag & { aiScan?: { id: string } }>('/tags', {
     method: 'POST',
     body: JSON.stringify(data),
   });
@@ -57,8 +57,9 @@ export async function updateTag(id: string, data: UpdateTagDto): Promise<Tag> {
 /**
  * Delete tag (Admin only)
  */
-export async function deleteTag(id: string): Promise<void> {
-  return adminApiClient<void>(`/tags/${id}`, {
+export async function deleteTag(id: string, usageVersion: string): Promise<void> {
+  const query = new URLSearchParams({ usageVersion });
+  return adminApiClient<void>(`/tags/${encodeURIComponent(id)}?${query}`, {
     method: 'DELETE',
   });
 }
@@ -67,21 +68,24 @@ export async function deleteTag(id: string): Promise<void> {
  * Check tag usage in albums
  */
 export async function checkTagUsage(id: string): Promise<{
+  labelName: string;
+  usageVersion: string;
   isUsed: boolean;
   albumCount: number;
   albums: Array<{ id: string; title: string; slug: string }>;
 }> {
-  return adminApiClient(`/tags/${id}/usage`);
+  return adminApiClient(`/tags/${id}/usage`, { cache: 'no-store' });
 }
 
 /**
  * Bulk remove tag from all albums
  */
-export async function bulkRemoveTagFromAlbums(tagId: string): Promise<{
+export async function bulkRemoveTagFromAlbums(tagId: string, usageVersion: string): Promise<{
   removed: number;
 }> {
   return adminApiClient(`/tags/${tagId}/bulk-remove`, {
     method: 'POST',
+    body: JSON.stringify({ usageVersion }),
   });
 }
 

@@ -217,7 +217,7 @@ export default function PricingClient({ publicCategorySlugs }: Readonly<PricingC
               <div>
                 <h2 className="text-2xl font-bold text-[#585858] dark:text-neutral-300">{t('Bảng giá thuê studio')}</h2>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-                  {t('Phông vô cực, phông giấy và các tiện ích đi kèm. Xem giá thuê cho 2 giờ đầu và mỗi giờ tiếp theo.')}
+                  {t('Xem các gói cho thuê, giá 2 giờ đầu và chi phí cho mỗi giờ tiếp theo.')}
                 </p>
               </div>
               <Link

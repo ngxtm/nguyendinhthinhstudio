@@ -28,6 +28,7 @@ function createImage(overrides: Partial<Image> = {}): Image {
     uploadStatus: 'completed',
     ...storedVariants,
     altText: 'Portrait',
+    importAltApplied: true,
     orderIndex: 1,
     width: 2400,
     height: 1600,

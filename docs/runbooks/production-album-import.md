@@ -4,7 +4,7 @@ This importer is deliberately two-phase. The scan, enrich, and validate commands
 
 ## 1. Scan the source archive
 
-Use Node 24 or newer. The repository currently exposes Node 14 on this machine, so use the repository's supported runtime (for example npx -p node@24 node) when invoking the script directly.
+Use Node 24 or newer with the repository workspace dependencies installed.
 
 ```powershell
 npx -p node@24 node scripts/import-ndt-albums.mjs scan `
@@ -89,7 +89,11 @@ Open the manifest and find the album's coverFile:
 }
 ```
 
-Replace coverFile with the exact relativePath of any image in that same album. The value is Unicode NFC normalized and must not be an absolute path. Run validation again; a cover not present in the album is rejected.
+Set `coverFile` to the exact `relativePath` of an image in the same album.
+Paths use Unicode NFC. A root-level `a.jpg` takes precedence over
+`nested/a.jpg` in every step. For older manifests a filename alone can
+identify a unique match. If several folders contain that name, specify
+the full relative path and validate again before approving.
 
 ## 6. Validate and approve
 
@@ -99,7 +103,15 @@ npx -p node@24 node scripts/import-ndt-albums.mjs validate `
   --approve
 ```
 
-Approval writes a digest over album metadata, source hashes, covers, and tag backfill. Any subsequent edit invalidates the digest; validate with --approve again.
+Approval binds the album metadata, source hashes, covers and tag backfill to
+one digest. Each image needs a unique ID in its album and nonblank alt text.
+Use a real calendar date in `YYYY-MM-DD` form for `shootDate`. Timestamps,
+year zero and impossible dates such as `2026-02-29` are rejected.
+
+Each proposed tag needs a unique name and slug. Only put **older** albums
+in its `albumSlugs`. Assign tags for this batch directly in `tagSlugs`.
+Review the final file before approving. Once execution starts, retain an
+unchanged copy of that approval with the journal.
 
 ## 7. Execute production
 
@@ -112,10 +124,117 @@ npx -p node@24 node scripts/import-ndt-albums.mjs execute `
   --execute-production
 ```
 
-The runner processes oldest shoot date first, respects 60 presign and 60 confirm admissions per 10-minute rolling window, waits for server retryAfter, resumes from its journal, and publishes an album only after all images are completed, alt text is patched, membership is verified, and a cover is set.
+Deploy the [matching migrations and backend](../deployment/prisma-migrations.md)
+before starting this importer. Pause older importer versions during rollout.
+The runner works in shoot-date order, oldest first. It limits presign and
+confirm requests to 60 each per rolling ten-minute window and honors
+`retryAfter`.
 
-The journal is written beside the source root as <sourceRoot>.album-import-journal.json. It contains IDs, hashes, and outcomes only; it never contains tokens or presigned URLs. Re-run the same command to resume. A slug that exists without a matching journal is a hard review error.
+Before writing, the runner checks the full batch, including resumed album
+snapshots, backfill targets, label conflicts and missing uploads. It verifies
+source hashes and stages the WebP files needed for this run in a private
+temporary directory. Allow enough free disk space for those files. The
+runner checks each staged file again before upload and removes the directory
+on exit. Existing, verified uploads need no local JPEG.
 
-## 8. Failure handling
+Backfill checkpoints the plan and each completed write. Each album receives
+one PATCH with its original classification version and an `addTags` list
+of approved ID and slug pairs. The server locks and verifies those pairs,
+then appends only missing links. The runner checks the returned IDs and
+slugs before recording success. A retry reads the current state before
+deciding what remains. Removing the last tag also invalidates a saved
+version, so a retry cannot restore an editor's removal. Changes already
+committed to other albums survive a later error. Run one importer at a time
+for each journal.
 
-An image or album failure is recorded and does not stop unrelated albums. Failed albums remain draft. Fix the manifest/source or wait for the rate window, then re-run. Do not manually publish an album that has not passed the membership and cover checks.
+1. Create a draft with the approved metadata and direct labels. Record the
+   album ID and `classificationVersion` before the first upload.
+2. Request each upload with `expectedAlbumStatus: "draft"`. Checkpoint each
+   consumed image ID. A retry reuses completed uploads and can recover an
+   interrupted upload using a request ID bound to the album ID, source ID
+   and source digest. Two JPEGs with different EXIF can produce byte-identical
+   WebP files. Their upload IDs remain distinct. To reconcile an older request,
+   use the same administrator account. Only that administrator's draft upload
+   receipts are available to the importer. Keep the JPEG for any image that
+   still needs uploading or replay.
+3. Send one admin `PATCH /albums/:id/finalize-import` with the approved
+   metadata, version, tags, direct categories, cover ID and every image ID
+   and alt text. The backend checks the draft, outstanding uploads and exact
+   completed image set. It saves alt text, cover, count and publication in
+   one transaction. A repeated request for the identical published album
+   returns its original receipt.
+
+The journal lives at `<sourceRoot>.album-import-journal.json` unless the
+manifest sets `journalPath`. Keep it private and retain it with the approved
+manifest. It records progress, IDs, digests, the original version and safe
+error codes. A matching journal is required for an existing slug.
+
+## 8. Recover a previously approved batch with missing alt text
+
+Older versions could approve blank alt text. If there is no execution
+journal yet, fill the blanks, review the manifest and use steps 6 and 7.
+For a partially executed batch, keep both the original approved manifest and
+its journal in place. Stop the previous importer. Copy the manifest to a
+different file and fill **only** the missing or whitespace-only image alt
+text. Keep every source, image ID, album, cover, label, backfill entry and
+journal path unchanged. Do not run enrichment or batch repair over that copy.
+
+Review and approve the corrected copy. With the matching backend deployed
+and the short-lived admin session from step 7, run the explicit recovery.
+
+```powershell
+node scripts/import-ndt-albums.mjs validate --approve `
+  --manifest ".artifacts\album-import\corrected.json"
+node scripts/import-ndt-albums.mjs execute --execute-production `
+  --manifest ".artifacts\album-import\corrected.json" `
+  --recover-missing-alt-from ".artifacts\album-import\manifest.json"
+```
+
+Recovery checks both approvals and the original journal, then verifies
+the remote albums before writing a separate `<journalPath>.alt-recovery.json`.
+Keep all four files. Repeat the same recovery command after interruption.
+Completed backfills and uploaded images are reused. Drafts finish through
+the normal publication transaction. A published album keeps its publication
+date and cover. During recovery the importer identifies each blank field,
+including a null caption on an unfinished upload. The API checks those
+values under lock and records each caption it fills in the same transaction.
+An identical retry succeeds while the captions match. Once the importer has
+filled a caption, clearing it in admin leaves it blank even if the importer
+lost its response and retries. A conflicting retry returns HTTP 409
+(`album_import_content_changed`). Use the editor to change that caption.
+Unexpected images, labels, versions and album states also stop the affected
+operation before any changes commit.
+
+If the original approval is missing, restore it from your trusted backup.
+Never edit the digest, delete a checkpoint, or start a fresh import over
+an existing slug to bypass a mismatch.
+
+## 9. Failure handling
+
+- **Interrupted request**. Re-run with the same approved manifest and journal.
+  If the response was lost after publication, the runner verifies the published
+  album and skips it. A failed local attempt can therefore correspond to an
+  already published album. Verify the remote state before taking action.
+- **Older journal**. The runner pins a missing version only after matching the
+  remote album, metadata, SEO, direct categories, tags and known image
+  checkpoints. Inherited categories are derived from the tree. A published
+  album must also have exactly the approved images, alt text and cover.
+- **HTTP 409**. Keep the original version and checkpoints. For
+  `album_classification_changed`, review changes to labels or their hierarchy
+  with the editor. For `album_image_membership_mismatch`,
+  `album_import_content_changed` or `album_import_inactive`, compare the
+  images, cover, metadata, alt text and album state with the approval.
+  For `album_upload_in_progress`, let the outstanding upload finish and
+  recheck membership. Resolve any `upload_request_conflict` against the
+  original draft and session. Never replace the version, discard the journal
+  or force publication to bypass a conflict.
+- **Changed approval**. The old journal is bound to its original digest.
+  Step 8 only supports missing alt text. Reconcile any other changes with
+  the editor before planning another import.
+- **Source or backfill mismatch**. For `source_digest_mismatch`, restore the
+  exact approved JPEG. Resolve `image_filename_invalid` before uploading.
+  For `tag_backfill_album_changed` or `tag_backfill_label_changed`, check
+  the editor's latest assignments and the recorded progress before retrying.
+- **HTTP 401**. Execution stops before the next album. Renew the short-lived
+  admin session and resume. Other per-album failures are recorded while
+  unrelated albums continue.

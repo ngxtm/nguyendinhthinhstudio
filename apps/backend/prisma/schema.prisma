@@ -51,6 +51,7 @@ model Category {
   // Relations
   albums AlbumCategory[]
   translations CategoryTranslation[]
+  aiScan AlbumScan?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -94,12 +95,14 @@ model Album {
   deleteStartedAt DateTime?
 
   // Relations
+  classificationRevision String? @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   images       Image[]         @relation("AlbumImages")
   imageUploads ImageUpload[]
   tags         AlbumTag[]
   bookings     Booking[]
   categories   AlbumCategory[]
   translations AlbumTranslation[]
+  aiSuggestions AlbumSuggestion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -110,6 +113,7 @@ model Album {
 }
 
 model AlbumCategory {
+  assignmentId String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   albumId    String
   categoryId String
   source     String @default("manual")
@@ -142,7 +146,8 @@ model Image {
   xlargeUrl    String @default("") // 2560px
 
   // SEO
-  altText String?
+  altText          String?
+  importAltApplied Boolean @default(false)
 
   // Ordering (auto from upload + manual reorder)
   orderIndex Int @default(0)
@@ -419,12 +424,14 @@ model Tag {
   description String?
   albums      AlbumTag[]
   translations TagTranslation[]
+  aiScan      AlbumScan?
   createdAt   DateTime   @default(now())
 
   @@index([slug])
 }
 
 model AlbumTag {
+  assignmentId String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   albumId String
   tagId   String
   album   Album  @relation(fields: [albumId], references: [id], onDelete: Cascade)
@@ -433,6 +440,52 @@ model AlbumTag {
   @@id([albumId, tagId])
   @@index([albumId])
   @@index([tagId])
+}
+
+// ============ ADMIN ALBUM CLASSIFICATION ============
+
+// The migration enforces exactly one target. Deleting it cancels all remaining work.
+model AlbumScan {
+  id          String    @id @default(uuid())
+  tagId       String?   @unique
+  categoryId  String?   @unique
+  tag         Tag?      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  label       String
+  status      String    @default("queued")
+  cursor      String?
+  total       Int?
+  processed   Int       @default(0)
+  skipped     Int       @default(0)
+  attempts    Int       @default(0)
+  retryKey    String?
+  lastError   String?
+  leaseId     String?
+  availableAt DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  suggestions AlbumSuggestion[]
+
+  @@index([status, availableAt])
+  @@index([createdAt, id])
+}
+
+// Only pending decisions. Consuming one and applying its link are a single transaction.
+model AlbumSuggestion {
+  id           String    @id @default(uuid())
+  scanId       String
+  scan         AlbumScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  albumId      String
+  album        Album     @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  coverImageId String
+  coverKey     String
+  score        Float
+  provider     String
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([scanId, albumId])
+  @@index([albumId])
+  @@index([createdAt, id])
 }
 
 // ============ USERS ============

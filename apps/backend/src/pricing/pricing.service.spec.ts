@@ -64,6 +64,8 @@ describe('pricing drafts and publication', () => {
       'phong-vo-cuc-hourly': 350000,
       'phong-giay': 350000,
       'phong-giay-hourly': 150000,
+      'phong-makeup': 150000,
+      'phong-makeup-hourly': 70000,
     });
     const prices = { ...initial.draft, 'phong-vo-cuc-hourly': 375000 };
     const draft = await service.save(
@@ -113,6 +115,83 @@ describe('pricing drafts and publication', () => {
         true,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('adds both makeup rates to old studio prices without writing or mixing draft and published values', async () => {
+    const key = 'pricing.thue-studio';
+    const published = {
+      'phong-vo-cuc': 890000,
+      'phong-vo-cuc-hourly': 395000,
+      'phong-giay': 410000,
+      'phong-giay-hourly': 160000,
+    };
+    const draft = { ...published, 'phong-giay': 490000 };
+    const legacy = {
+      category: 'thue-studio',
+      revision: 'before-makeup',
+      draft,
+      published,
+      draftHiddenPackageIds: ['phong-vo-cuc'],
+      publishedHiddenPackageIds: ['phong-giay'],
+      draftSavedAt: '2026-12-08T08:00:00Z',
+      publishedAt: '2026-12-01T08:00:00Z',
+    };
+    const value = JSON.stringify(legacy);
+    rows.set(key, { key, value });
+    const makeup = { 'phong-makeup': 150000, 'phong-makeup-hourly': 70000 };
+    const admin = await service.getConfiguration('thue-studio');
+    expect(admin).toMatchObject({
+      ...legacy,
+      draft: { ...draft, ...makeup },
+      published: { ...published, ...makeup },
+    });
+    const live = await service.getPublished('thue-studio');
+    expect(live.prices).toEqual({ ...published, ...makeup });
+    expect(live.hiddenPackageIds).toEqual(['phong-giay']);
+    expect(rows.get(key)?.value).toBe(value);
+    expect(prisma.siteSettings.updateMany).not.toHaveBeenCalled();
+
+    const prices = { ...admin.draft, 'phong-makeup-hourly': 85000 };
+    await service.save(
+      'thue-studio',
+      { revision: admin.revision, prices, hiddenPackageIds: ['phong-makeup'] },
+      false,
+    );
+    expect(await service.getPublished('thue-studio')).toEqual(live);
+    const saved = await service.getConfiguration('thue-studio');
+    expect(saved.draft).toEqual(prices);
+    expect(saved.draftHiddenPackageIds).toEqual(['phong-makeup']);
+  });
+
+  it('rejects incomplete studio submissions and damaged saved rates', async () => {
+    const key = 'pricing.thue-studio';
+    const state = await service.getConfiguration('thue-studio');
+    const incomplete = { ...state.draft };
+    delete incomplete['phong-makeup-hourly'];
+    rows.set(key, {
+      key,
+      value: JSON.stringify({ ...state, draft: incomplete }),
+    });
+    await expect(service.getConfiguration('thue-studio')).rejects.toThrow(
+      'Không thể đọc bảng giá đã lưu',
+    );
+    rows.delete(key);
+    delete incomplete['phong-makeup'];
+    await expect(
+      service.save(
+        'thue-studio',
+        { revision: state.revision, prices: incomplete },
+        true,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    delete incomplete['phong-giay'];
+    rows.set(key, {
+      key,
+      value: JSON.stringify({ ...state, published: incomplete }),
+    });
+    await expect(service.getPublished('thue-studio')).rejects.toThrow(
+      'Không thể đọc bảng giá đã lưu',
+    );
   });
 
   it('keeps drafts private across reloads and publishes exactly the submitted prices atomically', async () => {

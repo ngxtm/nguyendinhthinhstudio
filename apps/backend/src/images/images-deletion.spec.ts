@@ -7,7 +7,9 @@ const imagePresenter = {
 
 describe('ImagesService deletion guard and queue', () => {
   it('rejects a new presigned upload when its album is deleting', async () => {
-    const prisma: any = {
+    const prisma = {
+      $executeRaw: jest.fn(),
+      $transaction: jest.fn(),
       album: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'album-1',
@@ -19,13 +21,12 @@ describe('ImagesService deletion guard and queue', () => {
     prisma.$transaction = jest.fn(
       async (work: (client: typeof prisma) => unknown) => work(prisma),
     );
-    prisma.$executeRawUnsafe = jest.fn();
     const storage = {
       createUploadObjectKey: jest.fn().mockReturnValue('uploads/id/x.webp'),
       createFinalObjectKey: jest.fn().mockReturnValue('albums/album-1/x.webp'),
     };
     const service = new ImagesService(
-      prisma,
+      prisma as never,
       storage as any,
       {} as any,
       imagePresenter as any,
@@ -58,7 +59,7 @@ describe('ImagesService deletion guard and queue', () => {
       orderIndex: 1,
     };
     const tx: any = {
-      $executeRawUnsafe: jest.fn(),
+      $executeRaw: jest.fn(),
       imageObjectDeletion: { upsert: jest.fn() },
       imageUploadPromotion: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -138,7 +139,7 @@ describe('ImagesService deletion guard and queue', () => {
       orderIndex: 1,
     };
     const tx: any = {
-      $executeRawUnsafe: jest.fn(),
+      $executeRaw: jest.fn(),
       imageObjectDeletion: { upsert: jest.fn() },
       imageUploadPromotion: {
         findFirst: jest.fn().mockResolvedValue({

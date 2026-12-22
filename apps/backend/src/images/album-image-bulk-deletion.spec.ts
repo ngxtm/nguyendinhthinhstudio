@@ -31,7 +31,7 @@ function createDeletionHarness() {
   };
 
   const tx: any = {
-    $executeRawUnsafe: jest.fn(),
+    $executeRaw: jest.fn(),
     album: {
       findUnique: jest.fn().mockResolvedValue(album),
       update: jest.fn().mockResolvedValue({}),

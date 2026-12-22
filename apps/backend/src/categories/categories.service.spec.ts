@@ -1,17 +1,22 @@
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { PrismaService } from '../prisma/prisma.service';
 import { CategoriesService } from './categories.service';
+import type { RecommendationService } from '../albums/recommendation.service';
 
 describe('CategoriesService public gallery navigation', () => {
   const category = {
     findMany: jest.fn(),
     findUnique: jest.fn(),
   };
-  const prisma = { category } as any;
+  const prisma = { category } as unknown as PrismaService;
   let service: CategoriesService;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new CategoriesService(prisma);
+    service = new CategoriesService(prisma, new ConfigService(), {
+      clearCache: jest.fn(),
+    } as unknown as RecommendationService);
   });
 
   it('returns an ordered public navigation tree backed by published active albums', async () => {

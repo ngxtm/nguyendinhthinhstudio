@@ -60,14 +60,15 @@ test('studio rental uses the published initial and hourly rates and hides entire
   )
   assert.deepEqual(studioRentalPackages(prices), [
     { id: 'phong-vo-cuc', name: 'Phông vô cực', initialPrice: 750000, hourlyPrice: 350000 },
-    { id: 'phong-giay', name: 'Phông giấy', initialPrice: 350000, hourlyPrice: 150000 }
+    { id: 'phong-giay', name: 'Phông giấy', initialPrice: 350000, hourlyPrice: 150000 },
+    { id: 'phong-makeup', name: 'Phòng Makeup', initialPrice: 150000, hourlyPrice: 70000 }
   ])
   assert.equal(studioRentalPackages({ ...prices, 'phong-giay-hourly': 175000 })[1].hourlyPrice, 175000)
   assert.deepEqual(
     studioRentalPackages(prices, ['phong-vo-cuc']).map(item => item.id),
-    ['phong-giay']
+    ['phong-giay', 'phong-makeup']
   )
-  assert.deepEqual(studioRentalPackages(prices, ['phong-vo-cuc', 'phong-giay']), [])
+  assert.deepEqual(studioRentalPackages(prices, ['phong-vo-cuc', 'phong-giay', 'phong-makeup']), [])
   const incomplete = { ...prices }
   delete incomplete['phong-vo-cuc-hourly']
   assert.throws(() => studioRentalPackages(incomplete), /Không thể tải giá/)

@@ -1,0 +1,320 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import sharp from 'sharp';
+import { readLimited } from './response-body';
+import { ImageUrlService } from '../../images/image-url.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { isAlbumCover, publicAlbum } from '../public-album';
+import { albumAiConfig, classifyAlbum, type Question } from './album-ai';
+import { countCandidates, eligibleAlbums } from './album-candidates';
+import type {
+  ListSuggestionCandidates,
+  PreviewSuggestions,
+} from './suggestions.dto';
+
+// Clef Flash accepts 64 questions. Keep the same batch if Luna fails.
+const PAGE_SIZE = 32;
+const MAX_ACTIVE_PREVIEWS = 2;
+const COVER_SIZE = 640;
+const selectLabel = { id: true, name: true, slug: true } as const;
+type Label = { id: string; name: string; slug: string };
+type ScoredLabel = Label & { score: number };
+type AlbumPreview = {
+  albumId: string;
+  provider: string | null;
+  model: string | null;
+  reason?: string;
+  fallbackReason?: string | null;
+  reviewRequired: boolean;
+  nextPage: number | null;
+  tags: ScoredLabel[];
+  categories: ScoredLabel[];
+};
+type ScanInput = {
+  id: string;
+  r2ObjectKey: string;
+  label: string;
+  checkLease: () => Promise<void>;
+};
+
+export function currentCover(
+  { tagId, categoryId }: { tagId?: string; categoryId?: string },
+  {
+    albumId,
+    coverImageId,
+    coverKey,
+  }: { albumId: string; coverImageId: string; coverKey: string },
+) {
+  return {
+    ...publicAlbum,
+    ...(tagId && { tags: { none: { tagId } } }),
+    ...(categoryId && { categories: { none: { categoryId } } }),
+    id: albumId,
+    coverImageId,
+    coverImage: {
+      is: { albumId, r2ObjectKey: coverKey, uploadStatus: 'completed' },
+    },
+  };
+}
+
+@Injectable()
+export class AlbumSuggestionsService {
+  private readonly activeAlbums = new Set<string>();
+
+  constructor(
+    private readonly db: PrismaService,
+    private readonly imageUrl: ImageUrlService,
+    private readonly config: ConfigService,
+  ) {}
+
+  async candidates({
+    tagId,
+    categoryId,
+    cursor,
+    limit,
+    includeTotal,
+  }: ListSuggestionCandidates) {
+    if (Boolean(tagId) === Boolean(categoryId)) {
+      throw new BadRequestException('Provide exactly one tagId or categoryId');
+    }
+    const label = tagId
+      ? await this.db.tag.findUnique({
+          where: { id: tagId },
+          select: { id: true },
+        })
+      : await this.db.category.findUnique({
+          where: { id: categoryId },
+          select: { id: true },
+        });
+    if (!label) throw new NotFoundException('Label not found');
+    const target = { tagId, categoryId };
+    const page = this.db.$queryRaw<{ id: string; title: string }[]>`
+      SELECT a."id", a."title" ${eligibleAlbums(target, cursor)}
+      ORDER BY a."id" ASC LIMIT ${limit + 1}
+    `;
+    const [rows, count] = includeTotal
+      ? await this.db.$transaction([page, countCandidates(this.db, target)], {
+          isolationLevel: 'RepeatableRead',
+        })
+      : ([await page, undefined] as const);
+    return {
+      ...(count && { total: count[0].total }),
+      items: rows.slice(0, limit),
+      nextCursor: rows.length > limit ? rows[limit - 1].id : null,
+    };
+  }
+
+  async preview(
+    albumId: string,
+    target: PreviewSuggestions,
+    expected?: ScanInput,
+  ) {
+    const { tagId, categoryId, page } = target;
+    if ((tagId && categoryId) || ((tagId || categoryId) && page !== 1)) {
+      throw new BadRequestException(
+        'Select a single label or a page of suggestions',
+      );
+    }
+    if (this.config.get<string>('ALBUM_AI_ENABLED') !== 'true') {
+      throw new ServiceUnavailableException({ code: 'album_ai_disabled' });
+    }
+    // The global throttler exempts admin endpoints. Bound concurrent AI work per process.
+    if (
+      this.activeAlbums.has(albumId) ||
+      this.activeAlbums.size >= MAX_ACTIVE_PREVIEWS
+    ) {
+      throw new HttpException(
+        { code: 'album_ai_busy' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    this.activeAlbums.add(albumId);
+    try {
+      return await this.evaluateMissingLabels(albumId, target, expected);
+    } finally {
+      this.activeAlbums.delete(albumId);
+    }
+  }
+
+  private async evaluateMissingLabels(
+    albumId: string,
+    { tagId, categoryId, page }: PreviewSuggestions,
+    expected?: ScanInput,
+  ): Promise<AlbumPreview> {
+    const album = await this.db.album.findUnique({
+      where: { id: albumId, ...publicAlbum },
+      select: {
+        coverImage: {
+          select: {
+            id: true,
+            albumId: true,
+            uploadStatus: true,
+            r2ObjectKey: true,
+          },
+        },
+      },
+    });
+    if (!album) throw new NotFoundException('Published album not found');
+    const cover = album.coverImage;
+    if (
+      !isAlbumCover(albumId, cover) ||
+      (expected &&
+        (expected.id !== cover.id ||
+          expected.r2ObjectKey !== cover.r2ObjectKey)) ||
+      !cover.r2ObjectKey?.startsWith('albums/')
+    ) {
+      throw new UnprocessableEntityException(
+        'A completed album cover is required',
+      );
+    }
+
+    const labelId = tagId ?? categoryId;
+    const query = {
+      // Exclude every existing link, including inherited parent categories.
+      where: { ...(labelId && { id: labelId }), albums: { none: { albumId } } },
+      select: selectLabel,
+      orderBy: [{ createdAt: 'desc' as const }, { id: 'asc' as const }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE + 1,
+    };
+    const noLabels: Label[] = [];
+    const [tagRows, categoryRows] = await Promise.all([
+      categoryId ? noLabels : this.db.tag.findMany(query),
+      tagId ? noLabels : this.db.category.findMany(query),
+    ]);
+    const tags = tagRows.slice(0, PAGE_SIZE);
+    const categories = categoryRows.slice(0, PAGE_SIZE);
+    const nextPage =
+      tagRows.length > PAGE_SIZE || categoryRows.length > PAGE_SIZE
+        ? page + 1
+        : null;
+    const questions: Question[] = [
+      ...tags.map((t, i) => ({
+        key: 't' + i,
+        kind: 'tag' as const,
+        name: t.name,
+      })),
+      ...categories.map((c, i) => ({
+        key: 'c' + i,
+        kind: 'category' as const,
+        name: c.name,
+      })),
+    ];
+    if (questions.length === 0) {
+      return {
+        albumId,
+        provider: null,
+        model: null,
+        reason: 'no_candidates',
+        reviewRequired: false,
+        nextPage: null,
+        tags: [],
+        categories: [],
+      };
+    }
+    if (expected && questions[0].name !== expected.label) {
+      throw new ConflictException({ code: 'label_changed' });
+    }
+    const settings = albumAiConfig(this.config);
+    const image = await this.thumbnail(cover.r2ObjectKey);
+    const where = currentCover(
+      { tagId, categoryId },
+      { albumId, coverImageId: cover.id, coverKey: cover.r2ObjectKey },
+    );
+    const validate = async () => {
+      await this.assertCurrent(where, tags, categories);
+      await expected?.checkLease();
+    };
+    const { provider, model, scores, fallbackReason } = await classifyAlbum(
+      settings,
+      image,
+      questions,
+      validate,
+    );
+    await validate();
+    const matches = (labels: Label[], prefix: string) =>
+      labels
+        .map((label, i) => ({ ...label, score: scores[prefix + i] }))
+        .filter((label) => label.score >= 0.8);
+    return {
+      albumId,
+      provider,
+      model,
+      fallbackReason,
+      reviewRequired: true,
+      nextPage,
+      tags: matches(tags, 't'),
+      categories: matches(categories, 'c'),
+    };
+  }
+
+  // A response is indexed by position. Check the exact labels we sent, even
+  // for a paginated preview. Repeating the page query could shift positions.
+  private async assertCurrent(
+    where: ReturnType<typeof currentCover>,
+    tags: Label[],
+    categories: Label[],
+  ) {
+    const missing = { albums: { none: { albumId: where.id } } };
+    await this.db.$transaction(
+      async (tx) => {
+        const album = await tx.album.findUnique({
+          where,
+          select: { id: true },
+        });
+        if (!album) throw new UnprocessableEntityException('Album changed');
+        const tagCount =
+          tags.length &&
+          (await tx.tag.count({ where: { ...missing, OR: tags } }));
+        const categoryCount =
+          categories.length &&
+          (await tx.category.count({
+            where: { ...missing, OR: categories },
+          }));
+        if (tagCount !== tags.length || categoryCount !== categories.length) {
+          throw new ConflictException({ code: 'label_changed' });
+        }
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  private async thumbnail(key: string) {
+    try {
+      const url = this.imageUrl.getSignedUrl(key, COVER_SIZE, COVER_SIZE);
+      const response = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (
+        !response.ok ||
+        response.headers.get('content-type')?.split(';')[0] !== 'image/webp'
+      ) {
+        await response.body?.cancel();
+        throw new Error('Unexpected thumbnail');
+      }
+      const bytes = await readLimited(response, 1024 * 1024);
+      const source = sharp(bytes, { limitInputPixels: COVER_SIZE ** 2 });
+      const { format, width, height } = await source.metadata();
+      if (format !== 'webp' || width > COVER_SIZE || height > COVER_SIZE) {
+        throw new Error('Unexpected thumbnail format or dimensions');
+      }
+      // Apply EXIF orientation before dropping metadata and the signed URL.
+      const image = await source.autoOrient().webp().toBuffer();
+      return 'data:image/webp;base64,' + image.toString('base64');
+    } catch {
+      throw new ServiceUnavailableException({
+        code: 'album_cover_unavailable',
+      });
+    }
+  }
+}

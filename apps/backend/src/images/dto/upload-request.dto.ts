@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { uploadFilenamePattern } from '@ndt/types/album-input.cjs';
 import {
   IsIn,
   IsInt,
@@ -8,6 +9,7 @@ import {
   Matches,
   Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class UploadRequestDto {
@@ -19,10 +21,19 @@ export class UploadRequestDto {
   @IsUUID()
   albumId!: string;
 
+  @ApiProperty({
+    required: false,
+    enum: ['draft'],
+    description: 'Restrict an import to its original draft',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(['draft'])
+  expectedAlbumStatus?: 'draft';
+
   @ApiProperty({ example: 'photo.jpg' })
   @IsString()
   @IsNotEmpty()
-  @Matches(/^[\p{L}\p{N}](?:[\p{L}\p{N} ._()-]*[\p{L}\p{N})])?$/u)
+  @Matches(uploadFilenamePattern)
   filename!: string;
 
   @ApiProperty({ maximum: 5_242_880 })

@@ -4,17 +4,9 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { analyzeAlbumWithAi, analyzeGroupingWindowWithAi } from './album-import/ai.mjs';
-import {
-    ApiRequestError,
-    ProductionAlbumApi,
-    ProductionApiClient,
-    applyApprovedTagBackfill,
-    executeApprovedAlbum,
-} from './album-import/api.mjs';
-import { prepareWebp } from './album-import/images.mjs';
+import { executeManifest } from './album-import/execution.mjs';
 import {
     approveManifest,
-    computeApprovalDigest,
     slugify,
     validateManifest,
 } from './album-import/manifest.mjs';
@@ -431,96 +423,6 @@ async function enrichManifest(
     return { manifest: withoutThumbnailDataUrls(enriched), failed, checkpointPath };
 }
 
-async function executeManifest(manifest, { env = process.env, fetchImpl = fetch, stdout, stderr }) {
-    if (manifest.approval?.digest !== computeApprovalDigest(manifest)) {
-        throw new Error('approval digest is missing or stale');
-    }
-    const token = env.NDT_ADMIN_ACCESS_TOKEN;
-    const client = new ProductionApiClient({ token, fetchImpl });
-    const api = new ProductionAlbumApi(client);
-    const categories = await client.request('/categories');
-    const categoryIds = new Map(categories.map((category) => [category.slug, category.id]));
-    for (const album of manifest.albums) {
-        const missing = (album.categorySlugs ?? []).filter((slug) => !categoryIds.has(slug));
-        if (missing.length) throw new Error(`unknown production categories: ${missing.join(', ')}`);
-    }
-
-    const journalPath = manifest.journalPath ?? `${manifest.sourceRoot}.album-import-journal.json`;
-    const journal = (await loadJournal(journalPath, null)) ?? {
-        schemaVersion: 1,
-        manifestDigest: manifest.approval.digest,
-        albums: {},
-        tagBackfill: null,
-    };
-    if (journal.manifestDigest !== manifest.approval.digest) {
-        throw new Error('journal manifest digest does not match approved manifest');
-    }
-    if (!journal.tagBackfill && manifest.tagBackfill?.length) {
-        journal.tagBackfill = await applyApprovedTagBackfill({
-            api,
-            entries: manifest.tagBackfill,
-        });
-        await saveJournal(journalPath, journal);
-    }
-
-    const sortedAlbums = [...manifest.albums].sort(
-        (left, right) =>
-            (Date.parse(left.shootDate) || 0) - (Date.parse(right.shootDate) || 0) ||
-            (left.partNumber ?? 1) - (right.partNumber ?? 1),
-    );
-    let failed = 0;
-    for (const album of sortedAlbums) {
-        const journalAlbum = (journal.albums[album.slug] ??= { images: {} });
-        if (journalAlbum.outcome === 'published' && journalAlbum.remoteAlbumId) {
-            if ('lastError' in journalAlbum) {
-                delete journalAlbum.lastError;
-                await saveJournal(journalPath, journal);
-            }
-            output(stdout, `skipped ${album.slug} (already published)`);
-            continue;
-        }
-        try {
-            const preparedAlbum = structuredClone(album);
-            preparedAlbum.categoryIds = album.categorySlugs.map((slug) => categoryIds.get(slug));
-            const cacheDir = join(dirname(manifest.sourceRoot), '.ndt-album-import-cache');
-            await mkdir(cacheDir, { recursive: true });
-            for (const image of preparedAlbum.images) {
-                const cachePath = join(cacheDir, `${image.sourceSha256}.webp`);
-                const prepared = await prepareWebp({
-                    sourcePath: image.sourcePath,
-                    outputPath: cachePath,
-                });
-                image.filename = prepared.filename;
-                image.fileSize = prepared.fileSize;
-                image.processedSha256 = prepared.processedSha256;
-                image.data = await readFile(cachePath);
-            }
-            await executeApprovedAlbum({
-                api,
-                album: preparedAlbum,
-                journalAlbum,
-                onProgress: async () => saveJournal(journalPath, journal),
-            });
-            await saveJournal(journalPath, journal);
-            output(stdout, `published ${album.slug}`);
-        } catch (error) {
-            failed += 1;
-            journalAlbum.outcome = 'failed';
-            journalAlbum.lastError = String(error.message || error).replace(
-                /(Bearer|token|key|https?:\/\/[^\s]+)/gi,
-                '[redacted]',
-            );
-            await saveJournal(journalPath, journal);
-            output(stderr, `failed ${album.slug}: ${journalAlbum.lastError}`);
-            if (error instanceof ApiRequestError && error.status === 401) {
-                output(stderr, 'authentication failed; execution stopped before the next album');
-                break;
-            }
-        }
-    }
-    return { exitCode: failed ? 1 : 0, failed, journalPath };
-}
-
 export async function runCli(argv, deps = {}) {
     const stdout = deps.stdout ?? console.log;
     const stderr = deps.stderr ?? console.error;
@@ -649,7 +551,12 @@ export async function runCli(argv, deps = {}) {
         const manifest = await readManifest(manifestPath);
         const validation = validateManifest(manifest, { requireApproval: true });
         if (!validation.valid) throw new Error(validation.errors.join('; '));
-        return executeManifest(manifest, {
+        const previous = flags['recover-missing-alt-from'];
+        if (previous !== undefined && typeof previous !== 'string') {
+            throw new Error('--recover-missing-alt-from requires the original approved manifest');
+        }
+        return await executeManifest(manifest, {
+            previousManifest: previous ? await readManifest(resolve(previous)) : undefined,
             env: runtimeEnv,
             fetchImpl: deps.fetchImpl ?? fetch,
             stdout,

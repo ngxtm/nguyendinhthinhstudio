@@ -1,6 +1,10 @@
-import { createHash } from 'node:crypto';
+import { reconcileDraftUploads, sourceRequestId } from './upload-identity.mjs';
+export { deterministicClientRequestId } from './upload-identity.mjs';
 
 import { PRODUCTION_ORIGIN } from './constants.mjs';
+import { readStagedWebp } from './images.mjs';
+import { approvedMetadata, remoteCoverId, validVersion, verifyResume } from './album-snapshot.mjs';
+export { applyApprovedTagBackfill } from './backfill.mjs';
 
 const RATE_LIMITS = Object.freeze({
     upload_url: { limit: 60, windowMs: 10 * 60 * 1000 },
@@ -11,13 +15,56 @@ const RATE_LIMITS = Object.freeze({
 const defaultSleep = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, Math.max(0, milliseconds)));
 
+// Only known machine codes may travel from an API response into the journal.
+const journalCodes = new Set([
+    'album_classification_changed',
+    'album_cover_unresolved',
+    'album_image_membership_mismatch',
+    'album_import_content_changed',
+    'album_import_inactive',
+    'album_import_receipt_invalid',
+    'album_slug_exists_without_journal',
+    'album_upload_in_progress',
+    'image_encode_failed',
+    'image_filename_invalid',
+    'image_output_bytes_exceeded',
+    'image_output_dimensions_invalid',
+    'image_output_sha256_invalid',
+    'invalid_api_response',
+    'source_digest_mismatch',
+    'unknown_album_category',
+    'unexpected_upload_response',
+    'upload_abandoned',
+    'upload_decode_failed',
+    'upload_digest_mismatch',
+    'upload_dispatch_rejected',
+    'upload_expired',
+    'upload_failed',
+    'upload_presign_failed',
+    'upload_request_conflict',
+    'upload_result_deleted',
+    'upload_result_unavailable',
+    'upload_session_gone',
+    'upload_source_changed',
+]);
+
 export class ApiRequestError extends Error {
     constructor(status, data) {
-        super(`Production API request failed with HTTP ${status}`);
+        const code = journalCodes.has(data?.code) ? data.code : undefined;
+        super(`Production API request failed with HTTP ${status}${code ? ' ' + code : ''}`);
+        this.code = code;
         this.name = 'ApiRequestError';
         this.status = status;
-        this.data = data;
     }
+}
+
+// Transport and parser exceptions can include response text, file paths or
+// signed URLs. Never serialize their messages, even after pattern redaction.
+export function importJournalError(error) {
+    if (error instanceof ApiRequestError) return error.message;
+    if (error?.code === 'ENOENT') return 'source_file_missing';
+    const code = error instanceof Error ? error.message.split(':', 1)[0] : undefined;
+    return journalCodes.has(code) ? code : 'album_import_failed';
 }
 
 class SlidingWindowLimiter {
@@ -76,7 +123,7 @@ export class ProductionApiClient {
     async #request(endpoint, options) {
         const url = new URL(endpoint, PRODUCTION_ORIGIN);
         if (url.origin !== PRODUCTION_ORIGIN) throw new Error('Production API origin mismatch');
-        const { scope, body, headers: inputHeaders, ...requestOptions } = options;
+        const { scope, body, headers: inputHeaders, retry = true, ...requestOptions } = options;
         const headers = { ...inputHeaders, Authorization: `Bearer ${this.token}` };
         let requestBody = body;
         if (
@@ -101,15 +148,23 @@ export class ProductionApiClient {
                     redirect: 'error',
                 });
             } catch (error) {
-                if (serverFailures >= 2) throw error;
+                if (!retry || serverFailures >= 2) throw error;
                 serverFailures += 1;
                 await this.sleep(250 * 2 ** (serverFailures - 1));
                 continue;
             }
             const contentType = response.headers.get('content-type') ?? '';
-            const data = contentType.includes('application/json')
-                ? await response.json()
-                : await response.text();
+            let data;
+            try {
+                data = contentType.includes('application/json')
+                    ? await response.json()
+                    : await response.text();
+            } catch {
+                if (response.ok) throw new Error('invalid_api_response');
+                // Keep handling the HTTP status, including retryable 5xx and
+                // authentication failures, even when the body is malformed.
+                data = null;
+            }
             if (
                 (response.status === 429 && data?.code === 'upload_rate_limited') ||
                 (response.status === 503 && data?.code === 'upload_rate_limit_unavailable')
@@ -119,7 +174,7 @@ export class ProductionApiClient {
                 await this.sleep(Math.max(0, retryAt - this.now()));
                 continue;
             }
-            if (response.status >= 500 && response.status <= 599 && serverFailures < 2) {
+            if (retry && response.status >= 500 && response.status <= 599 && serverFailures < 2) {
                 serverFailures += 1;
                 await this.sleep(250 * 2 ** (serverFailures - 1));
                 continue;
@@ -147,20 +202,6 @@ export class ProductionApiClient {
     }
 }
 
-export function deterministicClientRequestId(albumSlug, processedSha256) {
-    if (!/^[0-9a-f]{64}$/.test(processedSha256)) {
-        throw new TypeError('processedSha256 must be lowercase SHA-256');
-    }
-    const bytes = createHash('sha256')
-        .update(`${albumSlug}\0${processedSha256}`)
-        .digest()
-        .subarray(0, 16);
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = bytes.toString('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 function terminalUploadError(response) {
     if (response.outcome === 'failed') return response.failureCode || response.code;
     if (['gone', 'deleted', 'unavailable'].includes(response.outcome)) return response.code;
@@ -185,10 +226,16 @@ async function waitForConsumed(api, response, uploadId) {
     }
 }
 
-export async function uploadPreparedImage({ api, albumId, albumSlug, image }) {
+export async function uploadPreparedImage({
+    api,
+    albumId,
+    image,
+    clientRequestId = sourceRequestId(albumId, image),
+}) {
     const presign = await api.presign({
-        clientRequestId: deterministicClientRequestId(albumSlug, image.processedSha256),
+        clientRequestId,
         albumId,
+        expectedAlbumStatus: 'draft',
         filename: image.filename.normalize('NFC'),
         contentType: 'image/webp',
         fileSize: image.fileSize,
@@ -204,144 +251,114 @@ export async function uploadPreparedImage({ api, albumId, albumSlug, image }) {
     return waitForConsumed(api, presign, presign.uploadId);
 }
 
-function normalized(value) {
-    return value?.normalize('NFC').toLowerCase();
+function markPublished(journal, coverImageId) {
+    journal.outcome = 'published';
+    journal.coverImageId = coverImageId;
+    delete journal.lastError;
+    delete journal.wasPublished;
+    return journal;
 }
 
-function remoteCoverId(album, journalAlbum) {
-    const cover = normalized(album.coverFile);
-    const source = album.images.find(
-        (image) =>
-            normalized(image.relativePath) === cover ||
-            normalized(image.normalizedFilename) === cover ||
-            normalized(image.filename) === cover,
-    );
-    return source ? journalAlbum.images[source.id]?.remoteImageId : null;
+export async function inspectApprovedAlbum(api, album, journalAlbum, blanks) {
+    if (journalAlbum.remoteAlbumId) {
+        const remote = await api.getAdminAlbum(journalAlbum.remoteAlbumId);
+        const draft =
+            remote.status === 'draft' ? reconcileDraftUploads(album, journalAlbum, remote) : null;
+        const checked = draft ? { ...journalAlbum, images: draft.images } : journalAlbum;
+        const verified = verifyResume(album, checked, remote, draft?.replay, blanks);
+        if (draft) journalAlbum.images = draft.images;
+        return {
+            ...verified,
+            version: remote.classificationVersion,
+            coverImageId: remote.coverImageId,
+        };
+    }
+    if (journalAlbum.outcome === 'published' || journalAlbum.wasPublished) {
+        throw new Error(`album_import_inactive:${album.slug}`);
+    }
+    const existing = await api.findAdminAlbumBySlug(album.slug);
+    if (existing) throw new Error(`album_slug_exists_without_journal:${album.slug}`);
+    return { published: false };
 }
 
 export async function executeApprovedAlbum({
     api,
     album,
     journalAlbum,
+    inspection,
     onProgress = async () => {},
 }) {
-    if (journalAlbum.outcome === 'published' && journalAlbum.remoteAlbumId) {
-        return journalAlbum;
-    }
-    let remoteAlbum;
+    journalAlbum.images = Object.assign(Object.create(null), journalAlbum.images);
+    const snapshot = inspection ?? (await inspectApprovedAlbum(api, album, journalAlbum));
     if (journalAlbum.remoteAlbumId) {
-        remoteAlbum = await api.getAdminAlbum(journalAlbum.remoteAlbumId);
-    } else {
-        const existing = await api.findAdminAlbumBySlug(album.slug);
-        if (existing) throw new Error(`album_slug_exists_without_journal:${album.slug}`);
-        remoteAlbum = await api.createAlbum({
-            title: album.title,
-            slug: album.slug,
-            shootDate: album.shootDate,
-            categoryIds: album.categoryIds,
-            tagSlugs: album.tagSlugs,
-            status: 'draft',
-            metaTitle: album.metaTitle,
-            metaDescription: album.metaDescription,
-        });
-        journalAlbum.remoteAlbumId = remoteAlbum.id;
-        await onProgress(journalAlbum);
-    }
-    journalAlbum.images ??= {};
-
-    for (const image of album.images) {
-        const imageState = (journalAlbum.images[image.id] ??= {});
-        if (!imageState.remoteImageId) {
-            const result = api.uploadPreparedImage
-                ? await api.uploadPreparedImage({
-                      albumId: remoteAlbum.id,
-                      albumSlug: album.slug,
-                      image,
-                  })
-                : await uploadPreparedImage({
-                      api,
-                      albumId: remoteAlbum.id,
-                      albumSlug: album.slug,
-                      image,
-                  });
-            imageState.uploadId = result.uploadId;
-            imageState.remoteImageId = result.image.id;
-            imageState.outcome = 'consumed';
+        if (journalAlbum.classificationVersion === undefined) {
+            // A legacy checkpoint can pin a version only after checking its approved content.
+            journalAlbum.classificationVersion = snapshot.version;
+            await onProgress(journalAlbum);
         }
-        await api.updateImage(imageState.remoteImageId, { altText: image.altText });
+        if (snapshot.published && !snapshot.repairs?.size) {
+            return markPublished(journalAlbum, snapshot.coverImageId);
+        }
+    } else {
+        const draft = await api.createAlbum({ ...approvedMetadata(album), status: 'draft' });
+        journalAlbum.remoteAlbumId = draft.id;
+        journalAlbum.classificationVersion = draft.classificationVersion;
+        await onProgress(journalAlbum);
+        if (!draft.id || !validVersion(draft.classificationVersion)) {
+            throw new Error(`album_classification_changed:${album.slug}`);
+        }
+    }
+
+    const albumId = journalAlbum.remoteAlbumId;
+    for (const image of album.images) {
+        const state = (journalAlbum.images[image.id] ??= {});
+        if (state.remoteImageId) continue;
+        const data = image.stagedPath ? await readStagedWebp(image) : image.data;
+        if (!state.clientRequestId) {
+            state.clientRequestId = sourceRequestId(albumId, image);
+            await onProgress(journalAlbum);
+        }
+        const input = {
+            albumId,
+            clientRequestId: state.clientRequestId,
+            image: { ...image, data },
+        };
+        const result = api.uploadPreparedImage
+            ? await api.uploadPreparedImage(input)
+            : await uploadPreparedImage({ api, ...input });
+        state.uploadId = result.uploadId;
+        state.remoteImageId = result.image.id;
+        state.outcome = 'consumed';
         await onProgress(journalAlbum);
     }
 
-    const hydrated = await api.getAdminAlbum(remoteAlbum.id);
-    const expectedIds = new Set(
-        album.images.map((image) => journalAlbum.images[image.id]?.remoteImageId).filter(Boolean),
-    );
-    const actualIds = new Set((hydrated.images ?? []).map((image) => image.id));
-    if (
-        expectedIds.size !== album.images.length ||
-        actualIds.size !== album.images.length ||
-        [...expectedIds].some((id) => !actualIds.has(id))
-    ) {
+    const images = album.images.map((image) => {
+        const id = journalAlbum.images[image.id].remoteImageId;
+        const approved = { id, altText: image.altText };
+        if (snapshot.repairs?.has(image.id))
+            approved.expectedBlankAlt = snapshot.repairs.get(image.id);
+        return approved;
+    });
+    if (new Set(images.map(({ id }) => id).filter(Boolean)).size !== album.images.length) {
         throw new Error(`album_image_membership_mismatch:${album.slug}`);
     }
-
     const coverImageId = remoteCoverId(album, journalAlbum);
     if (!coverImageId) throw new Error(`album_cover_unresolved:${album.slug}`);
-    await api.setCover(remoteAlbum.id, coverImageId);
-    await api.updateAlbum(remoteAlbum.id, {
-        title: album.title,
-        slug: album.slug,
-        shootDate: album.shootDate,
-        categoryIds: album.categoryIds,
-        tagSlugs: album.tagSlugs,
-        metaTitle: album.metaTitle,
-        metaDescription: album.metaDescription,
+    const receipt = await api.finalizeImport(albumId, {
+        ...approvedMetadata(album),
+        ...(snapshot.repairs && { expectedStatus: snapshot.published ? 'published' : 'draft' }),
+        classificationVersion: journalAlbum.classificationVersion,
+        coverImageId,
+        images,
     });
-    await api.publishAlbum(remoteAlbum.id);
-    journalAlbum.outcome = 'published';
-    journalAlbum.coverImageId = coverImageId;
-    delete journalAlbum.lastError;
-    return journalAlbum;
-}
-
-function albumTagSlugs(album) {
-    return [
-        ...new Set(
-            (album.tags ?? [])
-                .map((entry) => entry?.tag?.slug ?? entry?.slug)
-                .filter((slug) => typeof slug === 'string' && slug.trim())
-                .map((slug) => slug.trim()),
-        ),
-    ];
-}
-
-export async function applyApprovedTagBackfill({ api, entries }) {
-    if (!Array.isArray(entries)) throw new TypeError('tag backfill entries must be an array');
-    const tags = await api.getTags();
-    const known = new Set(tags.map((tag) => tag.slug));
-    let createdTags = 0;
-    let updatedAlbums = 0;
-    for (const entry of entries) {
-        const tag = entry?.tag;
-        if (!tag?.name?.trim() || !tag?.slug?.trim()) {
-            throw new Error('tag backfill entry has invalid tag metadata');
-        }
-        if (!known.has(tag.slug)) {
-            await api.createTag({ name: tag.name.trim(), slug: tag.slug.trim() });
-            known.add(tag.slug);
-            createdTags += 1;
-        }
-        for (const albumSlug of entry.albumSlugs ?? []) {
-            const album = await api.findAdminAlbumBySlug(albumSlug);
-            if (!album) throw new Error(`tag_backfill_album_not_found:${albumSlug}`);
-            const tagSlugs = albumTagSlugs(album);
-            if (!tagSlugs.includes(tag.slug)) {
-                await api.updateAlbum(album.id, { tagSlugs: [...tagSlugs, tag.slug] });
-                updatedAlbums += 1;
-            }
-        }
+    if (
+        receipt?.id !== albumId ||
+        receipt?.status !== 'published' ||
+        receipt.coverImageId !== coverImageId
+    ) {
+        throw new Error(`album_import_receipt_invalid:${album.slug}`);
     }
-    return { createdTags, updatedAlbums };
+    return markPublished(journalAlbum, coverImageId);
 }
 
 export class ProductionAlbumApi {
@@ -363,28 +380,22 @@ export class ProductionAlbumApi {
     }
 
     getAdminAlbum(id) {
-        return this.client.request(`/albums/admin/${encodeURIComponent(id)}`);
+        return this.client.request(`/albums/admin/${encodeURIComponent(id)}?importUploads=true`);
     }
 
     updateAlbum(id, body) {
-        return this.client.request(`/albums/${encodeURIComponent(id)}`, { method: 'PATCH', body });
-    }
-
-    setCover(id, imageId) {
-        return this.client.request(`/albums/${encodeURIComponent(id)}/cover`, {
+        return this.client.request(`/albums/${encodeURIComponent(id)}`, {
             method: 'PATCH',
-            body: { imageId },
+            body,
+            retry: false,
         });
     }
 
-    publishAlbum(id) {
-        return this.client.request(`/albums/${encodeURIComponent(id)}/publish`, {
+    finalizeImport(id, body) {
+        return this.client.request(`/albums/${encodeURIComponent(id)}/finalize-import`, {
             method: 'PATCH',
+            body,
         });
-    }
-
-    updateImage(id, body) {
-        return this.client.request(`/images/${encodeURIComponent(id)}`, { method: 'PATCH', body });
     }
 
     getTags() {
@@ -392,7 +403,7 @@ export class ProductionAlbumApi {
     }
 
     createTag(body) {
-        return this.client.request('/tags', { method: 'POST', body });
+        return this.client.request('/tags', { method: 'POST', body, retry: false });
     }
 
     presign(body) {

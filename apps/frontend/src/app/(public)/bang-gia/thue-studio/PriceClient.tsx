@@ -25,9 +25,11 @@ export default function StudioRentalPrice({
           NDTStudio
         </p>
         <h1 className="font-bold text-3xl md:text-5xl tracking-tight">{t('BẢNG GIÁ THUÊ STUDIO')}</h1>
-        <p className="mx-auto max-w-xl text-neutral-600 dark:text-neutral-400 text-sm md:text-base leading-6">
-          {t('Chọn phông phù hợp với buổi chụp của bạn. Giá thuê cho 2 giờ đầu và mỗi giờ tiếp theo được niêm yết riêng bên dưới.')}
-        </p>
+        {packages.length > 0 && (
+          <p className="mx-auto max-w-xl text-balance text-neutral-600 dark:text-neutral-400 text-sm md:text-base leading-6">
+            {t('Giá mỗi gói áp dụng cho 2 giờ đầu. Từ giờ thứ 3, bạn trả thêm theo đơn giá từng giờ.')}
+          </p>
+        )}
       </header>
 
       {packages.length ? (
@@ -37,13 +39,13 @@ export default function StudioRentalPrice({
               key={item.id}
               className="flex flex-col border border-neutral-300 dark:border-neutral-700 rounded-2xl min-w-0 overflow-hidden"
             >
-              <div className="bg-neutral-100 dark:bg-neutral-900 px-6 py-5 border-neutral-300 dark:border-neutral-700 border-b">
-                <h2 className="font-bold text-2xl">{t(item.name)}</h2>
+              <div className="bg-neutral-100 dark:bg-neutral-900 px-6 md:px-4 lg:px-6 py-5 border-neutral-300 dark:border-neutral-700 border-b">
+                <h2 className="font-bold text-2xl md:text-lg lg:text-2xl">{t(item.name)}</h2>
               </div>
-              <div className="flex-1 space-y-7 px-6 md:px-8 py-8">
+              <div className="@container flex-1 space-y-7 px-6 md:px-4 lg:px-8 py-8">
                 <div>
                   <p className="text-neutral-500 dark:text-neutral-400 text-sm">{t('2 giờ đầu')}</p>
-                  <p className="mt-2 font-bold tabular-nums text-4xl sm:text-5xl tracking-tight">
+                  <p className="mt-2 font-bold tabular-nums text-[min(3rem,15cqi)] leading-none tracking-tight">
                     {formatPriceVnd(item.initialPrice)}
                   </p>
                 </div>
@@ -57,9 +59,10 @@ export default function StudioRentalPrice({
               </div>
               <Link
                 href="/lien-he#ho-tro-nhanh"
-                className="flex justify-center items-center gap-2 bg-neutral-800 hover:bg-black dark:bg-neutral-200 dark:hover:bg-white px-6 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-4px] min-h-12 font-semibold text-white dark:text-neutral-900 text-sm transition-colors"
+                className="flex justify-center items-center gap-2 bg-neutral-800 hover:bg-black dark:bg-neutral-200 dark:hover:bg-white px-6 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-4px] min-h-12 font-semibold text-center text-white dark:text-neutral-900 text-sm transition-colors"
               >
-                {t('Liên hệ thuê studio')} <ArrowUpRight size={17} aria-hidden="true" />
+                {item.id === 'phong-makeup' ? t('Liên hệ thuê phòng') : t('Liên hệ thuê studio')}
+                <ArrowUpRight size={17} className="shrink-0" aria-hidden="true" />
               </Link>
             </article>
           ))}
@@ -68,6 +71,15 @@ export default function StudioRentalPrice({
         <EmptyPricing />
       )}
 
+      {packages.some(item => item.id !== 'phong-makeup') && <StudioDetails />}
+    </div>
+  )
+}
+
+function StudioDetails() {
+  const { t } = useLocalization()
+  return (
+    <>
       <section
         aria-labelledby="studio-space"
         className="py-8 border-neutral-300 border-y dark:border-neutral-700 text-center"
@@ -82,7 +94,7 @@ export default function StudioRentalPrice({
 
       <section aria-labelledby="studio-amenities">
         <h2 id="studio-amenities" className="font-bold text-2xl">
-          {t('Tiện ích đi kèm')}
+          {t('Tiện ích khi thuê studio chụp ảnh')}
         </h2>
         <ul className="gap-x-8 gap-y-6 grid sm:grid-cols-2 lg:grid-cols-3 mt-6">
           {studioAmenities.map(item => (
@@ -115,6 +127,6 @@ export default function StudioRentalPrice({
           {t('Liên hệ tư vấn')} <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
       </section>
-    </div>
+    </>
   )
 }

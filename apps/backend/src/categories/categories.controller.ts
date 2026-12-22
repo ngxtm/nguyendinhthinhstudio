@@ -1,14 +1,19 @@
 import {
   Controller,
   Get,
+  Header,
   Post,
   Body,
   Patch,
   Param,
   Delete,
   Query,
+  Req,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
+import { ConfirmLabelUsageDto } from '../albums/dto/confirm-label-usage.dto';
+import type { AuditedRequest } from '../audit/audit.interceptor';
+import { auditLabelCreation } from '../audit/label-creation';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -30,8 +35,10 @@ export class CategoriesController {
   @Roles('admin')
   @ApiOperation({ summary: 'Tạo category mới' })
   @ApiCreatedResponse({ description: 'Category đã được tạo thành công' })
-  create(@Body() createCategoryDto: CreateCategoryDto) {
-    return this.categoriesService.create(createCategoryDto);
+  create(@Body() dto: CreateCategoryDto, @Req() request: AuditedRequest) {
+    return auditLabelCreation(request, 'category', () =>
+      this.categoriesService.create(dto),
+    );
   }
 
   @Get()
@@ -42,10 +49,22 @@ export class CategoriesController {
     return this.categoriesService.findAll(locale);
   }
 
+  @Get('admin')
+  @Roles('admin')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Danh mục và số bộ ảnh đang liên kết, kể cả bản nháp',
+  })
+  findAdminAll() {
+    return this.categoriesService.findAdminAll();
+  }
+
   @Get('navigation')
   @Public()
   @ApiOperation({ summary: 'Lấy cây category công khai cho menu thư viện' })
-  findPublicNavigation(@Query('locale', PublicLocalePipe) locale: PublicLocale) {
+  findPublicNavigation(
+    @Query('locale', PublicLocalePipe) locale: PublicLocale,
+  ) {
     return this.categoriesService.findPublicNavigation(locale);
   }
 
@@ -59,7 +78,10 @@ export class CategoriesController {
   @Get('slug/:slug')
   @Public()
   @ApiOperation({ summary: 'Lấy category công khai theo slug' })
-  findPublicBySlug(@Param('slug') slug: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+  findPublicBySlug(
+    @Param('slug') slug: string,
+    @Query('locale', PublicLocalePipe) locale: PublicLocale,
+  ) {
     return this.categoriesService.findPublicBySlug(slug, locale);
   }
 
@@ -67,7 +89,10 @@ export class CategoriesController {
   @Public()
   @ApiOperation({ summary: 'Lấy category theo ID' })
   @ApiCreatedResponse({ description: 'Lấy category thành công' })
-  findOne(@Param('id') id: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+  findOne(
+    @Param('id') id: string,
+    @Query('locale', PublicLocalePipe) locale: PublicLocale,
+  ) {
     return this.categoriesService.findOne(id, locale);
   }
 
@@ -86,8 +111,8 @@ export class CategoriesController {
   @Roles('admin')
   @ApiOperation({ summary: 'Xóa category' })
   @ApiCreatedResponse({ description: 'Category đã được xóa thành công' })
-  remove(@Param('id') id: string) {
-    return this.categoriesService.remove(id);
+  remove(@Param('id') id: string, @Query() preview: ConfirmLabelUsageDto) {
+    return this.categoriesService.remove(id, preview.usageVersion);
   }
 
   @Get(':id/usage')
@@ -100,9 +125,12 @@ export class CategoriesController {
 
   @Post(':id/bulk-remove')
   @Roles('admin')
-  @ApiOperation({ summary: 'Xóa category khỏi tất cả albums' })
-  @ApiCreatedResponse({ description: 'Xóa hàng loạt thành công' })
-  bulkRemoveFromAlbums(@Param('id') id: string) {
-    return this.categoriesService.bulkRemoveFromAlbums(id);
+  @ApiOperation({ summary: 'Gỡ danh mục khỏi các bộ ảnh đã xác nhận' })
+  @ApiCreatedResponse({ description: 'Gỡ liên kết trực tiếp thành công' })
+  bulkRemoveFromAlbums(
+    @Param('id') id: string,
+    @Body() dto: ConfirmLabelUsageDto,
+  ) {
+    return this.categoriesService.bulkRemoveFromAlbums(id, dto.usageVersion);
   }
 }

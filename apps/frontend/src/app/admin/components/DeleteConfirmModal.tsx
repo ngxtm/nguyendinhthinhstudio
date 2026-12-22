@@ -15,6 +15,9 @@ interface DeleteConfirmModalProps {
   itemType: 'category' | 'tag'
   isUsed: boolean
   albumCount: number
+  inheritedCount?: number
+  childrenCount?: number
+  usageChanged?: boolean
   albums: Array<{ id: string; title: string; slug: string }>
   isLoading?: boolean
 }
@@ -33,10 +36,17 @@ export default function DeleteConfirmModal({
   itemType,
   isUsed,
   albumCount,
+  inheritedCount = 0,
+  childrenCount = 0,
+  usageChanged = false,
   albums,
   isLoading = false
 }: DeleteConfirmModalProps) {
   const typeText = itemType === 'category' ? 'danh mục' : 'thẻ'
+  const bulkAction =
+    itemType === 'category'
+      ? `Gỡ “${itemName}” khỏi ${albumCount} bộ ảnh được gán trực tiếp`
+      : `Xóa "${itemName}" khỏi tất cả ${albumCount} bộ ảnh`
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
 
   const closeIfIdle = () => {
@@ -75,7 +85,7 @@ export default function DeleteConfirmModal({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white p-6 text-left align-middle shadow-xl transition-all text-gray-900 [color-scheme:light]">
+              <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white p-6 text-left align-middle text-gray-900 [color-scheme:light] shadow-xl transition-all">
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -103,46 +113,59 @@ export default function DeleteConfirmModal({
 
                 {/* Content */}
                 <div className="mt-6">
+                  {usageChanged && (
+                    <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">
+                      {itemType === 'category' ? 'Danh mục' : 'Thẻ'} hoặc danh sách bộ ảnh đã thay đổi. Hãy kiểm tra và xác nhận lại.
+                    </p>
+                  )}
                   {isUsed ? (
                     <>
                       {/* Warning Message */}
-                      <div className="rounded-lg bg-amber-50 p-4">
-                        <p className="text-sm text-amber-800">
-                          <strong>&quot;{itemName}&quot;</strong> đang được sử dụng trong <strong>{albumCount}</strong>{' '}
-                          bộ ảnh. Bạn cần xóa {typeText} khỏi các bộ ảnh trước khi có thể xóa nó.
-                        </p>
+                      <div className="space-y-2 rounded-lg bg-amber-50 p-4 text-sm text-amber-800">
+                        <strong>{itemName}</strong>
+                        {albumCount > 0 && (
+                          <p>{albumCount} bộ ảnh được gán trực tiếp. Hãy gỡ các liên kết này trước khi xóa.</p>
+                        )}
+                        {inheritedCount > 0 && <p>{inheritedCount} bộ ảnh kế thừa danh mục này từ danh mục con.</p>}
+                        {childrenCount > 0 && (
+                          <p>Hãy chuyển hoặc bỏ liên kết cha của {childrenCount} danh mục con trước khi xóa.</p>
+                        )}
                       </div>
 
                       {/* Albums List */}
-                      <div className="mt-4">
-                        <h4 className="text-sm font-medium text-gray-900">Các bộ ảnh đang sử dụng {typeText} này:</h4>
-                        <div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-3">
-                          {albums.map(album => (
-                            <div
-                              key={album.id}
-                              className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm shadow-sm"
-                            >
-                              <span className="font-medium text-gray-900">{album.title}</span>
-                              <a
-                                href={`/admin/albums/${album.slug}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs text-blue-600 hover:text-blue-800 hover:underline"
+                      {albums.length > 0 && (
+                        <div className="mt-4">
+                          <h4 className="text-sm font-medium text-gray-900">
+                            Bộ ảnh được gán trực tiếp ({albums.length}/{albumCount})
+                          </h4>
+                          <div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-3">
+                            {albums.map(album => (
+                              <div
+                                key={album.id}
+                                className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm shadow-sm"
                               >
-                                Xem bộ ảnh →
-                              </a>
-                            </div>
-                          ))}
+                                <span className="font-medium text-gray-900">{album.title}</span>
+                                <a
+                                  href={`/admin/albums/${album.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs text-blue-600 hover:text-blue-800 hover:underline"
+                                >
+                                  Xem bộ ảnh →
+                                </a>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Bulk Remove Section */}
                       {onBulkRemove && (
                         <div className="mt-4 rounded-lg border-2 border-red-200 bg-red-50 p-4">
-                          <h4 className="text-sm font-semibold text-red-900">Xóa hàng loạt</h4>
+                          <h4 className="text-sm font-semibold text-red-900">Gỡ liên kết trực tiếp</h4>
                           <p className="mt-1 text-xs text-red-700">
-                            Xóa <strong>&quot;{itemName}&quot;</strong> khỏi tất cả {albumCount} bộ ảnh cùng lúc. Hành
-                            động này không thể hoàn tác.
+                            {itemType === 'category' && 'Bộ ảnh thuộc danh mục con vẫn kế thừa danh mục này. '}
+                            Thao tác này không thể hoàn tác.
                           </p>
                           <button
                             type="button"
@@ -150,7 +173,7 @@ export default function DeleteConfirmModal({
                             disabled={isLoading}
                             className="mt-3 w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            {isLoading ? 'Đang xóa...' : `Xóa "${itemName}" khỏi tất cả ${albumCount} bộ ảnh`}
+                            {isLoading ? 'Đang gỡ...' : bulkAction}
                           </button>
                         </div>
                       )}
@@ -191,12 +214,7 @@ export default function DeleteConfirmModal({
                   <ConfirmDialog
                     open={bulkConfirmOpen}
                     title={`Xóa ${typeText} khỏi bộ ảnh?`}
-                    description={
-                      <>
-                        Xóa <strong>&quot;{itemName}&quot;</strong> khỏi <strong>{albumCount}</strong> bộ ảnh? Hành động
-                        này không thể hoàn tác.
-                      </>
-                    }
+                    description={<>{bulkAction}? Thao tác này không thể hoàn tác.</>}
                     confirmLabel="Xóa hàng loạt"
                     isPending={isLoading}
                     onClose={() => setBulkConfirmOpen(false)}

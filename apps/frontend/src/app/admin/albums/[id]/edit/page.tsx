@@ -12,10 +12,12 @@ import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   getAlbum,
+  getAdminAlbumById,
   updateAlbum,
   deleteAlbum,
   getTags,
   getCategories,
+  ApiError,
   type UpdateAlbumDto,
   type Tag,
   type Album,
@@ -27,6 +29,45 @@ import ConfirmDialog from '../../../components/ConfirmDialog'
 import ContentTranslationButton from '../../../components/ContentTranslationDialog'
 import { getAdminAlbumDetailHref, getAdminAlbumListHref, parseAdminAlbumListContext } from '../../list-context'
 
+function albumFields(albumData: Album) {
+  return {
+    title: albumData.title,
+    slug: albumData.slug,
+    description: albumData.description || '',
+    shootDate: albumData.shootDate?.slice(0, 10) ?? '',
+    categoryIds: (albumData.categories || []).filter(cat => cat.source === 'manual').map(cat => cat.id),
+    tagSlugs: normalizeAlbumTags(albumData.tags).map(tag => tag.slug),
+    status: albumData.status,
+    isFeatured: albumData.isFeatured,
+    metaTitle: albumData.metaTitle || '',
+    metaDescription: albumData.metaDescription || ''
+  }
+}
+
+type AlbumForm = ReturnType<typeof albumFields>
+
+function albumChanges(album: Album, form: AlbumForm): Partial<AlbumForm> {
+  const initial = albumFields(album)
+  const changed = Object.entries(form).filter(([key, value]) => {
+    const original = initial[key as keyof AlbumForm]
+    if (Array.isArray(value) && Array.isArray(original)) {
+      return value.length !== original.length || value.some(item => !original.includes(item))
+    }
+    return value !== original
+  })
+  return Object.fromEntries(changed)
+}
+
+function albumPatch(album: Album, form: AlbumForm): UpdateAlbumDto {
+  const patch: UpdateAlbumDto = albumChanges(album, form)
+  // Keep empty strings in the form during a conflict. Only the API uses null to clear.
+  for (const field of ['description', 'shootDate', 'metaTitle', 'metaDescription'] as const) {
+    if (patch[field]?.trim() === '') patch[field] = null
+  }
+  if (patch.tagSlugs || patch.categoryIds) patch.classificationVersion = album.classificationVersion
+  return patch
+}
+
 export default function EditAlbumPage() {
   const params = useParams()
   const router = useRouter()
@@ -37,13 +78,14 @@ export default function EditAlbumPage() {
 
   const [album, setAlbum] = useState<Album | null>(null)
   const [loading, setLoading] = useState(false)
+  const [labelConflict, setLabelConflict] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
   const [tags, setTags] = useState<Tag[]>([])
   const [categories, setCategories] = useState<ComboboxCategory[]>([])
   const [selectedCategories, setSelectedCategories] = useState<ComboboxCategory[]>([])
-  const [formData, setFormData] = useState<UpdateAlbumDto>({
+  const [formData, setFormData] = useState<AlbumForm>({
     title: '',
     slug: '',
     description: '',
@@ -103,30 +145,46 @@ export default function EditAlbumPage() {
       const mappedCategories = allCategories.map(mapCategoryToOption)
       setCategories(mappedCategories)
 
-      const manualCategoryIds = (albumData.categories || []).filter(cat => cat.source === 'manual').map(cat => cat.id)
-      const selectedFromCatalog = mappedCategories.filter(cat => manualCategoryIds.includes(cat.id))
-      setSelectedCategories(selectedFromCatalog)
-
-      const normalizedTags = normalizeAlbumTags(albumData.tags)
-
-      // Populate form with album data
-      setFormData({
-        title: albumData.title,
-        slug: albumData.slug,
-        description: albumData.description || '',
-        shootDate: albumData.shootDate?.slice(0, 10) ?? '',
-        categoryIds: manualCategoryIds,
-        tagSlugs: normalizedTags.map(t => t.slug),
-        status: albumData.status,
-        isFeatured: albumData.isFeatured,
-        metaTitle: albumData.metaTitle || '',
-        metaDescription: albumData.metaDescription || ''
-      })
+      const initial = albumFields(albumData)
+      setSelectedCategories(mappedCategories.filter(cat => initial.categoryIds.includes(cat.id)))
+      setFormData(initial)
+      setLabelConflict(false)
     } catch (error) {
       console.error('Failed to load data:', error)
       toast.error('Không thể tải bộ ảnh')
     } finally {
       setLoadingData(false)
+    }
+  }
+
+  async function reloadClassification() {
+    if (!album || loading) return
+    setLoading(true)
+    try {
+      const [current, allTags, allCategories] = await Promise.all([
+        getAdminAlbumById(album.id),
+        getTags(true),
+        getCategories(true)
+      ])
+      if (current.id !== album.id) throw new Error('Album changed')
+      const options = allCategories.map(mapCategoryToOption)
+      const latest = albumFields(current)
+      const { categoryIds, tagSlugs } = latest
+      setTags(allTags)
+      setCategories(options)
+      setSelectedCategories(options.filter(cat => categoryIds.includes(cat.id)))
+      // A concurrent rename invalidates the route slug. Keep only locally edited metadata.
+      setAlbum(current)
+      setFormData(fields => {
+        const edits = albumChanges(album, fields)
+        return { ...latest, ...edits, categoryIds, tagSlugs }
+      })
+      setLabelConflict(false)
+      toast.success('Đã tải lại thẻ và danh mục. Bạn có thể chọn lại trước khi lưu.')
+    } catch {
+      toast.error('Không thể tải lại thẻ và danh mục. Vui lòng thử lại.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -213,13 +271,20 @@ export default function EditAlbumPage() {
 
     try {
       setLoading(true)
-      const updated = await updateAlbum(album.id, formData)
+      const changes = albumPatch(album, formData)
+      const updated = Object.keys(changes).length ? await updateAlbum(album.id, changes) : album
       toast.success('Đã cập nhật bộ ảnh!')
 
-      // If slug changed, redirect to new URL
-      const nextSlug = updated.slug !== slug ? updated.slug : slug
-      router.push(getAdminAlbumDetailHref(nextSlug, listContext))
+      router.push(getAdminAlbumDetailHref(updated.slug, listContext))
     } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 409 &&
+        (error.data as { code?: string } | undefined)?.code === 'album_classification_changed'
+      ) {
+        setLabelConflict(true)
+        return
+      }
       console.error('Failed to update album:', error)
       toast.error('Không thể cập nhật bộ ảnh. Vui lòng thử lại.')
     } finally {
@@ -270,7 +335,7 @@ export default function EditAlbumPage() {
       {/* Header */}
       <div className="mb-8">
         <Link
-          href={getAdminAlbumDetailHref(slug, listContext)}
+          href={getAdminAlbumDetailHref(album.slug, listContext)}
           className="mb-4 inline-flex items-center gap-2 text-gray-600 hover:text-gray-900"
         >
           <ArrowLeft size={20} />
@@ -391,6 +456,7 @@ export default function EditAlbumPage() {
                     <button
                       key={tag.id}
                       type="button"
+                      aria-pressed={!!isSelected}
                       onClick={() => toggleTag(tag.slug)}
                       className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                         isSelected ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -473,6 +539,23 @@ export default function EditAlbumPage() {
             </div>
           </div>
 
+          {labelConflict && (
+            <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              <p className="font-medium">Thẻ hoặc danh mục đã thay đổi ở nơi khác. Bộ ảnh chưa được lưu.</p>
+              <p className="mt-1">
+                Tải lại để xem phân loại mới nhất. Bạn cần chọn lại các thẻ và danh mục vừa sửa. Nội dung khác vẫn được
+                giữ.
+              </p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={reloadClassification}
+                className="mt-3 rounded-md border border-amber-700 px-3 py-2 font-medium disabled:opacity-50"
+              >
+                Tải lại thẻ và danh mục
+              </button>
+            </div>
+          )}
           {/* Actions */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
             <div className="flex gap-4">
@@ -484,7 +567,7 @@ export default function EditAlbumPage() {
                 {loading ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
               <Link
-                href={getAdminAlbumDetailHref(slug, listContext)}
+                href={getAdminAlbumDetailHref(album.slug, listContext)}
                 className="rounded-lg border border-gray-300 px-6 py-3 font-medium transition-colors hover:bg-gray-50"
               >
                 Hủy

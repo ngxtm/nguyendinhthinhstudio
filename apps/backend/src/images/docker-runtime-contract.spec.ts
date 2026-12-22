@@ -235,6 +235,25 @@ describe('Compose image-upload process roles', () => {
       /\r?\n {2}backend-migrate:\r?\n([\s\S]*?)(?=\r?\n {2}[\w-]+:\r?\n|\r?\nnetworks:)/,
     )?.[1] ?? '';
 
+  it('keeps optional album AI credentials and the gateway network on the API alone', () => {
+    expect(backend).toContain('ALBUM_AI_ENABLED=${ALBUM_AI_ENABLED:-false}');
+    expect(backend).toContain(
+      'ALBUM_AI_AUTO_SCAN_ENABLED=${ALBUM_AI_AUTO_SCAN_ENABLED:-false}',
+    );
+    expect(backend).toContain('OMNIROUTE_BASE_URL=http://omniroute:20128/v1');
+    expect(backend).toContain('- album-ai');
+    const outsideApi = compose.replace(backend, '');
+    expect(outsideApi).not.toContain('- album-ai');
+    for (const key of [
+      'OMNIROUTE_API_KEY',
+      'CLOUDFLARE_AI_ACCOUNT_ID',
+      'CLOUDFLARE_AI_API_TOKEN',
+    ]) {
+      expect(backend).toContain(key + '=${' + key + ':-}');
+      expect(outsideApi).not.toContain(key);
+    }
+  });
+
   it('keeps reconciler R2, cutover, and operator secrets out of the API', () => {
     expect(backend).toContain('IMAGE_UPLOAD_PROCESS_ROLE=api');
     for (const secret of [
@@ -309,5 +328,4 @@ describe('Compose image-upload process roles', () => {
       'IMAGE_UPLOAD_BUILD_FINGERPRINT=${BACKEND_IMAGE',
     );
   });
-
 });

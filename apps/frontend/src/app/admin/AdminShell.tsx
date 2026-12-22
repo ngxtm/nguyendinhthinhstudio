@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Tag,
   FolderOpen,
+  Sparkles,
   LibraryBig,
   Users,
   Menu,
@@ -38,6 +39,7 @@ const NAV_ENTRIES: NavEntry[] = [
       { href: '/admin/albums', label: 'Bộ ảnh', icon: <ImageIcon size={18} /> },
       { href: '/admin/categories', label: 'Danh mục', icon: <FolderOpen size={18} /> },
       { href: '/admin/tags', label: 'Thẻ', icon: <Tag size={18} /> },
+      { href: '/admin/ai-suggestions', label: 'Gợi ý phân loại', icon: <Sparkles size={18} /> },
       { href: '/admin/library', label: 'Cấu hình thư viện', icon: <LibraryBig size={18} /> }
     ]
   },

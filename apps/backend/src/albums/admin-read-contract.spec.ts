@@ -1,77 +1,116 @@
+import { NotFoundException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { PrismaService } from '../prisma/prisma.service';
 import { AlbumsService } from './albums.service';
 
 describe('album public/admin read contracts', () => {
+  const album = {
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+  };
+  const published = {
+    id: 'a',
+    title: 'A',
+    slug: 'a',
+    status: 'published',
+    deleteStatus: 'active',
+    tags: [],
+    categories: [],
+    images: [],
+    _count: { images: 0 },
+  };
+  const draft = {
+    ...published,
+    status: 'draft',
+    slug: 'testing-223',
+    googleDriveLink: 'private',
+  };
+  let service: AlbumsService;
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        AlbumsService,
+        { provide: PrismaService, useValue: { album } },
+      ],
+    })
+      .useMocker(() => ({}))
+      .compile();
+    service = module.get(AlbumsService);
+  });
+
   it('public list rejects privileged status and always queries published active albums', async () => {
-    const prisma: any = { album: { findMany: jest.fn().mockResolvedValue([]) } };
-    const service = new AlbumsService(prisma, {} as any, {} as any, { presentImage: (x: any) => x } as any, { clearCache: jest.fn() } as any);
-    await expect(service.findAll({ status: 'draft' } as any)).rejects.toThrow();
-    await service.findAll({ status: 'published' } as any);
-    expect(prisma.album.findMany.mock.calls[0][0].where).toEqual({ AND: [{ status: 'published' }, { deleteStatus: 'active' }] });
+    album.findMany.mockResolvedValue([]);
+    await expect(service.findAll({ status: 'draft' })).rejects.toThrow();
+    expect(album.findMany).not.toHaveBeenCalled();
+    await service.findAll({ status: 'published' });
+    expect(album.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: 'published', deleteStatus: 'active' },
+      }),
+    );
   });
 
   it('public detail queries only published active albums and strips private fields', async () => {
-    const row: any = { id: 'a', title: 'A', slug: 'a', status: 'published', deleteStatus: 'active', googleDriveLink: 'secret', scheduledPublishAt: null, deleteStartedAt: null, metaTitle: null, metaDescription: null, tags: [], categories: [], images: [] };
-    const prisma: any = { album: { findUnique: jest.fn().mockResolvedValue(row) } };
-    const service = new AlbumsService(prisma, {} as any, {} as any, { presentImage: (x: any) => x } as any, { clearCache: jest.fn() } as any);
+    album.findUnique.mockResolvedValue({
+      ...published,
+      googleDriveLink: 'private',
+      scheduledPublishAt: null,
+      deleteStartedAt: null,
+      metaTitle: null,
+      metaDescription: null,
+    });
     const result = await service.findBySlug('a');
-    expect(prisma.album.findUnique.mock.calls[0][0].where).toEqual({ slug: 'a', status: 'published', deleteStatus: 'active' });
+    expect(album.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { slug: 'a', status: 'published', deleteStatus: 'active' },
+      }),
+    );
     expect(result).not.toHaveProperty('googleDriveLink');
     expect(result).not.toHaveProperty('scheduledPublishAt');
     expect(result).not.toHaveProperty('deleteStatus');
     expect(result).not.toHaveProperty('deleteStartedAt');
+    expect(result).not.toHaveProperty('classificationVersion');
+    expect(result).not.toHaveProperty('_count');
+    expect(result.imageCount).toBe(0);
   });
 
   it('public detail throws when the album is missing', async () => {
-    const prisma: any = { album: { findUnique: jest.fn().mockResolvedValue(null) } };
-    const service = new AlbumsService(prisma, {} as any, {} as any, { presentImage: (x: any) => x } as any, { clearCache: jest.fn() } as any);
-    await expect(service.findBySlug('missing')).rejects.toThrow();
+    album.findUnique.mockResolvedValue(null);
+    await expect(service.findBySlug('missing')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('public detail does not increment view count (delegated to the view endpoint)', async () => {
-    const row: any = { id: 'a', title: 'A', slug: 'a', status: 'published', deleteStatus: 'active', tags: [], categories: [], images: [] };
-    const update = jest.fn();
-    const prisma: any = { album: { findUnique: jest.fn().mockResolvedValue(row), update } };
-    const service = new AlbumsService(prisma, {} as any, {} as any, { presentImage: (x: any) => x } as any, { clearCache: jest.fn() } as any);
+    album.findUnique.mockResolvedValue(published);
     await service.findBySlug('a');
-    expect(update).not.toHaveBeenCalled();
+    expect(album.update).not.toHaveBeenCalled();
+    expect(album.updateMany).not.toHaveBeenCalled();
   });
 
   it('provides an admin album read path without view increment', async () => {
-    const row: any = { id: 'a', title: 'A', slug: 'a', status: 'draft', deleteStatus: 'active', googleDriveLink: 'secret', tags: [], categories: [], images: [] };
-    const prisma: any = { album: { findUnique: jest.fn().mockResolvedValue(row), findMany: jest.fn().mockResolvedValue([row]) } };
-    const service = new AlbumsService(prisma, {} as any, {} as any, { presentImage: (x: any) => x } as any, { clearCache: jest.fn() } as any);
-    await expect(service.findAdminById('a')).resolves.toMatchObject({ googleDriveLink: 'secret' });
-    expect(prisma.album.findUnique).toHaveBeenCalled();
+    album.findUnique.mockResolvedValue(draft);
+    const result = await service.findAdminById('a');
+    expect(result.googleDriveLink).toBe('private');
+    expect(result.classificationVersion).toMatch(/^[a-f0-9]{64}$/);
+    expect(album.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'a' } }),
+    );
+    expect(album.update).not.toHaveBeenCalled();
+    expect(album.updateMany).not.toHaveBeenCalled();
   });
 
   it('provides an admin slug read path for draft albums', async () => {
-    const row: any = {
-      id: 'album-id',
-      title: 'Draft album',
-      slug: 'testing-223',
-      status: 'draft',
-      deleteStatus: 'active',
-      googleDriveLink: 'secret',
-      tags: [],
-      categories: [],
-      images: [],
-    };
-    const prisma: any = {
-      album: { findUnique: jest.fn().mockResolvedValue(row) },
-    };
-    const service = new AlbumsService(
-      prisma,
-      {} as any,
-      {} as any,
-      { presentImage: (x: any) => x } as any,
-      { clearCache: jest.fn() } as any,
-    );
-
-    await expect(service.findAdminBySlug('testing-223')).resolves.toMatchObject({
-      status: 'draft',
-      googleDriveLink: 'secret',
-    });
-    expect(prisma.album.findUnique).toHaveBeenCalledWith(
+    album.findUnique.mockResolvedValue(draft);
+    const result = await service.findAdminBySlug('testing-223');
+    expect(result.status).toBe('draft');
+    expect(result.googleDriveLink).toBe('private');
+    expect(result.classificationVersion).toMatch(/^[a-f0-9]{64}$/);
+    expect(album.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { slug: 'testing-223' } }),
     );
   });

@@ -196,14 +196,37 @@ export class PricingService {
     };
   }
 
+  private catalogPrices(packages: PricingCatalogCategory['packages']) {
+    return Object.fromEntries(
+      packages
+        .flatMap((item) => [item, ...(item.additionalRates ?? [])])
+        .map((item) => [item.id, item.priceVnd]),
+    );
+  }
+
+  private readPrices(category: PricingCatalogCategory, prices: unknown) {
+    // Only older stored studio snapshots lack both makeup rates. Keep writes
+    // and partially damaged snapshots subject to full price validation.
+    if (
+      category.id === 'thue-studio' &&
+      prices &&
+      typeof prices === 'object' &&
+      !Array.isArray(prices)
+    ) {
+      const room = this.catalogPrices(
+        category.packages.filter((item) => item.id === 'phong-makeup'),
+      );
+      if (Object.keys(room).every((id) => !(id in prices))) {
+        return this.validatePrices(category.id, { ...prices, ...room });
+      }
+    }
+    return this.validatePrices(category.id, prices);
+  }
+
   private read(categoryId: string, value?: string): AdminPricing {
     const category = this.category(categoryId);
     if (value === undefined) {
-      const defaults = Object.fromEntries(
-        category.packages
-          .flatMap((item) => [item, ...(item.additionalRates ?? [])])
-          .map((item) => [item.id, item.priceVnd]),
-      );
+      const defaults = this.catalogPrices(category.packages);
       return {
         category: categoryId as PricingCategoryId,
         revision: 'initial',
@@ -234,8 +257,8 @@ export class PricingService {
       return {
         category: parsed.category,
         revision: parsed.revision,
-        draft: this.validatePrices(categoryId, parsed.draft),
-        published: this.validatePrices(categoryId, parsed.published),
+        draft: this.readPrices(category, parsed.draft),
+        published: this.readPrices(category, parsed.published),
         draftHiddenPackageIds: this.validateHiddenPackageIds(
           categoryId,
           parsed.draftHiddenPackageIds === undefined
