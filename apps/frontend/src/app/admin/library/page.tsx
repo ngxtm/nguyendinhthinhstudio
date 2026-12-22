@@ -2,7 +2,7 @@
 
 /**
  * Quản lý thư viện
- * Cấu hình branding studio + gallery (lưu qua SiteSettings key-value).
+ * Thông tin studio (lưu qua SiteSettings key-value).
  */
 
 import { useEffect, useState } from 'react';
@@ -21,12 +21,6 @@ interface BrandingSettings {
   workingHours: string;
 }
 
-interface GallerySettings {
-  defaultAlbumStatus: 'draft' | 'published';
-  featuredLimit: number;
-  galleryPageSize: number; // số album (bộ ảnh) mỗi trang gallery
-}
-
 const DEFAULT_BRANDING: BrandingSettings = {
   name: '',
   tagline: '',
@@ -38,17 +32,10 @@ const DEFAULT_BRANDING: BrandingSettings = {
   workingHours: '',
 };
 
-const DEFAULT_GALLERY: GallerySettings = {
-  defaultAlbumStatus: 'draft',
-  featuredLimit: 8,
-  galleryPageSize: 24,
-};
-
 export default function LibrarySettingsPage() {
   const [branding, setBranding] = useState<BrandingSettings>(DEFAULT_BRANDING);
-  const [gallery, setGallery] = useState<GallerySettings>(DEFAULT_GALLERY);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState<'branding' | 'gallery' | null>(null);
+  const [saving, setSaving] = useState<'branding' | null>(null);
 
   useAbortableEffect((signal) => {
     async function load() {
@@ -56,7 +43,6 @@ export default function LibrarySettingsPage() {
         const settings = await getSiteSettings();
         if (signal.aborted) return;
         if (settings.branding) setBranding({ ...DEFAULT_BRANDING, ...(settings.branding as Partial<BrandingSettings>) });
-        if (settings.gallery) setGallery({ ...DEFAULT_GALLERY, ...(settings.gallery as Partial<GallerySettings>) });
       } catch (err) {
         if (!signal.aborted) toast.error('Không thể tải cấu hình thư viện');
       } finally {
@@ -73,18 +59,6 @@ export default function LibrarySettingsPage() {
       toast.success('Đã lưu thông tin studio');
     } catch {
       toast.error('Lưu thông tin studio thất bại');
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  const saveGallery = async () => {
-    setSaving('gallery');
-    try {
-      await updateSiteSetting('gallery', gallery);
-      toast.success('Đã lưu cấu hình thư viện ảnh');
-    } catch {
-      toast.error('Lưu cấu hình thư viện ảnh thất bại');
     } finally {
       setSaving(null);
     }
@@ -188,55 +162,6 @@ export default function LibrarySettingsPage() {
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving === 'branding' ? 'Đang lưu…' : 'Lưu thông tin studio'}
-          </button>
-        </div>
-      </section>
-
-      {/* Gallery config */}
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold text-gray-900">Cấu hình thư viện ảnh</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Trạng thái bộ ảnh mặc định">
-            <select
-              value={gallery.defaultAlbumStatus}
-              onChange={(e) =>
-                setGallery({ ...gallery, defaultAlbumStatus: e.target.value as 'draft' | 'published' })
-              }
-              className="input"
-            >
-              <option value="draft">Bản nháp</option>
-              <option value="published">Công khai</option>
-            </select>
-          </Field>
-          <Field label="Số bộ ảnh nổi bật (trang chủ)">
-            <input
-              type="number"
-              min={1}
-              max={50}
-              value={gallery.featuredLimit}
-              onChange={(e) => setGallery({ ...gallery, featuredLimit: Number(e.target.value) })}
-              className="input"
-            />
-          </Field>
-          <Field label="Số bộ ảnh mỗi trang thư viện ảnh">
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={gallery.galleryPageSize}
-              onChange={(e) => setGallery({ ...gallery, galleryPageSize: Number(e.target.value) })}
-              className="input"
-            />
-          </Field>
-        </div>
-        <div className="mt-5">
-          <button
-            type="button"
-            onClick={saveGallery}
-            disabled={saving === 'gallery'}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving === 'gallery' ? 'Đang lưu…' : 'Lưu cấu hình thư viện ảnh'}
           </button>
         </div>
       </section>
