@@ -9,6 +9,7 @@ import { repairManifest } from './repair.mjs';
 function fixture(directory) {
     const images = Array.from({ length: 9 }, (_, index) => ({
         id: `image-${index + 1}`,
+        sourcePath: join(directory, `image-${index + 1}.jpg`),
         relativePath: `image-${index + 1}.jpg`,
         sourceSha256: String(index + 1).padStart(64, '0'),
         thumbnailDataUrl: `data:image/webp;base64,${index + 1}`,

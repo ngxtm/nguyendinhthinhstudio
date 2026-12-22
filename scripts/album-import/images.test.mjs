@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,7 +55,9 @@ test('rotates and writes a deterministic bounded WebP plus a reduced AI thumbnai
             .withMetadata({ orientation: 6 })
             .toFile(sourcePath);
 
-        const prepared = await prepareWebp({ sourcePath, outputPath: webpPath });
+        const sourceSha256 = createHash('sha256').update(await readFile(sourcePath)).digest('hex');
+        const prepared = await prepareWebp({ sourcePath, sourceSha256, outputPath: webpPath });
+        assert.deepEqual(prepared.data, await readFile(webpPath));
         const thumbnail = await prepareThumbnail({ sourcePath, outputPath: thumbnailPath });
         const preparedMetadata = await sharp(await readFile(webpPath)).metadata();
         const thumbnailMetadata = await sharp(await readFile(thumbnailPath)).metadata();
