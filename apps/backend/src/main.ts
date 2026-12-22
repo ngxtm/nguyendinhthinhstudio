@@ -5,7 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import * as bodyParser from 'body-parser';
 import { parseImageUploadRuntimeConfig } from './images/image-upload-runtime-config';
-import { IMAGE_UPLOAD_OPERATOR_SMOKE_HEADER_NAME } from './images/image-upload-ingress';
+import { apiCorsOptions } from './api-cors';
 import { apiIndexingMiddleware } from './seo/api-indexing.middleware';
 
 // Local development: load .env from apps/backend before reading process.env.
@@ -73,20 +73,7 @@ async function bootstrap() {
     SwaggerModule.setup('api', app, document);
   }
 
-  // Enable CORS with environment-based origins for production
-  const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || [
-    'http://localhost:3001',
-  ];
-  app.enableCors({
-    origin: allowedOrigins,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: [
-      'Authorization',
-      'Content-Type',
-      IMAGE_UPLOAD_OPERATOR_SMOKE_HEADER_NAME,
-    ],
-    credentials: false,
-  });
+  app.enableCors(apiCorsOptions(process.env.ALLOWED_ORIGINS));
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
