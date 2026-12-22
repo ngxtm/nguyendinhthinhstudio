@@ -63,7 +63,8 @@ function Suggestions() {
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">Gợi ý phân loại</h1>
           <p className="mt-2 text-sm leading-6 text-gray-600">
-            Duyệt thẻ và danh mục AI đề xuất từ ảnh bìa của các bộ ảnh đã xuất bản.
+            Duyệt thẻ và danh mục AI đề xuất sau khi xem ảnh bìa và 2 ảnh khác của mỗi bộ ảnh đã xuất bản. Nếu ảnh bìa
+            chưa đủ rõ, hãy bấm tên bộ ảnh để xem thêm.
           </p>
         </div>
         <div className="flex items-stretch gap-2">

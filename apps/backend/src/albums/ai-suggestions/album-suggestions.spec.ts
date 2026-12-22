@@ -64,6 +64,7 @@ describe('admin album suggestions', () => {
     $transaction: (operation: (client: unknown) => Promise<unknown>) =>
       operation(db),
     album: { findUnique: jest.fn() },
+    image: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
     tag: { findUnique: jest.fn(), findMany: jest.fn(), count: countMatching },
     category: {
@@ -147,6 +148,7 @@ describe('admin album suggestions', () => {
     role = 'admin';
     config.ALBUM_AI_ENABLED = 'true';
     db.album.findUnique.mockResolvedValue(album);
+    db.image.findMany.mockResolvedValue([]);
     db.tag.findUnique.mockResolvedValue(tag);
     db.category.findUnique.mockResolvedValue(category);
     db.tag.findMany.mockResolvedValue([tag]);
@@ -768,6 +770,57 @@ describe('admin album suggestions', () => {
         );
       });
     expect(http.mock.calls).toHaveLength(1);
+  });
+
+  it('shows both AI services the cover first, then the other photos that load', async () => {
+    db.image.findMany.mockResolvedValue(
+      ['a', 'b', 'broken', 'c', 'd', 'e'].map((name) => ({
+        r2ObjectKey: 'albums/fixture/' + name + '.webp',
+      })),
+    );
+    const colors = { cover: '#f00', d: '#00f' };
+    http.mockReset().mockImplementation(async (url, init) => {
+      if (url === lunaUrl) return new Response(null, { status: 503 });
+      if ((url as string).startsWith('https://api.cloudflare.com/'))
+        return workers();
+      expect(init).toMatchObject({ redirect: 'error' });
+      const source = Buffer.from(
+        (url as string).split('/').pop(),
+        'base64url',
+      ).toString();
+      const name = /fixture\/(\w+)\.webp/.exec(source)[1];
+      if (!(name in colors)) return new Response(null, { status: 500 });
+      const pixels = await sharp({
+        create: {
+          width: 8,
+          height: 8,
+          channels: 3,
+          background: colors[name as keyof typeof colors],
+        },
+      })
+        .webp({ lossless: true })
+        .toBuffer();
+      return new Response(Uint8Array.from(pixels), {
+        headers: { 'Content-Type': 'image/webp' },
+      });
+    });
+    await api.post(preview).send({}).expect(200);
+    const sent = http.mock.calls.filter(([, init]) => init.method === 'POST');
+    const primary = JSON.parse(requestBody(sent[0][1])) as {
+      input: { content: { image_url?: string }[] }[];
+    };
+    const backup = JSON.parse(requestBody(sent[1][1])) as { images: string[] };
+    const seen = primary.input[0].content.slice(1).map((c) => c.image_url);
+    expect(backup.images).toEqual(seen);
+    const dominant = await Promise.all(
+      seen.map(async (image) => {
+        const { channels } = await sharp(
+          Buffer.from(image.split(',')[1], 'base64'),
+        ).stats();
+        return channels[0].mean > 128 ? 'cover' : 'd';
+      }),
+    );
+    expect(dominant).toEqual(['cover', 'd']);
   });
 
   it('preserves orientation while removing image metadata before sending the thumbnail', async () => {

@@ -2496,7 +2496,8 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
           );
       }
       expect(await worker.runNext()).toBe(false);
-      expect(http).toHaveBeenCalledTimes(4);
+      // Two covers, the extra photo of the first album and two answers.
+      expect(http).toHaveBeenCalledTimes(5);
       const ids = await db.albumSuggestion.findMany({
         select: { albumId: true },
         orderBy: { albumId: 'asc' },
@@ -2920,6 +2921,104 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       ).toBe(1);
       expect(questions()[0]).toMatchObject([{ meaning }]);
     });
+  });
+
+  describe('photos sent to the AI', () => {
+    let a: Awaited<ReturnType<typeof album>>;
+    let scanId: string;
+    const key = (name: string) => 'albums/' + a.id + '/' + name + '.webp';
+
+    async function photos(names: string[], uploadStatus = 'completed') {
+      for (const [index, name] of names.entries()) {
+        await db.image.create({
+          data: {
+            albumId: a.id,
+            filename: name,
+            uploadStatus,
+            orderIndex: index + 1,
+            r2ObjectKey: key(name),
+          },
+        });
+      }
+    }
+    function photoName(url: unknown) {
+      if (
+        typeof url !== 'string' ||
+        !url.startsWith('https://thumbs.example.test/')
+      )
+        return undefined;
+      return Buffer.from(url.split('/').pop(), 'base64url')
+        .toString()
+        .replace(/^.*\/(\w+)\.webp$/, '$1');
+    }
+    const loaded = () =>
+      http.mock.calls.map(([url]) => photoName(url)).filter(Boolean);
+
+    beforeEach(async () => {
+      config.ALBUM_AI_AUTO_SCAN_ENABLED = 'false';
+      a = await album();
+      const tag = await db.tag.create({ data: { name: 'Hoa', slug: 'hoa' } });
+      await classify({ t0: 0.95 });
+      const { body } = await api
+        .post(root + '/scans')
+        .send({ tagId: tag.id })
+        .expect(201)
+        .then(asJson<{ id: string }>);
+      scanId = body.id;
+    });
+
+    it.each([
+      [[], ['cover']],
+      [['p1'], ['cover', 'p1']],
+      [
+        ['p1', 'p2'],
+        ['cover', 'p1', 'p2'],
+      ],
+      [
+        ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
+        ['cover', 'p3', 'p5'],
+      ],
+    ])('for an album with extra photos %j sends %j', async (extra, sent) => {
+      await photos(extra);
+      await photos(['pending1', 'pending2'], 'pending');
+      expect(await app.get(AlbumScanWorker).runNext()).toBe(true);
+      expect(loaded().sort()).toEqual(sent);
+      const [, init] = http.mock.calls.find(
+        ([url]) => url === 'http://omniroute:20128/v1/responses',
+      );
+      const { input } = JSON.parse(init.body as string) as {
+        input: { content: { type: string }[] }[];
+      };
+      expect(
+        input[0].content.filter(({ type }) => type === 'input_image'),
+      ).toHaveLength(sent.length);
+      expect(init.body).not.toMatch(/albums\/|thumbs\.example|Ảnh cũ/);
+      expect(await db.albumSuggestion.count({ where: { scanId } })).toBe(1);
+    });
+
+    it.each(['before the photos are sent', 'while the AI is working'])(
+      'proposes nothing when one of the photos is removed %s',
+      async (moment) => {
+        await photos(['p1', 'p2']);
+        const answer = http.getMockImplementation();
+        const early = moment.startsWith('before');
+        let asked = false;
+        http.mockImplementation(async (url, init) => {
+          const ai = url === 'http://omniroute:20128/v1/responses';
+          asked ||= ai;
+          // Only after the photo was chosen, so it is known to be in use.
+          if (early ? photoName(url) === 'p1' : ai)
+            await db.image.deleteMany({ where: { r2ObjectKey: key('p1') } });
+          return answer(url, init);
+        });
+        expect(await app.get(AlbumScanWorker).runNext()).toBe(true);
+        expect(asked).toBe(!early);
+        expect(await db.albumSuggestion.count()).toBe(0);
+        expect(
+          await db.albumScan.findUnique({ where: { id: scanId } }),
+        ).toMatchObject({ status: 'completed', skipped: 1 });
+      },
+    );
   });
 
   it('resumes automatically on backend startup and proposes only eligible older covers, without applying labels', async () => {
