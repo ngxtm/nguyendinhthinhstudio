@@ -52,7 +52,7 @@ export default function ScanDialog({ close, started }: { close: () => void; star
   return (
     <Dialog title="Quét bộ ảnh cũ" busy={busy} close={close}>
       <p className="text-sm leading-6 text-gray-600">
-        Chọn một thẻ hoặc danh mục. AI chỉ xem ảnh bìa của các bộ ảnh đã xuất bản và chưa có nhãn này.
+        Chọn một thẻ hoặc danh mục. AI xem ảnh bìa và 2 ảnh khác của mỗi bộ ảnh đã xuất bản và chưa có nhãn này.
       </p>
       <div className="my-4 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
         {(['tag', 'category'] as const).map(value => {

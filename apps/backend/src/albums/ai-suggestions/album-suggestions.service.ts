@@ -25,7 +25,7 @@ import type {
 // Clef Flash accepts 64 questions. Keep the same batch if Luna fails.
 const PAGE_SIZE = 32;
 const MAX_ACTIVE_PREVIEWS = 2;
-const COVER_SIZE = 640;
+const PHOTO_SIZE = 640;
 const selectLabel = {
   id: true,
   name: true,
@@ -278,18 +278,27 @@ export class AlbumSuggestionsService {
       throw new ConflictException({ code: 'label_changed' });
     }
     const settings = albumAiConfig(this.config);
-    const image = await this.thumbnail(cover.r2ObjectKey);
-    const where = currentCover(
-      { tagId, categoryId },
-      { albumId, coverImageId: cover.id, coverKey: cover.r2ObjectKey },
-    );
+    const [image, extra] = await Promise.all([
+      this.thumbnail(cover.r2ObjectKey),
+      this.otherPhotos(albumId, cover.id),
+    ]);
+    const where = {
+      ...currentCover(
+        { tagId, categoryId },
+        { albumId, coverImageId: cover.id, coverKey: cover.r2ObjectKey },
+      ),
+      // Never send or use a photo that was removed in the meantime.
+      AND: extra.map(({ key }) => ({
+        images: { some: { r2ObjectKey: key, uploadStatus: 'completed' } },
+      })),
+    };
     const validate = async () => {
       await this.assertCurrent(where, tags, categories);
       await expected?.checkLease();
     };
     const { provider, model, scores, fallbackReason } = await classifyAlbum(
       settings,
-      image,
+      [image, ...extra.map((photo) => photo.image)],
       questions,
       validate,
     );
@@ -313,7 +322,7 @@ export class AlbumSuggestionsService {
   // A response is indexed by position. Check the exact labels we sent, even
   // for a paginated preview. Repeating the page query could shift positions.
   private async assertCurrent(
-    where: ReturnType<typeof currentCover>,
+    where: Prisma.AlbumWhereUniqueInput & { id: string },
     tags: Label[],
     categories: Label[],
   ) {
@@ -342,9 +351,41 @@ export class AlbumSuggestionsService {
     );
   }
 
+  // A cover often hides what the album is about, such as a birthday cake. Add
+  // two photos spread over the album. The scan still works if they fail to load.
+  private async otherPhotos(albumId: string, coverId: string) {
+    const photos = await this.db.image.findMany({
+      where: {
+        albumId,
+        id: { not: coverId },
+        uploadStatus: 'completed',
+        r2ObjectKey: { startsWith: 'albums/' },
+      },
+      select: { r2ObjectKey: true },
+      orderBy: [{ orderIndex: 'asc' }, { id: 'asc' }],
+    });
+    const picked = new Set(
+      [1, 2].map((part) => Math.floor((photos.length * part) / 3)),
+    );
+    const loaded: { key: string; image: string }[] = [];
+    await Promise.all(
+      photos
+        .filter((_, i) => picked.has(i))
+        .map(async ({ r2ObjectKey: key }, i) => {
+          try {
+            loaded[i] = { key, image: await this.thumbnail(key) };
+          } catch {
+            // The cover alone is still a valid question.
+          }
+        }),
+    );
+    // Drop the gap left by a photo that failed, but keep the album order.
+    return loaded.filter(Boolean);
+  }
+
   private async thumbnail(key: string) {
     try {
-      const url = this.imageUrl.getSignedUrl(key, COVER_SIZE, COVER_SIZE);
+      const url = this.imageUrl.getSignedUrl(key, PHOTO_SIZE, PHOTO_SIZE);
       const response = await fetch(url, {
         redirect: 'error',
         signal: AbortSignal.timeout(5_000),
@@ -357,9 +398,9 @@ export class AlbumSuggestionsService {
         throw new Error('Unexpected thumbnail');
       }
       const bytes = await readLimited(response, 1024 * 1024);
-      const source = sharp(bytes, { limitInputPixels: COVER_SIZE ** 2 });
+      const source = sharp(bytes, { limitInputPixels: PHOTO_SIZE ** 2 });
       const { format, width, height } = await source.metadata();
-      if (format !== 'webp' || width > COVER_SIZE || height > COVER_SIZE) {
+      if (format !== 'webp' || width > PHOTO_SIZE || height > PHOTO_SIZE) {
         throw new Error('Unexpected thumbnail format or dimensions');
       }
       // Apply EXIF orientation before dropping metadata and the signed URL.
