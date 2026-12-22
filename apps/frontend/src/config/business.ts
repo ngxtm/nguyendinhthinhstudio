@@ -23,6 +23,8 @@ export const businessProfile = {
   brandName: STUDIO_NAME,
   telephone: '+84983885473',
   telephoneDisplay: '0983 885 473',
+  // Email links stay hidden until the studio confirms an address that receives mail.
+  email: null as string | null,
   address,
   addressDisplay: '01 Đ. Số 7, Khu đô thị Hà Quang 2, Nha Trang, Khánh Hòa, Việt Nam',
   openingHours,

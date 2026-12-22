@@ -180,3 +180,25 @@ test('gallery rejects malformed and out-of-range pages and permanently redirects
   expect(redirect.status()).toBe(308)
   expect(redirect.headers().location).toBe('/thu-vien')
 })
+
+test('contact structured data is present after in-app navigation and without JavaScript', async ({ browser, page }) => {
+  test.skip(!browserPrerequisitesReady, browserSkipReason)
+
+  const schemas = (target: import('@playwright/test').Page) =>
+    target
+      .locator('script[type="application/ld+json"]')
+      .evaluateAll(scripts => scripts.map(script => JSON.parse(script.textContent ?? '{}')['@type']))
+
+  await page.goto(navigationUrl('/thu-vien'), { waitUntil: 'load' })
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }))
+  await page.locator('a[href="/lien-he"]:visible').first().click()
+  await expect(page).toHaveURL(navigationUrl('/lien-he'))
+  await expect.poll(() => schemas(page)).toEqual(expect.arrayContaining(['LocalBusiness', 'BreadcrumbList']))
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true)
+
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const plain = await context.newPage()
+  await plain.goto(navigationUrl('/lien-he'), { waitUntil: 'domcontentloaded' })
+  expect(await plain.locator('script[type="application/ld+json"]').count()).toBe(3)
+  await context.close()
+})

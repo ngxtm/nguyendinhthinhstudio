@@ -1,3 +1,4 @@
+import { businessProfile } from '@/config/business'
 import { getPublicLocalization } from '@/lib/i18n/server'
 import { BsTiktok } from 'react-icons/bs'
 import { FaFacebookF, FaPhoneAlt, FaTiktok } from 'react-icons/fa'
@@ -67,23 +68,25 @@ export default async function Support() {
             <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 24/7')}</p>
           </div>
         </div>
-        <div className="flex flex-col justify-center items-center gap-4 p-6 border-[#888888] border-2 rounded-3xl md:w-[65vh] md:h-[32vh]">
-          <div className="flex flex-col justify-center items-center gap-1">
-            <a
-              href="mailto:nguyendinhthinhstudio.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex justify-center items-center bg-white hover:bg-[#ea4335] dark:bg-neutral-950 hover:shadow-lg border-[#585858] border-2 hover:border-0 rounded-full w-16 h-16 text-[#585858] hover:text-white dark:text-neutral-300 hover:scale-110 transition-all duration-300 cursor-pointer"
-              title="Gmail"
-            >
-              <span className="text-3xl group-hover:scale-110 transition-transform duration-200">
-                <MdEmail />
-              </span>
-            </a>
-            <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">Gmail</h3>
-            <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 24/7')}</p>
+        {businessProfile.email && (
+          <div className="flex flex-col justify-center items-center gap-4 p-6 border-[#888888] border-2 rounded-3xl md:w-[65vh] md:h-[32vh]">
+            <div className="flex flex-col justify-center items-center gap-1">
+              <a
+                href={`mailto:${businessProfile.email}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex justify-center items-center bg-white hover:bg-[#ea4335] dark:bg-neutral-950 hover:shadow-lg border-[#585858] border-2 hover:border-0 rounded-full w-16 h-16 text-[#585858] hover:text-white dark:text-neutral-300 hover:scale-110 transition-all duration-300 cursor-pointer"
+                title="Email"
+              >
+                <span className="text-3xl group-hover:scale-110 transition-transform duration-200">
+                  <MdEmail />
+                </span>
+              </a>
+              <h3 className="mb-2 font-bold text-[#585858] dark:text-neutral-300 text-2xl">Email</h3>
+              <p className="mb-2 text-gray-600 dark:text-gray-300">{t('Thời gian trực tuyến: 24/7')}</p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   )

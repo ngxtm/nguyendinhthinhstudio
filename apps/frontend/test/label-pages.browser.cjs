@@ -1,0 +1,177 @@
+const { test, before, after } = require('node:test')
+const { build } = require('esbuild')
+const { chromium, expect } = require('@playwright/test')
+const { createServer } = require('node:http')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '..')
+const tag = { id: 't1', name: 'Hoa sen', slug: 'hoa-sen', description: '' }
+const category = {
+  id: 'c1',
+  name: 'Cưới',
+  slug: 'wedding',
+  description: '',
+  parentId: null,
+  showInNavigation: true,
+  navigationOrder: 1
+}
+const album = (id, tags) => ({ id, slug: id, title: `Album ${id}`, tags, categories: [], coverImage: null })
+
+let server, browser, page, bundle, writes, tagAlbums
+
+function bundlePage() {
+  return build({
+    absWorkingDir: root,
+    bundle: true,
+    write: false,
+    platform: 'browser',
+    jsx: 'automatic',
+    define: {
+      'process.env.NODE_ENV': '"development"',
+      'process.env': '{}'
+    },
+    stdin: {
+      contents: `
+        import {createRoot} from 'react-dom/client'
+        import Tags from './src/app/admin/tags/page'
+        import Categories from './src/app/admin/categories/page'
+        import TagGallery from './src/app/(public)/thu-vien/tag/[slug]/TagGalleryClient'
+        const root = createRoot(document.getElementById('root'))
+        if (location.pathname === '/tags') root.render(<Tags/>)
+        else if (location.pathname === '/categories') root.render(<Categories/>)
+        else fetch('/tag-page').then(r => r.json()).then(page => root.render(
+          <TagGallery slug="hoa-sen" initialTag={page.tag} initialAlbums={page.data} initialPagination={page.pagination}/>
+        ))
+      `,
+      resolveDir: root,
+      loader: 'tsx'
+    },
+    plugins: [
+      {
+        name: 'fixtures',
+        setup(b) {
+          const fixture = name => () => ({ path: name, namespace: 'fixture' })
+          b.onResolve({ filter: /^@\/lib\/api$/ }, fixture('api'))
+          b.onResolve({ filter: /^@\/lib\/api\/tags$/ }, fixture('api'))
+          b.onResolve({ filter: /^@\/lib\/api\/albums$/ }, fixture('api'))
+          b.onResolve({ filter: /useLabelCreated$/ }, fixture('created'))
+          b.onResolve({ filter: /useLabelDeletion$/ }, fixture('deletion'))
+          b.onResolve({ filter: /ContentTranslationDialog$/ }, fixture('empty'))
+          b.onResolve({ filter: /common\/(DividerWithText|NavigationLinks)$/ }, fixture('empty'))
+          b.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: name }) => ({
+            loader: 'js',
+            resolveDir: root,
+            contents: {
+              api: `
+                export { generateSlug } from './src/lib/api/categories'
+                const get = url => fetch(url).then(r => r.json())
+                const send = (url, body) => fetch(url, {method: 'POST', body: JSON.stringify(body)}).then(r => r.json())
+                export const getTags = () => get('/tags.json')
+                export const getCategories = () => get('/categories.json')
+                export const createTag = body => send('/write', body)
+                export const createCategory = body => send('/write', body)
+                export const updateTag = (id, body) => send('/write', body)
+                export const updateCategory = (id, body) => send('/write', body)
+                export const getTagAlbums = () => get('/tag-page')
+                export const listAlbums = () => get('/tag-page')
+              `,
+              created: 'export const useLabelCreated = () => () => {}',
+              deletion: 'export const useLabelDeletion = () => ({ modal: null, open() {} })',
+              empty: 'export default () => null'
+            }[name]
+          }))
+        }
+      }
+    ]
+  })
+}
+
+before(async () => {
+  bundle = (await bundlePage()).outputFiles[0].text
+  server = createServer(async (req, res) => {
+    const json = value => {
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(value))
+    }
+    if (req.url === '/bundle.js') {
+      res.setHeader('Content-Type', 'text/javascript')
+      return res.end(bundle)
+    }
+    if (req.url === '/tags.json') return json([tag])
+    if (req.url === '/categories.json') return json([category])
+    if (req.url === '/tag-page')
+      return json({
+        tag,
+        data: tagAlbums,
+        pagination: { limit: 20, offset: 0, nextOffset: null, hasMore: false, totalPrimary: 1, totalFallback: 1 }
+      })
+    if (req.url === '/write') {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      writes.push(JSON.parse(body))
+      return json({ ...tag, ...JSON.parse(body) })
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.end('<div id="root"></div><script src="/bundle.js"></script>')
+  }).listen(0, '127.0.0.1')
+  await new Promise(resolve => server.once('listening', resolve))
+  browser = await chromium.launch()
+})
+
+after(async () => {
+  await browser?.close()
+  server?.close()
+})
+
+async function open(pathname) {
+  writes = []
+  await page?.close()
+  page = await browser.newPage()
+  await page.goto(`http://127.0.0.1:${server.address().port}${pathname}`)
+}
+
+for (const [pathname, label, slug] of [
+  ['/tags', 'thẻ', 'hoa-sen'],
+  ['/categories', 'danh mục', 'wedding']
+]) {
+  test(`renaming on ${pathname} keeps the public link`, { timeout: 60000 }, async () => {
+    await open(pathname)
+    await page.getByTitle('Chỉnh sửa').first().click()
+    const name = page.locator('form input[type=text]').first()
+    await name.fill('Tên hoàn toàn mới')
+    await expect(page.locator('form input[type=text]').nth(1)).toHaveValue(slug)
+    await page.getByRole('button', { name: 'Cập nhật' }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    expect(writes[0]).toMatchObject({ name: 'Tên hoàn toàn mới', slug })
+  })
+
+  test(`a new label on ${pathname} still gets a link from its name`, { timeout: 60000 }, async () => {
+    await open(pathname)
+    await page.getByRole('button', { name: new RegExp(`Thêm ${label}`, 'i') }).first().click()
+    await page.locator('form input[type=text]').first().fill('Mùa xuân')
+    await page.getByRole('button', { name: 'Tạo mới' }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    expect(writes[0]).toMatchObject({ name: 'Mùa xuân', slug: 'mua-xuan' })
+  })
+}
+
+test('the admin tag card opens the page that lists that tag', { timeout: 60000 }, async () => {
+  await open('/tags')
+  await expect(page.getByRole('link', { name: /Xem trên trang chủ/ })).toHaveAttribute('href', '/thu-vien/tag/hoa-sen')
+})
+
+test('the tag page separates tagged albums from other suggestions', { timeout: 60000 }, async () => {
+  tagAlbums = [album('sen', [tag]), album('bien', [])]
+  await open('/tag')
+  const others = page.getByRole('region', { name: 'Các bộ ảnh khác' })
+  await expect(others.getByRole('link')).toHaveCount(1)
+  await expect(others.getByRole('link')).toHaveAttribute('href', '/thu-vien/bien')
+  await expect(page.locator('a[href="/thu-vien/sen"]')).toBeVisible()
+})
+
+test('a tag without albums says so before suggesting others', { timeout: 60000 }, async () => {
+  tagAlbums = [album('bien', [])]
+  await open('/tag')
+  await expect(page.getByText('Chưa có album nào cho tag này')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Các bộ ảnh khác' }).getByRole('link')).toHaveCount(1)
+})
