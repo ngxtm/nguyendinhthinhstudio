@@ -9,7 +9,13 @@ export const publicAlbum = {
 export const albumRelations = {
   tags: { select: { albumId: true, tagId: true, tag: true } },
   categories: {
-    select: { categoryId: true, source: true, depth: true, category: true },
+    select: {
+      categoryId: true,
+      source: true,
+      depth: true,
+      createdAt: true,
+      category: true,
+    },
     orderBy: { depth: 'asc' },
   },
   coverImage: true,
@@ -37,8 +43,16 @@ export function presentAlbumCategories(
       source: source === 'parent' ? 'parent' : 'manual',
     }))
     .sort((a, b) => a.depth - b.depth || a.name.localeCompare(b.name));
+  // The first category chosen stays the main one when more are added later.
+  const [first] = links
+    .filter(({ category, source }) => category && source !== 'parent')
+    .sort(
+      (a, b) =>
+        +a.createdAt - +b.createdAt ||
+        a.category.name.localeCompare(b.category.name),
+    );
   const primaryCategory =
-    categories.find((category) => category.source === 'manual') ??
+    categories.find(({ id }) => id === first?.category.id) ??
     categories[0] ??
     null;
   return { categories, primaryCategory, category: primaryCategory };
