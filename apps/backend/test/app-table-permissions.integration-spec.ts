@@ -430,6 +430,10 @@ describe('failed migrations on a disposable upgrade', () => {
       CREATE INDEX "Staff_email_key" ON public."Staff" (email)
     `,
     ],
+    [
+      'a date-only settings timestamp',
+      'CREATE TABLE public."SiteSettings" (key text PRIMARY KEY, value text NOT NULL, "updatedAt" date NOT NULL)',
+    ],
   ])(
     'refuses to certify an incompatible legacy schema with %s',
     async (_, setup) => {
@@ -446,6 +450,53 @@ describe('failed migrations on a disposable upgrade', () => {
       }
     },
   );
+
+  it('accepts legacy tables with time zones without shifting stored times', async () => {
+    const savedAt = new Date('2026-01-01T17:30:00.123Z');
+    const prisma = new PrismaService({ datasourceUrl: database.url });
+    await owner.query(`
+      CREATE TABLE public."Staff" (
+        id text PRIMARY KEY, "fullName" text NOT NULL, phone text, email text UNIQUE,
+        "avatarUrl" text, role text NOT NULL DEFAULT 'photographer',
+        status text NOT NULL DEFAULT 'active', note text,
+        "createdAt" timestamptz(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" timestamptz(3) NOT NULL
+      );
+      CREATE TABLE public."SiteSettings" (
+        key text PRIMARY KEY, value text NOT NULL, "updatedAt" timestamptz(3) NOT NULL
+      );
+      INSERT INTO public."Staff" (id, "fullName", "createdAt", "updatedAt")
+        VALUES ('legacy', 'Demo', '${savedAt.toISOString()}', '${savedAt.toISOString()}');
+      INSERT INTO public."SiteSettings" VALUES ('legacy', '{}', '${savedAt.toISOString()}');
+    `);
+    try {
+      await owner.query(
+        readFileSync(
+          resolve(
+            __dirname,
+            '../prisma/migrations/20261220000400_restore_staff_and_site_settings/migration.sql',
+          ),
+          'utf8',
+        ),
+      );
+      const where = { key: 'legacy' };
+      expect(
+        await prisma.staff.findUniqueOrThrow({ where: { id: 'legacy' } }),
+      ).toMatchObject({ createdAt: savedAt, updatedAt: savedAt });
+      expect(
+        await prisma.siteSettings.findUniqueOrThrow({ where }),
+      ).toMatchObject({ value: '{}', updatedAt: savedAt });
+      const start = Date.now();
+      await prisma.siteSettings.update({ where, data: { value: '[]' } });
+      const saved = await prisma.siteSettings.findUniqueOrThrow({ where });
+      expect(saved.value).toBe('[]');
+      expect(Math.abs(saved.updatedAt.getTime() - start)).toBeLessThan(60_000);
+    } finally {
+      await owner.query('ROLLBACK');
+      await prisma.$disconnect();
+      await owner.query('DROP TABLE public."SiteSettings", public."Staff"');
+    }
+  });
 
   it('undoes new tables and columns if legacy staff emails collide', async () => {
     await owner.query(`

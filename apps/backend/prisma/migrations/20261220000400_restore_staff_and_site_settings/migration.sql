@@ -49,6 +49,7 @@ CREATE INDEX IF NOT EXISTS "Staff_role_status_idx" ON public."Staff" (role, stat
 
 -- IF NOT EXISTS only checks names. Reject incompatible legacy fields and keys
 -- without attempting a lossy type cast, deleting duplicates or inventing IDs.
+-- Legacy timestamps may carry a time zone; Prisma reads both and they stay as is.
 DO $contract$
 DECLARE
     incompatible text;
@@ -72,7 +73,8 @@ BEGIN
     LEFT JOIN pg_attribute a
         ON a.attrelid = format('public.%I', expected.model)::regclass
         AND a.attname = expected.field AND NOT a.attisdropped
-    WHERE a.atttypid IS DISTINCT FROM expected.data_type::regtype
+    WHERE CASE a.atttypid WHEN 'timestamptz'::regtype THEN 'timestamp'::regtype ELSE a.atttypid END
+            IS DISTINCT FROM expected.data_type::regtype
         OR a.attnotnull IS DISTINCT FROM expected.required
         OR (expected.key_kind IS NOT NULL AND NOT EXISTS (
             SELECT FROM pg_index i
