@@ -14,6 +14,10 @@ const releaseIdentity = {
 };
 
 function dependencies(events: string[]): StagingOrchestratorDependencies {
+  const record = (step: string) => () => {
+    events.push(step);
+    return Promise.resolve();
+  };
   return {
     preflight: async () => {
       events.push('preflight');
@@ -27,12 +31,12 @@ function dependencies(events: string[]): StagingOrchestratorDependencies {
         identity: `supabase:${'b'.repeat(64)}`,
       };
     },
-    migrate: async () => events.push('migrate'),
-    backendSuites: async () => events.push('backend'),
-    frontendSuites: async () => events.push('frontend'),
-    providerSmoke: async () => events.push('provider'),
-    verify: async () => events.push('verify'),
-    cleanup: async () => events.push('cleanup'),
+    migrate: record('migrate'),
+    backendSuites: record('backend'),
+    frontendSuites: record('frontend'),
+    providerSmoke: record('provider'),
+    verify: record('verify'),
+    cleanup: record('cleanup'),
   };
 }
 

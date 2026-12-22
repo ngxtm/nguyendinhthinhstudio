@@ -51,8 +51,10 @@ function canonicalUrl(path: string) {
 }
 
 async function albumIds(page: import('@playwright/test').Page): Promise<string[]> {
+  // Both the preview and title link to the album. Count one title per card
+  // so rendering the same card twice still fails the pagination check.
   return page
-    .locator('main a[href^="/thu-vien/fixture-"]')
+    .locator('main a[href^="/thu-vien/fixture-"]:has(h2)')
     .evaluateAll(links => links.map(link => link.getAttribute('href')?.split('/').pop() ?? '').filter(Boolean))
 }
 

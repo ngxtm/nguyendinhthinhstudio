@@ -110,7 +110,7 @@ describe('parseImageUploadRuntimeConfig', () => {
     expect(config.values).not.toHaveProperty(
       'IMAGE_UPLOAD_OPERATOR_SMOKE_TOKEN',
     );
-    if (env.IMAGE_UPLOAD_OPERATOR_SMOKE_TOKEN) {
+    if ('IMAGE_UPLOAD_OPERATOR_SMOKE_TOKEN' in env) {
       expect(JSON.stringify(config.fingerprint)).not.toContain(
         env.IMAGE_UPLOAD_OPERATOR_SMOKE_TOKEN,
       );

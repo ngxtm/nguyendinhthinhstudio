@@ -324,7 +324,9 @@ describe('StorageService', () => {
 
     expect(send).toHaveBeenCalledTimes(1);
     const command = send.mock.calls[0][0];
-    expect(command).toBeInstanceOf(CopyObjectCommand);
+    if (!(command instanceof CopyObjectCommand)) {
+      throw new Error('Expected a CopyObjectCommand');
+    }
     expect(command.input).toEqual(
       expect.objectContaining({
         Bucket: 'test-images',

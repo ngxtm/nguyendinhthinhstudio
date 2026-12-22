@@ -354,15 +354,10 @@ describe('image confirmation concurrency (PostgreSQL)', () => {
       service.confirmUpload({ uploadId: second.id }),
     ]);
 
-    const fulfilled = results.filter(
-      (result): result is PromiseFulfilledResult<unknown> =>
-        result.status === 'fulfilled',
-    );
-    const rejected = results.filter(
-      (result): result is PromiseRejectedResult => result.status === 'rejected',
-    );
-    expect(fulfilled).toHaveLength(2);
-    expect(rejected).toHaveLength(0);
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+    ]);
     await expect(
       prisma.image.count({ where: { albumId: album.id } }),
     ).resolves.toBe(502);
