@@ -39,6 +39,11 @@ export default function TagGalleryClient({ slug, initialTag, initialAlbums, init
   const pages = data ?? fallbackData
   const tag = pages[0]?.tag ?? initialTag
   const albums = useMemo(() => mergeTagPages(pages), [pages])
+  // The API continues with other published albums after the tagged ones.
+  const [tagged, others] = useMemo(() => {
+    const hasTag = (album: Album) => album.tags?.some(({ id }) => id === tag.id)
+    return [albums.filter(hasTag), albums.filter(album => !hasTag(album))]
+  }, [albums, tag.id])
   const lastPage = pages[pages.length - 1] ?? fallbackData[0]
   const hasMore = lastPage.pagination.hasMore && lastPage.pagination.nextOffset !== null
   const loadingMore = isLoading || (isValidating && size > 1)
@@ -114,33 +119,47 @@ export default function TagGalleryClient({ slug, initialTag, initialAlbums, init
         </div>
       </div>
 
-      {albums.length === 0 ? (
+      {tagged.length === 0 ? (
         <div className="py-20 text-center">
           <p className="text-neutral-500 dark:text-neutral-400">{t('Chưa có album nào cho tag này')}</p>
         </div>
       ) : (
-        <>
-          <Masonry
-            breakpointCols={{
-              default: 4,
-              1280: 3,
-              1024: 3,
-              768: 2,
-              640: 2,
-            }}
-            className="flex -ml-2 w-auto md:-ml-8"
-            columnClassName="pl-2 bg-clip-padding md:pl-8"
-          >
-            {albums.map(album => (
-              <AlbumCard key={album.id} album={album} />
-            ))}
-          </Masonry>
-
-          <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
-          {error && <p className="text-sm text-red-500 py-4 text-center">{t('Không thể tải thêm album. Vui lòng thử lại.')}</p>}
-        </>
+        <AlbumGrid albums={tagged} />
       )}
+      {others.length > 0 && (
+        <section aria-labelledby="other-albums" className="mt-12">
+          <h2
+            id="other-albums"
+            className="mb-8 text-center text-2xl font-bold text-neutral-900 dark:text-neutral-100"
+          >
+            {t('Các bộ ảnh khác')}
+          </h2>
+          <AlbumGrid albums={others} />
+        </section>
+      )}
+      <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
+      {error && <p className="text-sm text-red-500 py-4 text-center">{t('Không thể tải thêm album. Vui lòng thử lại.')}</p>}
     </div>
+  )
+}
+
+function AlbumGrid({ albums }: { albums: Album[] }) {
+  return (
+    <Masonry
+      breakpointCols={{
+        default: 4,
+        1280: 3,
+        1024: 3,
+        768: 2,
+        640: 2,
+      }}
+      className="flex -ml-2 w-auto md:-ml-8"
+      columnClassName="pl-2 bg-clip-padding md:pl-8"
+    >
+      {albums.map(album => (
+        <AlbumCard key={album.id} album={album} />
+      ))}
+    </Masonry>
   )
 }
 

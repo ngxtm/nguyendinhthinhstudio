@@ -76,7 +76,8 @@ export default function TagsPage() {
     setFormData({
       ...formData,
       name,
-      slug: generateSlug(name)
+      // Renaming must not break links that visitors and Google already have.
+      slug: editingTag ? formData.slug : generateSlug(name)
     })
   }
 
@@ -225,7 +226,7 @@ export default function TagsPage() {
             {/* Footer with quick link */}
             <div className="flex items-center justify-end border-t border-gray-100 pt-3">
               <a
-                href={`/thu-vien?tag=${tag.slug}`}
+                href={`/thu-vien/tag/${encodeURIComponent(tag.slug)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
@@ -288,7 +289,11 @@ export default function TagsPage() {
                   placeholder="tet, mua-xuan, nang-tho..."
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
                 />
-                <p className="mt-1 text-xs text-gray-500">Tự động tạo từ tên, có thể chỉnh sửa</p>
+                <p className="mt-1 text-xs text-gray-500">
+                  {editingTag
+                    ? 'Đổi tên không đổi đường dẫn. Sửa đường dẫn sẽ làm link cũ không mở được.'
+                    : 'Tự động tạo từ tên, có thể chỉnh sửa'}
+                </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700">Mô tả</label>

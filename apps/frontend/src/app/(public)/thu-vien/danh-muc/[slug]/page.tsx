@@ -1,4 +1,3 @@
-import Script from 'next/script'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { ApiError } from '@/lib/api'
 import { absoluteUrl, serializeStructuredData } from '@/lib/seo'
@@ -107,12 +106,12 @@ export default async function CategoryGalleryPage({ params, searchParams }: Prop
         title={category.name}
         description={galleryDescription}
       />
-      <Script
+      <script
         id="category-breadcrumb-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumb) }}
       />
-      <Script
+      <script
         id="category-image-gallery-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(imageGallery) }}

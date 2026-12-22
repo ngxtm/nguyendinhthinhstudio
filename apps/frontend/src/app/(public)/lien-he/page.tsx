@@ -1,7 +1,6 @@
 import SiteImages from '@/app/components/layout/SiteImages'
 import { getPublicLocalization } from '@/lib/i18n/server'
 import { STUDIO_LOGO } from '@/config/brand'
-import Script from 'next/script'
 import DividerWithText from '../../components/common/DividerWithText'
 import NavigationLinks from '../../components/common/NavigationLinks'
 import Support from './components/Support'
@@ -181,17 +180,15 @@ export default async function Contact() {
       </div>
 
       {/* JSON-LD Schemas */}
-      <Script
+      <script
         id="local-business-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(localBusinessSchema) }}
-        strategy="beforeInteractive"
       />
-      <Script
+      <script
         id="breadcrumb-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumbSchema) }}
-        strategy="beforeInteractive"
       />
     </SiteImages>
   )

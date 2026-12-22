@@ -1368,6 +1368,44 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     return body.categories.map((c) => [c.slug, c.source, c.depth]);
   }
 
+  it('keeps the original main category when an editor adds another one', async () => {
+    const parent = await category('main-parent');
+    const wedding = await category('main-wedding', parent.id);
+    const beauty = await category('main-beauty');
+    const a = await categorized(wedding.id);
+    const { slug } = await db.album.findUniqueOrThrow({ where: { id: a.id } });
+    await db.albumCategory.updateMany({
+      where: { albumId: a.id },
+      data: { createdAt: new Date('2026-01-01') },
+    });
+    const edit = async (...categoryIds: string[]) => {
+      const { body: current } = await api
+        .get('/albums/admin/' + a.id)
+        .expect(200)
+        .then(asJson<AlbumSnapshot>);
+      await api
+        .patch('/albums/' + a.id)
+        .send({
+          categoryIds,
+          classificationVersion: current.classificationVersion,
+        })
+        .expect(200);
+      const { body } = await api
+        .get('/albums/' + slug)
+        .expect(200)
+        .then(asJson<{ primaryCategory: { slug: string } }>);
+      return body.primaryCategory.slug;
+    };
+    expect(await edit(beauty.id, wedding.id)).toBe('main-wedding');
+    expect(await links(a.id)).toEqual([
+      ['main-beauty', 'manual', 0],
+      ['main-wedding', 'manual', 0],
+      ['main-parent', 'parent', 1],
+    ]);
+    expect(await edit(beauty.id)).toBe('main-beauty');
+    expect(await links(a.id)).toEqual([['main-beauty', 'manual', 0]]);
+  });
+
   it('rebuilds every descendant path on reparent and detach while retaining direct choices', async () => {
     const top = await category('top');
     const old = await category('old', top.id);

@@ -1,6 +1,5 @@
 'use client'
 import { useLocalization } from '@/lib/i18n/client'
-import Script from 'next/script'
 import Link from 'next/link'
 import { businessProfile } from '@/config/business'
 import { absoluteUrl, SITE_URL, serializeStructuredData } from '@/lib/seo'
@@ -234,17 +233,15 @@ export default function PricingClient({ publicCategorySlugs }: Readonly<PricingC
       </div>
 
       {/* JSON-LD Schemas */}
-      <Script
+      <script
         id="services-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(servicesSchema) }}
-        strategy="beforeInteractive"
       />
-      <Script
+      <script
         id="breadcrumb-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumbSchema) }}
-        strategy="beforeInteractive"
       />
     </>
   )

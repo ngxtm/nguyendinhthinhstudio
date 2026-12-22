@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono, Inter, Montserrat } from 'next/font/google'
 import localFont from 'next/font/local'
-import Script from 'next/script'
 import './globals.css'
 import { businessProfile, createBusinessEntitySchema } from '@/config/business'
 import { DEFAULT_SOCIAL_IMAGE, SITE_URL, serializeStructuredData } from '@/lib/seo'
@@ -149,7 +148,7 @@ export default async function RootLayout({
           </LocalizationProvider>
         )}
 
-        <Script
+        <script
           id="organization-schema"
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: serializeStructuredData(organizationJsonLd) }}

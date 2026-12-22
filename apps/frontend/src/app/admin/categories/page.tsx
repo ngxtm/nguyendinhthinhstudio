@@ -89,7 +89,8 @@ export default function CategoriesPage() {
     setFormData({
       ...formData,
       name,
-      slug: generateSlug(name)
+      // Renaming must not break links that visitors and Google already have.
+      slug: editingCategory ? formData.slug : generateSlug(name)
     })
   }
 
@@ -294,7 +295,11 @@ export default function CategoriesPage() {
                   placeholder="cuoi, cap-doi, gia-dinh..."
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
                 />
-                <p className="mt-1 text-xs text-gray-500">Tự động tạo từ tên, có thể chỉnh sửa</p>
+                <p className="mt-1 text-xs text-gray-500">
+                  {editingCategory
+                    ? 'Đổi tên không đổi đường dẫn. Sửa đường dẫn sẽ làm link cũ không mở được.'
+                    : 'Tự động tạo từ tên, có thể chỉnh sửa'}
+                </p>
               </div>
               <div>
                 <SearchableCombobox

@@ -116,9 +116,27 @@ export async function classificationChanges(
     };
   }
   if (categoryIds !== undefined) {
+    // Keep unchanged links, so their creation time still tells which category
+    // came first.
+    const next = await buildCategoryAssignments(tx, categoryIds);
+    const same = (
+      a: (typeof next)[number],
+      b: Classification['categories'][number],
+    ) =>
+      a.categoryId === b.categoryId &&
+      a.source === b.source &&
+      a.depth === b.depth;
     changes.categories = {
-      deleteMany: {},
-      create: await buildCategoryAssignments(tx, categoryIds),
+      deleteMany: {
+        categoryId: {
+          in: current.categories
+            .filter((link) => !next.some((wanted) => same(wanted, link)))
+            .map(({ categoryId }) => categoryId),
+        },
+      },
+      create: next.filter(
+        (wanted) => !current.categories.some((link) => same(wanted, link)),
+      ),
     };
   }
   return changes;

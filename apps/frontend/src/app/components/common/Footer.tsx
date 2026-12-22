@@ -1,3 +1,4 @@
+import { businessProfile } from '@/config/business'
 import { getPublicLocalization } from '@/lib/i18n/server'
 import Link from 'next/link'
 
@@ -19,19 +20,21 @@ export default async function Footer() {
               {t('LIÊN HỆ CHÚNG TÔI')}
             </h2>
             <div className="space-y-6">
-              <div className="flex items-start space-x-4">
-                <div className="flex-shrink-0 mt-0.5 w-5 h-5">
-                  <svg className="fill-white w-full h-full" viewBox="0 0 24 24">
-                    <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
-                  </svg>
+              {businessProfile.email && (
+                <div className="flex items-start space-x-4">
+                  <div className="flex-shrink-0 mt-0.5 w-5 h-5">
+                    <svg className="fill-white w-full h-full" viewBox="0 0 24 24">
+                      <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
+                    </svg>
+                  </div>
+                  <a
+                    href={`mailto:${businessProfile.email}`}
+                    className="text-gray-300 md:text-md hover:text-white text-sm lg:text-lg leading-relaxed transition-colors"
+                  >
+                    {t('Liên hệ email')}
+                  </a>
                 </div>
-                <a
-                  href="mailto:contact@nguyendinhthinhstudio.com"
-                  className="text-gray-300 md:text-md hover:text-white text-sm lg:text-lg leading-relaxed transition-colors"
-                >
-                  {t('Liên hệ email')}
-                </a>
-              </div>
+              )}
 
               <div className="flex items-start space-x-4">
                 <div className="flex-shrink-0 mt-0.5 w-5 h-5">

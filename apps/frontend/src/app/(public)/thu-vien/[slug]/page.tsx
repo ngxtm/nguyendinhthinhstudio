@@ -4,7 +4,6 @@
  */
 
 import { Metadata } from 'next';
-import Script from 'next/script';
 import { notFound } from 'next/navigation';
 import {
   ApiError,
@@ -44,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const tagNames = resolvedTags.map((t) => t.name);
     const tagNamesString = tagNames.join(', ');
     const resolvedCategories = normalizeAlbumCategories(album.categories);
-    const primaryCategory = resolvedCategories.find((cat) => cat.source === 'manual') || resolvedCategories[0] || null;
+    const primaryCategory = album.primaryCategory || resolvedCategories.find((cat) => cat.source === 'manual') || resolvedCategories[0] || null;
     const categoryName = primaryCategory?.name || '';
 
     // Build comprehensive description
@@ -225,17 +224,15 @@ export default async function AlbumDetailPage({ params }: Props) {
       />
 
       {/* JSON-LD Structured Data for Google */}
-      <Script
+      <script
         id="image-gallery-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(jsonLd) }}
-        strategy="beforeInteractive"
       />
-      <Script
+      <script
         id="breadcrumb-schema"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeStructuredData(breadcrumbJsonLd) }}
-        strategy="beforeInteractive"
       />
     </>
   );
