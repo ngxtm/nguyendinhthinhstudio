@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -23,6 +24,16 @@ export class CreateCategoryDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @ApiProperty({
+    description: 'Giải thích nghĩa của category cho AI, không hiển thị công khai',
+    required: false,
+    maxLength: 500,
+  })
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  aiMeaning?: string;
 
   @ApiProperty({
     description: 'ID của parent category (nếu là category con)',

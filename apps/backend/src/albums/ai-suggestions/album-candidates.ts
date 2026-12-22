@@ -9,7 +9,8 @@ export function eligibleAlbums(
   cutoff?: Date,
 ) {
   const linked = tagId
-    ? Prisma.sql`SELECT 1 FROM "AlbumTag" WHERE "albumId" = a."id" AND "tagId" = ${tagId}`
+    ? Prisma.sql`SELECT 1 FROM "AlbumTag" WHERE "albumId" = a."id" AND ("tagId" = ${tagId}
+        OR "tagId" IN (SELECT "otherTagId" FROM "TagExclusion" WHERE "tagId" = ${tagId}))`
     : Prisma.sql`SELECT 1 FROM "AlbumCategory" WHERE "albumId" = a."id" AND "categoryId" = ${categoryId}`;
   // Album.createdAt is stored as UTC without a time zone, unlike AlbumScan.createdAt.
   return Prisma.sql`

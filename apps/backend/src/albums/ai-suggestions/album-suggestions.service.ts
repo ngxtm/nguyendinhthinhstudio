@@ -9,6 +9,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import sharp from 'sharp';
 import { readLimited } from './response-body';
 import { ImageUrlService } from '../../images/image-url.service';
@@ -25,7 +26,12 @@ import type {
 const PAGE_SIZE = 32;
 const MAX_ACTIVE_PREVIEWS = 2;
 const COVER_SIZE = 640;
-const selectLabel = { id: true, name: true, slug: true } as const;
+const selectLabel = {
+  id: true,
+  name: true,
+  slug: true,
+  guidance: { select: { meaning: true } },
+} as const;
 type Label = { id: string; name: string; slug: string };
 type ScoredLabel = Label & { score: number };
 type AlbumPreview = {
@@ -43,6 +49,7 @@ type ScanInput = {
   id: string;
   r2ObjectKey: string;
   label: string;
+  meaning: string;
   checkLease: () => Promise<void>;
 };
 
@@ -56,13 +63,39 @@ export function currentCover(
 ) {
   return {
     ...publicAlbum,
-    ...(tagId && { tags: { none: { tagId } } }),
+    ...(tagId && {
+      tags: {
+        none: {
+          OR: [
+            { tagId },
+            { tag: { exclusions: { some: { otherTagId: tagId } } } },
+          ],
+        },
+      },
+    }),
     ...(categoryId && { categories: { none: { categoryId } } }),
     id: albumId,
     coverImageId,
     coverImage: {
       is: { albumId, r2ObjectKey: coverKey, uploadStatus: 'completed' },
     },
+  };
+}
+
+// Tags that already describe this album rule out the tags they exclude.
+function missingTags(albumId: string) {
+  return {
+    albums: { none: { albumId } },
+    exclusions: { none: { otherTag: { albums: { some: { albumId } } } } },
+  } satisfies Prisma.TagWhereInput;
+}
+
+function splitGuidance(
+  rows: (Label & { guidance: { meaning: string } | null })[],
+) {
+  return {
+    labels: rows.map(({ id, name, slug }): Label => ({ id, name, slug })),
+    meanings: rows.map(({ guidance }) => guidance?.meaning ?? ''),
   };
 }
 
@@ -178,21 +211,35 @@ export class AlbumSuggestionsService {
     }
 
     const labelId = tagId ?? categoryId;
+    const target = labelId && { id: labelId };
     const query = {
-      // Exclude every existing link, including inherited parent categories.
-      where: { ...(labelId && { id: labelId }), albums: { none: { albumId } } },
       select: selectLabel,
       orderBy: [{ createdAt: 'desc' as const }, { id: 'asc' as const }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE + 1,
     };
-    const noLabels: Label[] = [];
+    const noLabels: Prisma.TagGetPayload<{ select: typeof selectLabel }>[] = [];
     const [tagRows, categoryRows] = await Promise.all([
-      categoryId ? noLabels : this.db.tag.findMany(query),
-      tagId ? noLabels : this.db.category.findMany(query),
+      categoryId
+        ? noLabels
+        : this.db.tag.findMany({
+            ...query,
+            where: { ...target, ...missingTags(albumId) },
+          }),
+      tagId
+        ? noLabels
+        : this.db.category.findMany({
+            ...query,
+            // Exclude every existing link, including inherited parent categories.
+            where: { ...target, albums: { none: { albumId } } },
+          }),
     ]);
-    const tags = tagRows.slice(0, PAGE_SIZE);
-    const categories = categoryRows.slice(0, PAGE_SIZE);
+    const { labels: tags, meanings: tagMeanings } = splitGuidance(
+      tagRows.slice(0, PAGE_SIZE),
+    );
+    const { labels: categories, meanings: categoryMeanings } = splitGuidance(
+      categoryRows.slice(0, PAGE_SIZE),
+    );
     const nextPage =
       tagRows.length > PAGE_SIZE || categoryRows.length > PAGE_SIZE
         ? page + 1
@@ -202,11 +249,13 @@ export class AlbumSuggestionsService {
         key: 't' + i,
         kind: 'tag' as const,
         name: t.name,
+        ...(tagMeanings[i] && { meaning: tagMeanings[i] }),
       })),
       ...categories.map((c, i) => ({
         key: 'c' + i,
         kind: 'category' as const,
         name: c.name,
+        ...(categoryMeanings[i] && { meaning: categoryMeanings[i] }),
       })),
     ];
     if (questions.length === 0) {
@@ -221,7 +270,11 @@ export class AlbumSuggestionsService {
         categories: [],
       };
     }
-    if (expected && questions[0].name !== expected.label) {
+    if (
+      expected &&
+      (questions[0].name !== expected.label ||
+        (questions[0].meaning ?? '') !== expected.meaning)
+    ) {
       throw new ConflictException({ code: 'label_changed' });
     }
     const settings = albumAiConfig(this.config);
@@ -264,7 +317,6 @@ export class AlbumSuggestionsService {
     tags: Label[],
     categories: Label[],
   ) {
-    const missing = { albums: { none: { albumId: where.id } } };
     await this.db.$transaction(
       async (tx) => {
         const album = await tx.album.findUnique({
@@ -274,11 +326,13 @@ export class AlbumSuggestionsService {
         if (!album) throw new UnprocessableEntityException('Album changed');
         const tagCount =
           tags.length &&
-          (await tx.tag.count({ where: { ...missing, OR: tags } }));
+          (await tx.tag.count({
+            where: { ...missingTags(where.id), OR: tags },
+          }));
         const categoryCount =
           categories.length &&
           (await tx.category.count({
-            where: { ...missing, OR: categories },
+            where: { albums: { none: { albumId: where.id } }, OR: categories },
           }));
         if (tagCount !== tags.length || categoryCount !== categories.length) {
           throw new ConflictException({ code: 'label_changed' });

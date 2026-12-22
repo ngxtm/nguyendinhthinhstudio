@@ -14,6 +14,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { automaticScan } from '../albums/ai-suggestions/album-scan.config';
 import {
+  readMeaning,
+  saveMeaning,
+} from '../albums/ai-suggestions/label-guidance';
+import {
   deleteUnusedLabel,
   writeClassification,
 } from '../albums/album-label-locks';
@@ -156,17 +160,24 @@ export class CategoriesService {
       }
     }
 
-    const aiScan = automaticScan(this.config, createCategoryDto.name);
-    return this.prisma.category.create({
-      data: { ...createCategoryDto, aiScan },
-      include: {
-        aiScan: !!aiScan && { select: { id: true } },
-        parent: true,
-        children: true,
-        _count: {
-          select: { albums: true, children: true },
+    const { aiMeaning, ...data } = createCategoryDto;
+    const aiScan = automaticScan(this.config, data.name, aiMeaning);
+    // The scan must not start before its guidance is saved.
+    return writeClassification(this.prisma, async (tx) => {
+      const category = await tx.category.create({
+        data: { ...data, aiScan },
+        include: {
+          aiScan: !!aiScan && { select: { id: true } },
+          parent: true,
+          children: true,
+          _count: {
+            select: { albums: true, children: true },
+          },
         },
-      },
+      });
+      if (aiMeaning)
+        await saveMeaning(tx, { categoryId: category.id }, aiMeaning);
+      return category;
     });
   }
 
@@ -234,7 +245,7 @@ export class CategoriesService {
     return result;
   }
 
-  async update(id: string, dto: UpdateCategoryDto) {
+  async update(id: string, { aiMeaning, ...dto }: UpdateCategoryDto) {
     const result = await writeClassification(this.prisma, async (tx) => {
       const current = await tx.category.findUnique({
         where: { id },
@@ -272,6 +283,9 @@ export class CategoriesService {
           _count: { select: { albums: true, children: true } },
         },
       });
+      // Omitted by clients that do not know the field.
+      if (typeof aiMeaning === 'string')
+        await saveMeaning(tx, { categoryId: id }, aiMeaning);
       if (moving) {
         // Every descendant also links to this node, directly or by inheritance.
         const affected = await tx.albumCategory.findMany({
@@ -291,6 +305,10 @@ export class CategoriesService {
 
   remove(id: string, usageVersion: string) {
     return deleteUnusedLabel(this.prisma, 'category', id, usageVersion);
+  }
+
+  async aiGuidance(id: string) {
+    return { meaning: await readMeaning(this.prisma, { categoryId: id }) };
   }
 
   checkUsage(id: string) {

@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Post,
   Body,
   Patch,
@@ -82,6 +83,14 @@ export class TagsController {
   @ApiCreatedResponse({ description: 'Lấy thông tin usage thành công' })
   checkUsage(@Param('id') id: string) {
     return this.tagsService.checkUsage(id);
+  }
+
+  @Get(':id/ai-guidance')
+  @Roles('admin')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Giải thích cho AI và các tag không đi cùng' })
+  aiGuidance(@Param('id') id: string) {
+    return this.tagsService.aiGuidance(id);
   }
 
   @Post(':id/bulk-remove')
