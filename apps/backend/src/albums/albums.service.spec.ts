@@ -49,10 +49,12 @@ function albumRecord(overrides: Record<string, unknown> = {}) {
     metaDescription: null,
     viewCount: 0,
     imageCount: 0,
+    _count: { images: 0 },
     deleteStatus: 'active',
     deleteStartedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
+    imageUploads: [],
     categories: [],
     tags: [],
     ...overrides,
@@ -81,6 +83,7 @@ function createPresentationHarness() {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn(),
     },
+    $executeRaw: jest.fn(),
     $executeRawUnsafe: jest.fn(),
   };
   prisma.$transaction = jest.fn(
@@ -399,8 +402,8 @@ describe('AlbumsService image presentation', () => {
 
   it('presents every cover returned by findAll', async () => {
     const { prisma, imagePresenter, service } = createPresentationHarness();
-    const firstCover = imageRecord('list-cover-1');
-    const secondCover = imageRecord('list-cover-2');
+    const firstCover = { ...imageRecord('list-cover-1'), albumId: 'album-1' };
+    const secondCover = { ...imageRecord('list-cover-2'), albumId: 'album-2' };
     prisma.album.findMany.mockResolvedValueOnce([
       albumRecord({ id: 'album-1', coverImage: firstCover }),
       albumRecord({ id: 'album-2', coverImage: secondCover }),
@@ -537,7 +540,7 @@ describe('AlbumsService image presentation', () => {
 
     expect(prisma.album.findMany).toHaveBeenNthCalledWith(1, {
       where: {
-        AND: [{ status: 'published' }, { deleteStatus: 'active' }],
+        status: 'published', deleteStatus: 'active',
       },
       select: expect.objectContaining({
         id: true,
@@ -548,7 +551,10 @@ describe('AlbumsService image presentation', () => {
     expect(prisma.album.findMany).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        where: { id: { in: ['new-featured', 'older-featured'] } },
+        where: {
+          id: { in: ['new-featured', 'older-featured'] },
+          status: 'published', deleteStatus: 'active',
+        },
       }),
     );
     expect(result.data.map((album: any) => album.id)).toEqual([
@@ -682,8 +688,7 @@ describe('AlbumsService image presentation', () => {
       expect.objectContaining({
         where: {
           AND: [
-            { status: 'published' },
-            { deleteStatus: 'active' },
+            { status: 'published', deleteStatus: 'active' },
             {
               categories: {
                 some: {
@@ -703,8 +708,7 @@ describe('AlbumsService image presentation', () => {
     for (const [args] of candidateCalls) {
       expect(args.where).toEqual({
         AND: [
-          { status: 'published' },
-          { deleteStatus: 'active' },
+          { status: 'published', deleteStatus: 'active' },
           {
             categories: {
               some: {
@@ -781,7 +785,7 @@ describe('AlbumsService image presentation', () => {
     const result = await service.findBySlug('wedding-album');
 
     expect(result.coverImage.thumbnailUrl).toBe('presented://detail-cover');
-    expect(result.images).toBeUndefined();
+    expect(result).not.toHaveProperty('images');
     expect(prisma.album.findUnique.mock.calls[0][0].include).not.toHaveProperty(
       'images',
     );

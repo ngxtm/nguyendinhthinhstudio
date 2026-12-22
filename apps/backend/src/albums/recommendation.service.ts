@@ -3,17 +3,40 @@ import { localizePublicAlbums } from '../content-translations/public-content';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImagePresenterService } from '../images/image-presenter.service';
+import type { Prisma, Tag } from '@prisma/client';
+import {
+  isAlbumCover,
+  presentAlbumCategories,
+  publicAlbum,
+  publicAlbumListInclude,
+} from './public-album';
+
+const recommendationInclude = {
+  ...publicAlbumListInclude,
+  categories: {
+    ...publicAlbumListInclude.categories,
+    select: {
+      ...publicAlbumListInclude.categories.select,
+      category: { include: { parent: { select: { slug: true } } } },
+    },
+  },
+} satisfies Prisma.AlbumInclude;
+
+type RecommendationAlbum = Prisma.AlbumGetPayload<{
+  include: typeof recommendationInclude;
+}>;
+type RankingTag = Tag & { type?: string };
 
 type RecommendationBucket = 'direct' | 'adjacent' | 'discovery';
 
 interface ScoredAlbum {
-  album: any;
+  album: RecommendationAlbum;
   score: number;
   bucket: RecommendationBucket;
 }
 
 interface CachedRecommendations {
-  data: any[];
+  ids: string[];
   timestamp: number;
 }
 
@@ -23,26 +46,6 @@ export class RecommendationService {
   private readonly cache = new Map<string, CachedRecommendations>();
   private readonly CACHE_TTL = 10 * 60 * 1000;
   private readonly DISPLAY_LIMIT = 8;
-  private readonly recommendationInclude = {
-    tags: {
-      include: {
-        tag: true,
-      },
-    },
-    categories: {
-      include: {
-        category: {
-          include: {
-            parent: true,
-          },
-        },
-      },
-      orderBy: {
-        depth: 'asc' as const,
-      },
-    },
-    coverImage: true,
-  };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -54,35 +57,53 @@ export class RecommendationService {
    * The public page renders the first eight items; extra items preserve the
    * existing twelve-item API response for other consumers.
    */
-  async getRelatedAlbums(albumSlug: string, limit: number = 12, locale: PublicLocale = 'vi') {
+  async getRelatedAlbums(
+    albumSlug: string,
+    limit: number = 12,
+    locale: PublicLocale = 'vi',
+  ) {
     const rotationKey = this.getRotationKey();
-    const cacheKey = `${albumSlug}:${rotationKey}:${limit}`;
-    const cached = this.cache.get(cacheKey);
-
-    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {
-      return localizePublicAlbums(this.prisma, locale, cached.data);
-    }
-
     const currentAlbum = await this.prisma.album.findUnique({
-      where: { slug: albumSlug, status: 'published', deleteStatus: 'active' },
-      include: this.recommendationInclude,
+      where: { slug: albumSlug, ...publicAlbum },
+      include: recommendationInclude,
     });
 
     if (!currentAlbum) {
       return [];
     }
 
+    // Cache only the ranking. Edits on another instance cannot invalidate this
+    // process's cache, so resolve visibility and covers on every request.
+    const cacheKey = `${currentAlbum.id}:${rotationKey}:${limit}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {
+      const visible = await this.prisma.album.findMany({
+        where: { ...publicAlbum, id: { in: cached.ids } },
+        include: recommendationInclude,
+      });
+      const byId = new Map(visible.map((album) => [album.id, album]));
+      const ordered = cached.ids
+        .map((id) => byId.get(id))
+        .filter((album) => album !== undefined);
+      if (ordered.length === cached.ids.length) {
+        const result = ordered.map((album) =>
+          this.presentRecommendation(album),
+        );
+        return localizePublicAlbums(this.prisma, locale, result);
+      }
+      // A hidden or removed album leaves a gap. Rank the remaining pool again.
+    }
+
     const candidates = await this.prisma.album.findMany({
       where: {
-        status: 'published',
-        deleteStatus: 'active',
+        ...publicAlbum,
         id: { not: currentAlbum.id },
       },
-      include: this.recommendationInclude,
+      include: recommendationInclude,
       orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
     });
 
-    const scoredAlbums = candidates.map((candidate: any) =>
+    const scoredAlbums = candidates.map((candidate) =>
       this.scoreCandidate(currentAlbum, candidate),
     );
     const recommendations = this.buildRecommendations(
@@ -94,7 +115,10 @@ export class RecommendationService {
       this.presentRecommendation(album),
     );
 
-    this.cache.set(cacheKey, { data: result, timestamp: Date.now() });
+    this.cache.set(cacheKey, {
+      ids: result.map(({ id }) => id),
+      timestamp: Date.now(),
+    });
 
     return localizePublicAlbums(this.prisma, locale, result);
   }
@@ -314,7 +338,10 @@ export class RecommendationService {
     return this.rotate(ranked, count, this.hashSeed(rotationSeed));
   }
 
-  private scoreCandidate(currentAlbum: any, candidate: any): ScoredAlbum {
+  private scoreCandidate(
+    currentAlbum: RecommendationAlbum,
+    candidate: RecommendationAlbum,
+  ): ScoredAlbum {
     const currentCategorySlugs = this.getCategorySlugs(currentAlbum);
     const candidateCategorySlugs = this.getCategorySlugs(candidate);
     const currentTagsByType = this.groupTagsByType(this.getTags(currentAlbum));
@@ -359,26 +386,18 @@ export class RecommendationService {
     return { album: candidate, score, bucket };
   }
 
-  private presentRecommendation(album: any) {
-    const categories = this.presentCategories(album.categories);
-    const primaryCategory =
-      categories.find((category: any) => category.source === 'manual') ??
-      categories[0] ??
-      null;
-
+  private presentRecommendation(album: RecommendationAlbum) {
     return {
       id: album.id,
       title: album.title,
       slug: album.slug,
-      category: primaryCategory,
-      primaryCategory,
-      categories,
-      coverImage: album.coverImage
+      ...presentAlbumCategories(album.categories),
+      coverImage: isAlbumCover(album.id, album.coverImage)
         ? this.imagePresenter.presentImage(album.coverImage)
-        : album.coverImage,
+        : null,
       viewCount: album.viewCount,
-      imageCount: album.imageCount,
-      tags: this.getTags(album).map((tag: any) => ({
+      imageCount: album._count.images,
+      tags: this.getTags(album).map((tag) => ({
         name: tag.name,
         slug: tag.slug,
         type: tag.type,
@@ -386,62 +405,22 @@ export class RecommendationService {
     };
   }
 
-  private presentCategories(categoryRelations: any[] | undefined) {
-    if (!Array.isArray(categoryRelations)) {
-      return [];
-    }
-
-    return categoryRelations
-      .map((relation) => {
-        const category = relation?.category ?? relation;
-        if (!category?.id || !category?.name || !category?.slug) {
-          return null;
-        }
-
-        return {
-          id: category.id,
-          name: category.name,
-          slug: category.slug,
-          depth: typeof relation?.depth === 'number' ? relation.depth : 0,
-          source: relation?.source === 'parent' ? 'parent' : 'manual',
-        };
-      })
-      .filter(Boolean)
-      .sort(
-        (a: any, b: any) => a.depth - b.depth || a.name.localeCompare(b.name),
-      );
+  private getTags(album: RecommendationAlbum): RankingTag[] {
+    return (album.tags ?? [])
+      .map(({ tag }) => tag)
+      .filter((tag) => Boolean(tag?.slug));
   }
 
-  private getTags(album: any): any[] {
-    if (!Array.isArray(album?.tags)) {
-      return [];
-    }
-
-    return album.tags
-      .map((relation: any) => relation?.tag ?? relation)
-      .filter((tag: any) => Boolean(tag?.slug));
-  }
-
-  private getCategorySlugs(album: any): string[] {
-    if (!Array.isArray(album?.categories)) {
-      return [];
-    }
-
+  private getCategorySlugs(album: RecommendationAlbum): string[] {
     const slugs = new Set<string>();
-    for (const relation of album.categories) {
-      const category = relation?.category ?? relation;
-      if (category?.slug) {
-        slugs.add(category.slug);
-      }
-      if (category?.parent?.slug) {
-        slugs.add(category.parent.slug);
-      }
+    for (const { category } of album.categories ?? []) {
+      if (category?.slug) slugs.add(category.slug);
+      if (category?.parent?.slug) slugs.add(category.parent.slug);
     }
-
     return [...slugs];
   }
 
-  private groupTagsByType(tags: any[]) {
+  private groupTagsByType(tags: RankingTag[]) {
     return tags.reduce(
       (grouped, tag) => {
         const type = tag.type || 'style';
@@ -532,16 +511,7 @@ export class RecommendationService {
   }
 
   /** Clear cached recommendations after album/category/tag changes. */
-  clearCache(albumSlug?: string) {
-    if (!albumSlug) {
-      this.cache.clear();
-      return;
-    }
-
-    for (const key of this.cache.keys()) {
-      if (key.startsWith(`${albumSlug}:`)) {
-        this.cache.delete(key);
-      }
-    }
+  clearCache() {
+    this.cache.clear();
   }
 }

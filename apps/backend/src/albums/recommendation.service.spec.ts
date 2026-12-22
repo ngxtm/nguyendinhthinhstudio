@@ -99,6 +99,7 @@ function albumRecord(id: string, overrides: Record<string, unknown> = {}) {
     metaDescription: null,
     viewCount: 0,
     imageCount: 1,
+    _count: { images: 1 },
     deleteStatus: 'active',
     deleteStartedAt: null,
     createdAt: NOW,
@@ -225,14 +226,14 @@ describe('RecommendationService image presentation', () => {
     }
   });
 
-  it('caches recommendations only after presenting every cover image', async () => {
+  it('reuses only the ranking and reloads visible covers on a cache hit', async () => {
     const coverImage = imageRecord('related-cover');
     const currentAlbum = albumRecord('current-album');
     const candidate = albumRecord('candidate-album', {
       coverImageId: coverImage.id,
       coverImage,
     });
-    const prisma: any = {
+    const prisma = {
       album: {
         findUnique: jest.fn().mockResolvedValue(currentAlbum),
         findMany: jest.fn().mockResolvedValue([candidate]),
@@ -255,9 +256,19 @@ describe('RecommendationService image presentation', () => {
     expect(fresh[0].coverImage.thumbnailUrl).toBe('presented://related-cover');
     expect(cached[0].coverImage.thumbnailUrl).toBe('presented://related-cover');
     expect(cached).toEqual(fresh);
-    expect(imagePresenter.presentImage).toHaveBeenCalledTimes(1);
-    expect(prisma.album.findUnique).toHaveBeenCalledTimes(1);
-    expect(prisma.album.findMany).toHaveBeenCalledTimes(1);
+    expect(imagePresenter.presentImage).toHaveBeenCalledTimes(2);
+    expect(prisma.album.findUnique).toHaveBeenCalledTimes(2);
+    expect(prisma.album.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.album.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: {
+          status: 'published',
+          deleteStatus: 'active',
+          id: { in: [candidate.id] },
+        },
+      }),
+    );
   });
 
   it('only queries active (non-soft-deleted) albums for the current album, candidates, and fallbacks', async () => {

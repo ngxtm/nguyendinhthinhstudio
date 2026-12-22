@@ -1,6 +1,5 @@
-import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import {
@@ -8,8 +7,8 @@ import {
   StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql';
 import { Client } from 'pg';
+import { deployTestMigrations } from './deploy-test-migrations';
 
-const execFileAsync = promisify(execFile);
 type CatalogColumn = {
   columnName: string;
   dataType: string;
@@ -57,35 +56,23 @@ describe('image upload polling schema contract (PostgreSQL)', () => {
   jest.setTimeout(120_000);
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:16-alpine').start();
+    container = await new PostgreSqlContainer('postgres:16-alpine')
+      .withLabels({ 'ndt.test': 'image-upload-schema' })
+      .withPassword(randomUUID())
+      .start();
     const databaseUrl = container.getConnectionUri();
     await bootstrapSupabaseCompatibility(databaseUrl);
-    const schemaPath = resolve(__dirname, '../prisma/schema.prisma');
-    await execFileAsync(
-      process.execPath,
-      [
-        require.resolve('prisma/build/index.js'),
-        'migrate',
-        'deploy',
-        '--schema',
-        schemaPath,
-      ],
-      {
-        cwd: resolve(__dirname, '..'),
-        env: {
-          ...process.env,
-          DATABASE_URL: databaseUrl,
-          DIRECT_URL: databaseUrl,
-        },
-      },
-    );
+    deployTestMigrations(databaseUrl);
     prisma = new PrismaClient({ datasourceUrl: databaseUrl });
     await prisma.$connect();
   });
 
   afterAll(async () => {
-    await prisma?.$disconnect();
-    await container?.stop();
+    try {
+      await prisma?.$disconnect();
+    } finally {
+      await container?.stop();
+    }
   });
 
   async function columns(table: string) {
@@ -136,9 +123,9 @@ describe('image upload polling schema contract (PostgreSQL)', () => {
     const uploadColumns = await columns('ImageUpload');
     const promotionColumns = await columns('ImageUploadPromotion');
 
-    expect(Object.hasOwn(uploadColumns, 'policyVersion')).toBe(false);
-    expect(Object.hasOwn(uploadColumns, 'policySnapshot')).toBe(false);
-    expect(Object.hasOwn(promotionColumns, 'policyVersion')).toBe(false);
+    expect(uploadColumns).not.toHaveProperty('policyVersion');
+    expect(uploadColumns).not.toHaveProperty('policySnapshot');
+    expect(promotionColumns).not.toHaveProperty('policyVersion');
 
     const migration = readFileSync(
       resolve(

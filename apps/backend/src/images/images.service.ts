@@ -7,7 +7,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { type Image, type ImageUpload, Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImagePresenterService } from './image-presenter.service';
@@ -21,6 +21,8 @@ import { MoveImagesDto } from './dto/move-images.dto';
 import { ReorderImagesDto } from './dto/reorder-images.dto';
 import { QueryAlbumImagesDto } from './dto/query-album-images.dto';
 import { runSerializableWithRetry } from '../prisma/serializable-retry';
+import { lockAlbumGallery, lockAlbumUploads } from '../prisma/album-locks';
+import { publicAlbum } from '../albums/public-album';
 import { createImageUploadRequestFingerprint } from './image-upload-fingerprint';
 import {
   createPresignExpiry,
@@ -121,11 +123,9 @@ export class ImagesService {
     const session = await runSerializableWithRetry(
       () =>
         this.prisma.$transaction(
-          async (tx: any) => {
-            await tx.$executeRawUnsafe?.(
-              'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-              `image-upload-album:${uploadRequest.albumId}`,
-            );
+          async (tx) => {
+            await lockAlbumUploads(tx, uploadRequest.albumId);
+            await tx.$executeRaw`SELECT id FROM "Album" WHERE id = ${uploadRequest.albumId} FOR SHARE`;
             const album = await tx.album.findUnique({
               where: { id: uploadRequest.albumId },
             });
@@ -133,8 +133,10 @@ export class ImagesService {
               throw new NotFoundException('Album not found');
             }
             if (
-              album.deleteStatus !== undefined &&
-              album.deleteStatus !== 'active'
+              (album.deleteStatus !== undefined &&
+                album.deleteStatus !== 'active') ||
+              (uploadRequest.expectedAlbumStatus !== undefined &&
+                album.status !== uploadRequest.expectedAlbumStatus)
             ) {
               throw new ConflictException({
                 statusCode: 409,
@@ -211,7 +213,7 @@ export class ImagesService {
             });
             return created;
           },
-          { isolationLevel: 'Serializable' as any },
+          { isolationLevel: 'Serializable' },
         ),
       isClientRequestWinnerConflict,
     );
@@ -238,7 +240,7 @@ export class ImagesService {
           return this.failedPresignResponse(session.id, 'upload_expired');
         }
       }
-      const winner = await (this.prisma as any).imageUpload.findUnique({
+      const winner = await this.prisma.imageUpload.findUnique({
         where: { id: session.id },
       });
       return this.renderSessionStatus(winner ?? session, signingAt);
@@ -269,7 +271,7 @@ export class ImagesService {
       if (terminalized) {
         return this.failedPresignResponse(session.id, 'upload_presign_failed');
       }
-      const winner = await (this.prisma as any).imageUpload.findUnique({
+      const winner = await this.prisma.imageUpload.findUnique({
         where: { id: session.id },
       });
       return this.renderSessionStatus(winner ?? session, signingAt);
@@ -277,7 +279,7 @@ export class ImagesService {
   }
 
   async getUploadStatus(uploadId: string, createdByAdminId: string) {
-    const session = await (this.prisma as any).imageUpload.findUnique({
+    const session = await this.prisma.imageUpload.findUnique({
       where: { id: uploadId },
     });
     this.assertOwnedSession(session, createdByAdminId);
@@ -286,7 +288,7 @@ export class ImagesService {
 
   async abandonUpload(uploadId: string, createdByAdminId: string) {
     const now = truncateToWholeSecond(new Date());
-    const session = await (this.prisma as any).imageUpload.findUnique({
+    const session = await this.prisma.imageUpload.findUnique({
       where: { id: uploadId },
     });
     this.assertOwnedSession(session, createdByAdminId);
@@ -324,8 +326,8 @@ export class ImagesService {
       terminalAt.getTime() + 30 * 24 * 60 * 60 * 1000,
     );
     const changed = await this.prisma.$transaction(
-      async (tx: any) => {
-        const where: Record<string, unknown> = {
+      async (tx) => {
+        const where: Prisma.ImageUploadWhereInput = {
           id: session.id,
           createdByAdminId,
           status: 'pending',
@@ -367,11 +369,11 @@ export class ImagesService {
         }
         return true;
       },
-      { isolationLevel: 'Serializable' as any },
+      { isolationLevel: 'Serializable' },
     );
     if (changed) return this.abandonedResponse(session.id);
 
-    const winner = await (this.prisma as any).imageUpload.findUnique({
+    const winner = await this.prisma.imageUpload.findUnique({
       where: { id: session.id },
     });
     this.assertOwnedSession(winner, createdByAdminId);
@@ -386,7 +388,7 @@ export class ImagesService {
   }
 
   private assertOwnedSession(
-    session: any,
+    session: ImageUpload,
     createdByAdminId: string,
   ): asserts session {
     if (!session || session.createdByAdminId !== createdByAdminId) {
@@ -402,7 +404,7 @@ export class ImagesService {
     });
   }
 
-  private isResultGone(session: any, now: Date): boolean {
+  private isResultGone(session: ImageUpload, now: Date): boolean {
     return (
       session.resultRetentionExpiresAt instanceof Date &&
       now.getTime() >= session.resultRetentionExpiresAt.getTime()
@@ -429,7 +431,7 @@ export class ImagesService {
     };
   }
 
-  private async renderSessionStatus(session: any, now: Date): Promise<any> {
+  private async renderSessionStatus(session: ImageUpload, now: Date) {
     if (this.isResultGone(session, now)) return this.goneResponse(session.id);
     if (session.status === 'pending') {
       const expiry = session.presignExpiresAt ?? session.expiresAt;
@@ -460,7 +462,7 @@ export class ImagesService {
     if (!session.resultImageId) {
       return this.unavailableResultResponse(session);
     }
-    const image = await (this.prisma as any).image.findUnique({
+    const image = await this.prisma.image.findUnique({
       where: { id: session.resultImageId },
     });
     if (!image) return this.unavailableResultResponse(session);
@@ -475,7 +477,7 @@ export class ImagesService {
     };
   }
 
-  private unavailableResultResponse(session: any) {
+  private unavailableResultResponse(session: ImageUpload) {
     return {
       outcome: 'unavailable' as const,
       statusCode: 410 as const,
@@ -498,7 +500,7 @@ export class ImagesService {
     };
   }
 
-  private renderPresignWinner(session: any) {
+  private renderPresignWinner(session: ImageUpload) {
     if (session.status === 'failed') {
       return this.failedPresignResponse(
         session.id,
@@ -526,7 +528,7 @@ export class ImagesService {
   }
 
   private async terminalizePendingPresign(
-    session: any,
+    session: ImageUpload,
     createdByAdminId: string,
     failureCode: 'upload_expired' | 'upload_presign_failed',
     terminalAt: Date,
@@ -535,7 +537,7 @@ export class ImagesService {
       terminalAt.getTime() + 30 * 24 * 60 * 60 * 1000,
     );
     return this.prisma.$transaction(
-      async (tx: any) => {
+      async (tx) => {
         const changed = await tx.imageUpload.updateMany({
           where: {
             id: session.id,
@@ -576,12 +578,12 @@ export class ImagesService {
         }
         return true;
       },
-      { isolationLevel: 'Serializable' as any },
+      { isolationLevel: 'Serializable' },
     );
   }
 
   async confirmUpload(confirmDto: UploadConfirmDto, createdByAdminId?: string) {
-    const upload = await (this.prisma as any).imageUpload.findUnique({
+    const upload = await this.prisma.imageUpload.findUnique({
       where: { id: confirmDto.uploadId },
     });
     if (
@@ -627,11 +629,14 @@ export class ImagesService {
         'Uploaded object ETag does not match finalizing lease',
       );
     }
-    const now = new Date();
     const leaseToken = randomUUID();
     const claimed = await runSerializableWithRetry(() =>
-      (this.prisma as any).$transaction(
-        async (tx: any) => {
+      this.prisma.$transaction(
+        async (tx) => {
+          // Publication ignores expired pending uploads. Check the clock only
+          // after waiting for both locks, including on a serialization retry.
+          await lockAlbumUploads(tx, upload.albumId);
+          await tx.$executeRaw`SELECT id FROM "ImageUpload" WHERE id = ${upload.id} FOR UPDATE`;
           const current = await tx.imageUpload.findUnique({
             where: { id: upload.id },
           });
@@ -642,10 +647,13 @@ export class ImagesService {
           ) {
             throw new NotFoundException('Upload session not found');
           }
-          if (current.status === 'consumed') return current;
+          if (current.status === 'consumed') {
+            return { status: 'consumed', session: current } as const;
+          }
           if (current.status !== 'pending' && current.status !== 'finalizing') {
             throw new ConflictException('Upload session is not confirmable');
           }
+          const now = new Date();
           if (current.expiresAt <= now)
             throw new BadRequestException('Upload session has expired');
           if (
@@ -681,19 +689,16 @@ export class ImagesService {
             throw new ConflictException(
               'Upload session is already being finalized',
             );
-          return {
-            ...current,
-            status: 'finalizing',
-            sourceEtag,
-            finalizationLeaseToken: leaseToken,
-          };
+          return { status: 'finalizing', startedAt: now } as const;
         },
-        { isolationLevel: 'Serializable' as any },
+        { isolationLevel: 'Serializable' },
       ),
     );
-    if ((claimed as any).status === 'consumed')
-      return this.renderSessionStatus(claimed, new Date());
+    if (claimed.status === 'consumed') {
+      return this.renderSessionStatus(claimed.session, new Date());
+    }
 
+    const now = claimed.startedAt;
     const release = await this.inspectionSemaphore.acquire();
     let inspected;
     try {
@@ -712,8 +717,13 @@ export class ImagesService {
           { failureCode: 'upload_digest_mismatch' },
         );
       }
-    } catch (error) {
-      const failureCode = (error as any)?.failureCode ?? 'upload_decode_failed';
+    } catch (error: unknown) {
+      const failureCode =
+        error instanceof Error &&
+        'failureCode' in error &&
+        error.failureCode === 'upload_digest_mismatch'
+          ? 'upload_digest_mismatch'
+          : 'upload_decode_failed';
       await this.terminalizeCurrentFailure(
         upload,
         'finalizing',
@@ -817,7 +827,7 @@ export class ImagesService {
   }
 
   private async terminalizeCurrentFailure(
-    upload: any,
+    upload: ImageUpload,
     expectedStatus: 'pending' | 'finalizing',
     leaseToken: string | null,
     failureCode: string,
@@ -826,8 +836,8 @@ export class ImagesService {
     const resultRetentionExpiresAt = new Date(
       terminalAt.getTime() + 30 * 24 * 60 * 60 * 1000,
     );
-    return (this.prisma as any).$transaction(
-      async (tx: any) => {
+    return this.prisma.$transaction(
+      async (tx) => {
         const changed = await tx.imageUpload.updateMany({
           where: {
             id: upload.id,
@@ -861,7 +871,7 @@ export class ImagesService {
           throw new Error('upload failure idempotency CAS failed');
         return true;
       },
-      { isolationLevel: 'Serializable' as any },
+      { isolationLevel: 'Serializable' },
     );
   }
 
@@ -874,12 +884,17 @@ export class ImagesService {
     const images = await this.prisma.image.findMany({
       where: {
         albumId,
+        album: publicAlbum,
         uploadStatus: 'completed',
       },
       orderBy: { orderIndex: 'asc' },
     });
 
-    return localizePublicImages(this.prisma, locale, images.map(image => this.presentPublicImage(image)));
+    return localizePublicImages(
+      this.prisma,
+      locale,
+      images.map((image) => this.imagePresenter.presentImage(image)),
+    );
   }
 
   /**
@@ -910,6 +925,7 @@ export class ImagesService {
     const images = await this.prisma.image.findMany({
       where: {
         albumId,
+        album: publicAlbum,
         uploadStatus: 'completed',
         ...(cursorFilter ?? {}),
       },
@@ -922,7 +938,11 @@ export class ImagesService {
     const lastImage = data[data.length - 1];
 
     return {
-      data: await localizePublicImages(this.prisma, query.locale ?? 'vi', data.map(image => this.presentPublicImage(image))),
+      data: await localizePublicImages(
+        this.prisma,
+        query.locale ?? 'vi',
+        data.map((image) => this.imagePresenter.presentImage(image)),
+      ),
       pagination: {
         hasMore,
         nextCursor:
@@ -939,7 +959,7 @@ export class ImagesService {
 
   private async assertPublicAlbum(albumId: string) {
     const album = await this.prisma.album.findUnique({
-      where: { id: albumId, status: 'published', deleteStatus: 'active' },
+      where: { id: albumId, ...publicAlbum },
     });
 
     if (!album) {
@@ -947,19 +967,6 @@ export class ImagesService {
     }
 
     return album;
-  }
-
-  private presentPublicImage(image: any) {
-    const presented: any = this.imagePresenter.presentImage(image);
-    const {
-      albumId: _albumId,
-      r2ObjectKey,
-      uploadStatus,
-      fileSizeKb,
-      createdAt,
-      ...safe
-    } = presented;
-    return safe;
   }
 
   /**
@@ -977,6 +984,7 @@ export class ImagesService {
     return this.prisma.image.update({
       where: { id },
       data: updateDto,
+      omit: { importAltApplied: true },
     });
   }
 
@@ -1009,11 +1017,8 @@ export class ImagesService {
 
     return runSerializableWithRetry(() =>
       this.prisma.$transaction(
-        async (tx: any) => {
-          await tx.$executeRawUnsafe?.(
-            'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-            `album-images:${albumId}`,
-          );
+        async (tx) => {
+          await lockAlbumGallery(tx, albumId);
 
           const album = await tx.album.findUnique({
             where: { id: albumId },
@@ -1036,7 +1041,7 @@ export class ImagesService {
           }
 
           const selectedIds = new Set(imageIds);
-          const selectedImages = album.images.filter((image: any) =>
+          const selectedImages = album.images.filter((image) =>
             selectedIds.has(image.id),
           );
           if (selectedImages.length !== imageIds.length) {
@@ -1048,7 +1053,7 @@ export class ImagesService {
           }
 
           const remainingImages = album.images.filter(
-            (image: any) => !selectedIds.has(image.id),
+            (image) => !selectedIds.has(image.id),
           );
 
           for (const image of selectedImages) {
@@ -1098,7 +1103,7 @@ export class ImagesService {
 
           return { deletedCount: imageIds.length };
         },
-        { isolationLevel: 'Serializable' as any },
+        { isolationLevel: 'Serializable' },
       ),
     );
   }
@@ -1118,12 +1123,9 @@ export class ImagesService {
 
     return runSerializableWithRetry(() =>
       this.prisma.$transaction(
-        async (tx: any) => {
+        async (tx) => {
           for (const albumId of [sourceAlbumId, dto.targetAlbumId].sort()) {
-            await tx.$executeRawUnsafe?.(
-              'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-              `album-images:${albumId}`,
-            );
+            await lockAlbumGallery(tx, albumId);
           }
 
           const albumInclude = {
@@ -1131,7 +1133,7 @@ export class ImagesService {
               where: { uploadStatus: 'completed' },
               orderBy: { orderIndex: 'asc' },
             },
-          };
+          } satisfies Prisma.AlbumInclude;
           const [sourceAlbum, targetAlbum] = await Promise.all([
             tx.album.findUnique({
               where: { id: sourceAlbumId },
@@ -1156,7 +1158,7 @@ export class ImagesService {
           }
 
           const selectedIds = new Set(imageIds);
-          const selectedImages = sourceAlbum.images.filter((image: any) =>
+          const selectedImages = sourceAlbum.images.filter((image) =>
             selectedIds.has(image.id),
           );
           if (selectedImages.length !== imageIds.length) {
@@ -1168,7 +1170,7 @@ export class ImagesService {
           }
 
           const remainingImages = sourceAlbum.images.filter(
-            (image: any) => !selectedIds.has(image.id),
+            (image) => !selectedIds.has(image.id),
           );
           for (const [index, image] of remainingImages.entries()) {
             const orderIndex = index + 1;
@@ -1181,7 +1183,7 @@ export class ImagesService {
           }
 
           const lastTargetOrderIndex = targetAlbum.images.reduce(
-            (max: number, image: any) => Math.max(max, image.orderIndex ?? 0),
+            (max, image) => Math.max(max, image.orderIndex ?? 0),
             0,
           );
           for (const [index, image] of selectedImages.entries()) {
@@ -1218,7 +1220,7 @@ export class ImagesService {
 
           return { movedCount: selectedImages.length };
         },
-        { isolationLevel: 'Serializable' as any },
+        { isolationLevel: 'Serializable' },
       ),
     );
   }
@@ -1228,7 +1230,10 @@ export class ImagesService {
    * authority constraint. Album deletion reuses this method so its queue
    * records cannot drift from single-image deletion records.
    */
-  async queueImageDeletion(tx: any, image: any): Promise<void> {
+  async queueImageDeletion(
+    tx: Prisma.TransactionClient,
+    image: Image,
+  ): Promise<void> {
     if (!image.r2ObjectKey) return;
 
     const provider = image.r2ObjectKey.startsWith('albums/')

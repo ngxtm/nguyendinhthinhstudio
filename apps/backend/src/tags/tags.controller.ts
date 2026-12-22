@@ -7,9 +7,13 @@ import {
   Param,
   Delete,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { TagsService } from './tags.service';
+import { ConfirmLabelUsageDto } from '../albums/dto/confirm-label-usage.dto';
+import type { AuditedRequest } from '../audit/audit.interceptor';
+import { auditLabelCreation } from '../audit/label-creation';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { QueryTagAlbumsDto } from './dto/query-tag-albums.dto';
@@ -31,8 +35,10 @@ export class TagsController {
   @Roles('admin')
   @ApiOperation({ summary: 'Tạo tag mới' })
   @ApiCreatedResponse({ description: 'Tag đã được tạo thành công' })
-  create(@Body() createTagDto: CreateTagDto) {
-    return this.tagsService.create(createTagDto);
+  create(@Body() dto: CreateTagDto, @Req() request: AuditedRequest) {
+    return auditLabelCreation(request, 'tag', () =>
+      this.tagsService.create(dto),
+    );
   }
 
   @Get()
@@ -47,7 +53,10 @@ export class TagsController {
   @Public()
   @ApiOperation({ summary: 'Lấy tag theo ID' })
   @ApiCreatedResponse({ description: 'Lấy tag theo ID thành công' })
-  findOne(@Param('id') id: string, @Query('locale', PublicLocalePipe) locale: PublicLocale) {
+  findOne(
+    @Param('id') id: string,
+    @Query('locale', PublicLocalePipe) locale: PublicLocale,
+  ) {
     return this.tagsService.findOne(id, locale);
   }
 
@@ -63,8 +72,8 @@ export class TagsController {
   @Roles('admin')
   @ApiOperation({ summary: 'Xóa tag' })
   @ApiCreatedResponse({ description: 'Tag đã được xóa thành công' })
-  remove(@Param('id') id: string) {
-    return this.tagsService.remove(id);
+  remove(@Param('id') id: string, @Query() preview: ConfirmLabelUsageDto) {
+    return this.tagsService.remove(id, preview.usageVersion);
   }
 
   @Get(':id/usage')
@@ -77,10 +86,13 @@ export class TagsController {
 
   @Post(':id/bulk-remove')
   @Roles('admin')
-  @ApiOperation({ summary: 'Xóa tag khỏi tất cả albums' })
-  @ApiCreatedResponse({ description: 'Xóa hàng loạt thành công' })
-  bulkRemoveFromAlbums(@Param('id') id: string) {
-    return this.tagsService.bulkRemoveFromAlbums(id);
+  @ApiOperation({ summary: 'Gỡ thẻ khỏi các bộ ảnh đã xác nhận' })
+  @ApiCreatedResponse({ description: 'Gỡ liên kết trực tiếp thành công' })
+  bulkRemoveFromAlbums(
+    @Param('id') id: string,
+    @Body() dto: ConfirmLabelUsageDto,
+  ) {
+    return this.tagsService.bulkRemoveFromAlbums(id, dto.usageVersion);
   }
 
   @Get('slug/:slug/albums')

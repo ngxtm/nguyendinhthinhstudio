@@ -1,12 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { AlbumsService } from '../albums/albums.service';
+import { RecommendationService } from '../albums/recommendation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TagsService } from './tags.service';
 
 describe('TagsService', () => {
   let service: TagsService;
   let prisma: any;
-  let albumsService: any;
+  let albumsService: { presentPublicAlbum: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -16,13 +18,15 @@ describe('TagsService', () => {
         findMany: jest.fn(),
       },
     };
-    albumsService = { presentAlbum: jest.fn() };
+    albumsService = { presentPublicAlbum: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TagsService,
+        ConfigService,
         { provide: PrismaService, useValue: prisma },
         { provide: AlbumsService, useValue: albumsService },
+        { provide: RecommendationService, useValue: { clearCache: jest.fn() } },
       ],
     }).compile();
 
@@ -54,7 +58,7 @@ describe('TagsService', () => {
       .mockResolvedValueOnce(1)
       .mockResolvedValueOnce(0);
     prisma.album.findMany.mockResolvedValueOnce([album]);
-    albumsService.presentAlbum.mockImplementation((value: any) => ({
+    albumsService.presentPublicAlbum.mockImplementation((value: typeof album) => ({
       ...value,
       coverImage: {
         ...value.coverImage,
@@ -70,6 +74,6 @@ describe('TagsService', () => {
     expect(result.data[0].coverImage.thumbnailUrl).toBe(
       'presented://cover-1',
     );
-    expect(albumsService.presentAlbum).toHaveBeenCalledWith(album);
+    expect(albumsService.presentPublicAlbum).toHaveBeenCalledWith(album);
   });
 });

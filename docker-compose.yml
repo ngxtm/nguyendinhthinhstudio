@@ -102,6 +102,12 @@ services:
       - IMGPROXY_BASE_URL=${IMGPROXY_BASE_URL:?IMGPROXY_BASE_URL is required}
       - IMAGE_DELIVERY_MODE=${IMAGE_DELIVERY_MODE}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required}
+      - ALBUM_AI_ENABLED=${ALBUM_AI_ENABLED:-false}
+      - ALBUM_AI_AUTO_SCAN_ENABLED=${ALBUM_AI_AUTO_SCAN_ENABLED:-false}
+      - OMNIROUTE_BASE_URL=http://omniroute:20128/v1
+      - OMNIROUTE_API_KEY=${OMNIROUTE_API_KEY:-}
+      - CLOUDFLARE_AI_ACCOUNT_ID=${CLOUDFLARE_AI_ACCOUNT_ID:-}
+      - CLOUDFLARE_AI_API_TOKEN=${CLOUDFLARE_AI_API_TOKEN:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/health"]
       interval: 30s
@@ -110,6 +116,7 @@ services:
       start_period: 60s
     networks:
       - dokploy-network
+      - album-ai
 
   images-upload-reconciler:
     image: *backend-image
@@ -187,3 +194,7 @@ services:
 networks:
   dokploy-network:
     external: true
+  # Without a separate gateway, Compose creates a project-scoped network.
+  album-ai:
+    external: ${OMNIROUTE_NETWORK_EXTERNAL:-false}
+    name: ${OMNIROUTE_NETWORK:-${COMPOSE_PROJECT_NAME}_album-ai}

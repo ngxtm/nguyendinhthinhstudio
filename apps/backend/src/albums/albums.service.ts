@@ -13,39 +13,50 @@ import { ImagesService } from '../images/images.service';
 import { StorageService } from '../images/storage.service';
 import { UploadCleanupService } from '../images/upload-cleanup.service';
 import { runSerializableWithRetry } from '../prisma/serializable-retry';
+import { type Image as PrismaImage, Prisma } from '@prisma/client';
 import {
-  Album as PrismaAlbum,
-  Category as PrismaCategory,
-  Prisma,
-} from '@prisma/client';
-import { CreateAlbumDto } from './dto/create-album.dto';
+  albumStatuses,
+  CreateAlbumDto,
+  normalizeAlbumStatus,
+} from './dto/create-album.dto';
 import { UpdateAlbumDto } from './dto/update-album.dto';
+import type { FinalizeImportDto } from './dto/finalize-import.dto';
+import { finalizeImport } from './finalize-import';
+import { preparePublication } from './album-publication';
+import { lockAlbumGallery } from '../prisma/album-locks';
 import { QueryAlbumsDto } from './dto/query-albums.dto';
 import { SetCoverDto } from './dto/set-cover.dto';
 import { RecommendationService } from './recommendation.service';
 import { compareGalleryAlbums } from './gallery-sort';
+import {
+  albumRelations,
+  isAlbumCover,
+  presentAlbumCategories,
+  publicAlbum,
+  publicAlbumListInclude,
+  type PublicAlbumRow,
+} from './public-album';
+import { writeClassification } from './album-label-locks';
+import { buildCategoryAssignments } from './category-assignments';
+import {
+  classificationVersion,
+  classificationChanges,
+} from './album-classification';
 import { localizePublicAlbums } from '../content-translations/public-content';
 import type { PublicLocale } from '@ndt/types';
+import { isAlbumDate } from '@ndt/types/album-input.cjs';
 
-type CategoryAssignment = {
-  categoryId: string;
-  depth: number;
-  source: 'manual' | 'parent';
-};
+type AlbumWithRelations = Prisma.AlbumGetPayload<{
+  include: typeof albumRelations;
+}> & { images?: PrismaImage[]; _count?: { images: number } };
 
-type AlbumCategoryLink = {
-  category: PrismaCategory | null;
-  depth: number | null;
-  source: string | null;
-};
-
-type AlbumWithRelations = PrismaAlbum & {
-  categories?: AlbumCategoryLink[];
-  tags?: any[];
-  coverImage?: any;
-  images?: any;
-  _count?: any;
-};
+const adminAlbumInclude = {
+  ...albumRelations,
+  images: {
+    where: { uploadStatus: 'completed' },
+    orderBy: { orderIndex: 'asc' },
+  },
+} satisfies Prisma.AlbumInclude;
 
 @Injectable()
 export class AlbumsService {
@@ -64,7 +75,9 @@ export class AlbumsService {
    * Create a new album
    */
   async create(createAlbumDto: CreateAlbumDto) {
-    if (createAlbumDto.status === 'published') {
+    const { tagSlugs, categoryIds, ...albumData } = createAlbumDto;
+    const sanitizedAlbumData = this.sanitizeAlbumPayload(albumData);
+    if (sanitizedAlbumData.status === 'published') {
       throw new BadRequestException({
         statusCode: 400,
         code: 'album_not_publishable',
@@ -85,80 +98,34 @@ export class AlbumsService {
       throw new ConflictException(`Album with slug "${slug}" already exists`);
     }
 
-    // Get tags if provided
-    let tagIds: string[] = [];
-    if (createAlbumDto.tagSlugs && createAlbumDto.tagSlugs.length > 0) {
-      const tags = await this.prisma.tag.findMany({
-        where: { slug: { in: createAlbumDto.tagSlugs } },
-      });
-
-      if (tags.length !== createAlbumDto.tagSlugs.length) {
-        const foundSlugs = tags.map((t) => t.slug);
-        const missing = createAlbumDto.tagSlugs.filter(
-          (s) => !foundSlugs.includes(s),
-        );
-        throw new BadRequestException(`Tags not found: ${missing.join(', ')}`);
+    const album = await writeClassification(this.prisma, async (tx) => {
+      const tags = tagSlugs?.length
+        ? await tx.tag.findMany({
+            where: { slug: { in: tagSlugs } },
+            select: { id: true },
+          })
+        : [];
+      if (tags.length !== (tagSlugs?.length ?? 0)) {
+        throw new BadRequestException('Tags not found or duplicated');
       }
-
-      tagIds = tags.map((t) => t.id);
-    }
-
-    // Create album
-    const { tagSlugs, categoryIds, ...albumData } = createAlbumDto;
-
-    const sanitizedAlbumData = this.sanitizeAlbumPayload(
-      albumData,
-    ) as typeof albumData;
-
-    const categoryAssignments =
-      await this.buildCategoryAssignments(categoryIds);
-
-    const album = await this.prisma.album.create({
-      data: {
-        ...sanitizedAlbumData,
-        slug,
-        publishedAt: createAlbumDto.status === 'published' ? new Date() : null,
-        tags:
-          tagIds.length > 0
-            ? {
-                create: tagIds.map((tagId) => ({ tagId })),
-              }
+      const categories = await buildCategoryAssignments(tx, categoryIds);
+      return tx.album.create({
+        data: {
+          ...sanitizedAlbumData,
+          slug,
+          publishedAt: null,
+          tags: tags.length
+            ? { create: tags.map(({ id: tagId }) => ({ tagId })) }
             : undefined,
-        categories:
-          categoryAssignments.length > 0
-            ? {
-                create: categoryAssignments.map(
-                  ({ categoryId: catId, depth, source }) => ({
-                    categoryId: catId,
-                    depth,
-                    source,
-                  }),
-                ),
-              }
-            : undefined,
-      },
-      include: {
-        tags: {
-          include: {
-            tag: true,
-          },
+          categories: categories.length ? { create: categories } : undefined,
         },
-        categories: {
-          include: {
-            category: true,
-          },
-          orderBy: {
-            depth: 'asc',
-          },
-        },
-        coverImage: true,
-      },
+        include: albumRelations,
+      });
     });
 
     this.logger.log(`Album created: ${album.id}`);
-    // A new published album should appear in other albums' related lists immediately.
     this.recommendationService.clearCache();
-    return this.presentAlbum(album);
+    return this.presentAlbum(album, { includeVersion: true });
   }
 
   /**
@@ -170,7 +137,14 @@ export class AlbumsService {
       throw new BadRequestException('Public album status must be published');
     }
     const page = await this.findVisibleAlbums(query, true);
-    return { ...page, data: await localizePublicAlbums(this.prisma, query.locale ?? 'vi', page.data) };
+    return {
+      ...page,
+      data: await localizePublicAlbums(
+        this.prisma,
+        query.locale ?? 'vi',
+        page.data,
+      ),
+    };
   }
 
   private validatePublicPagination(query: QueryAlbumsDto) {
@@ -211,7 +185,7 @@ export class AlbumsService {
     } = query;
 
     const filters: Prisma.AlbumWhereInput[] = publicOnly
-      ? [{ status: 'published' }, { deleteStatus: 'active' }]
+      ? [publicAlbum]
       : [{ deleteStatus: 'active' }];
     if (!publicOnly && status && status !== 'all') {
       filters.push({ status });
@@ -291,86 +265,27 @@ export class AlbumsService {
     const adminPage = !publicOnly
       ? Math.max(Math.floor(page ?? 1), 1)
       : undefined;
-    const albumInclude = {
-      tags: {
-        include: {
-          tag: true,
-        },
-      },
-      categories: {
-        include: {
-          category: true,
-        },
-        orderBy: {
-          depth: 'asc' as const,
-        },
-      },
-      coverImage: true,
-      _count: {
-        select: { images: true },
-      },
-    };
 
     if (sortBy === 'gallery' && publicOnly) {
-      const candidates = await this.prisma.album.findMany({
-        where,
-        select: {
-          id: true,
-          isFeatured: true,
-          featuredOrder: true,
-          shootDate: true,
-          publishedAt: true,
-          createdAt: true,
-          categories: {
-            select: {
-              category: {
-                select: { slug: true },
-              },
-            },
-          },
-        },
-      });
-      const sortedCandidates = [...candidates].sort(compareGalleryAlbums);
-      const galleryPage = page;
-      const cursorIndex = cursor
-        ? sortedCandidates.findIndex((album) => album.id === cursor)
-        : -1;
-      const startIndex =
-        galleryPage !== undefined
-          ? (galleryPage - 1) * limitValue
-          : cursorIndex >= 0
-            ? cursorIndex + 1
-            : 0;
-      const pageCandidates = sortedCandidates.slice(
-        startIndex,
-        startIndex + limitValue + 1,
-      );
-      const hasMore = pageCandidates.length > limitValue;
-      const pageIds = pageCandidates
-        .slice(0, limitValue)
-        .map((album) => album.id);
-      const rows = pageIds.length
-        ? await this.prisma.album.findMany({
-            where: { id: { in: pageIds } },
-            include: albumInclude,
-          })
-        : [];
-      const rowsById = new Map(rows.map((album: any) => [album.id, album]));
-      const data = pageIds
-        .map((id) => rowsById.get(id))
-        .filter(Boolean) as AlbumWithRelations[];
+      const readPage = () =>
+        this.readGalleryPage(where, limitValue, page, cursor);
+      let gallery = await readPage();
+      // A concurrent edit can hide a selected row. Refill once, then return
+      // only the eligible rows even if the gallery is still changing.
+      if (gallery.missing > 0) gallery = await readPage();
+      const { data, hasMore, total } = gallery;
 
       return {
-        data: data.map((album) => this.presentAlbum(album)),
+        data: data.map((album) => this.presentPublicAlbum(album)),
         pagination: {
           hasMore,
           nextCursor: hasMore ? data[data.length - 1].id : null,
           limit: limitValue,
-          ...(galleryPage !== undefined
+          ...(page !== undefined
             ? {
-                page: galleryPage,
-                total: sortedCandidates.length,
-                totalPages: Math.ceil(sortedCandidates.length / limitValue),
+                page,
+                total,
+                totalPages: Math.ceil(total / limitValue),
               }
             : {}),
         },
@@ -386,7 +301,7 @@ export class AlbumsService {
         : cursorFilter
       : where;
 
-    let albums: AlbumWithRelations[];
+    let albums: PublicAlbumRow[];
     let total: number | undefined;
     if (adminPage !== undefined) {
       [albums, total] = await Promise.all([
@@ -395,7 +310,7 @@ export class AlbumsService {
           orderBy,
           skip: (adminPage - 1) * limitValue,
           take: limitValue,
-          include: albumInclude,
+          include: { ...albumRelations, _count: { select: { images: true } } },
         }),
         this.prisma.album.count({ where }),
       ]);
@@ -404,7 +319,7 @@ export class AlbumsService {
         where: queryWhere,
         orderBy,
         take: limitValue + 1,
-        include: albumInclude,
+        include: publicAlbumListInclude,
       });
     }
 
@@ -432,8 +347,55 @@ export class AlbumsService {
     }
 
     return {
-      data: data.map((album) => this.presentAlbum(album)),
+      data: data.map((album) =>
+        publicOnly ? this.presentPublicAlbum(album) : this.presentAlbum(album),
+      ),
       pagination,
+    };
+  }
+
+  private async readGalleryPage(
+    where: Prisma.AlbumWhereInput,
+    limit: number,
+    page?: number,
+    cursor?: string,
+  ) {
+    const candidates = await this.prisma.album.findMany({
+      where,
+      select: {
+        id: true,
+        isFeatured: true,
+        featuredOrder: true,
+        shootDate: true,
+        publishedAt: true,
+        createdAt: true,
+        categories: { select: { category: { select: { slug: true } } } },
+      },
+    });
+    const sorted = [...candidates].sort(compareGalleryAlbums);
+    const start =
+      page !== undefined
+        ? (page - 1) * limit
+        : cursor
+          ? sorted.findIndex(({ id }) => id === cursor) + 1
+          : 0;
+    const ids = sorted.slice(start, start + limit).map(({ id }) => id);
+    const rows: PublicAlbumRow[] = ids.length
+      ? await this.prisma.album.findMany({
+          where: { ...where, id: { in: ids } },
+          include: publicAlbumListInclude,
+        })
+      : [];
+    const byId = new Map(rows.map((album) => [album.id, album]));
+    const data = ids
+      .map((id) => byId.get(id))
+      .filter((album) => album !== undefined);
+    const missing = ids.length - data.length;
+    return {
+      data,
+      missing,
+      hasMore: data.length > 0 && sorted.length > start + limit,
+      total: sorted.length - missing,
     };
   }
 
@@ -551,30 +513,17 @@ export class AlbumsService {
    */
   async findBySlug(slug: string, locale: PublicLocale = 'vi') {
     const album = await this.prisma.album.findUnique({
-      where: { slug, status: 'published', deleteStatus: 'active' },
-      include: {
-        tags: {
-          include: {
-            tag: true,
-          },
-        },
-        categories: {
-          include: {
-            category: true,
-          },
-          orderBy: {
-            depth: 'asc',
-          },
-        },
-        coverImage: true,
-      },
+      where: { slug, ...publicAlbum },
+      include: publicAlbumListInclude,
     });
 
     if (!album) {
       throw new NotFoundException('Album not found');
     }
 
-    const [result] = await localizePublicAlbums(this.prisma, locale, [this.presentPublicAlbum(album)]);
+    const [result] = await localizePublicAlbums(this.prisma, locale, [
+      this.presentPublicAlbum(album, { detail: true }),
+    ]);
     return result;
   }
 
@@ -587,7 +536,7 @@ export class AlbumsService {
    */
   async incrementView(slug: string): Promise<void> {
     const result = await this.prisma.album.updateMany({
-      where: { slug, status: 'published', deleteStatus: 'active' },
+      where: { slug, ...publicAlbum },
       data: { viewCount: { increment: 1 } },
     });
 
@@ -597,59 +546,80 @@ export class AlbumsService {
     }
   }
 
-  async findAdminById(id: string) {
+  async findAdminById(id: string, importOwnerId?: string) {
     const album = await this.prisma.album.findUnique({
       where: { id },
-      include: {
-        tags: { include: { tag: true } },
-        categories: { include: { category: true } },
-        coverImage: true,
-        images: {
-          where: { uploadStatus: 'completed' },
-          orderBy: { orderIndex: 'asc' },
-        },
-      },
+      include: adminAlbumInclude,
     });
     if (!album) throw new NotFoundException('Album not found');
-    return this.presentAlbum(album as any);
+    // A legacy journal may have lost the response for its last upload. Expose
+    // only identifiers for this operator, never storage keys or signed URLs.
+    const importUploads =
+      importOwnerId && album.status === 'draft'
+        ? await this.prisma.imageUpload.findMany({
+            where: {
+              albumId: id,
+              createdByAdminId: importOwnerId,
+              clientRequestId: { not: null },
+              resultDeletedAt: null,
+            },
+            select: { id: true, clientRequestId: true, resultImageId: true },
+          })
+        : undefined;
+    return {
+      ...this.presentAlbum(album, { includeVersion: true }),
+      ...(importUploads && { importUploads }),
+    };
   }
 
   async findAdminBySlug(slug: string) {
     const album = await this.prisma.album.findUnique({
       where: { slug },
-      include: {
-        tags: { include: { tag: true } },
-        categories: { include: { category: true } },
-        coverImage: true,
-        images: {
-          where: { uploadStatus: 'completed' },
-          orderBy: { orderIndex: 'asc' },
-        },
-      },
+      include: adminAlbumInclude,
     });
     if (!album) throw new NotFoundException('Album not found');
-    return this.presentAlbum(album as any);
+    return this.presentAlbum(album, { includeVersion: true });
   }
 
   async findAdminAll(query: QueryAlbumsDto = {} as any) {
     return this.findVisibleAlbums(query, false);
   }
 
-  private presentPublicAlbum(album: any) {
-    const presented = this.presentAlbum(album);
-    const {
-      googleDriveLink,
-      scheduledPublishAt,
-      deleteStatus,
-      deleteStartedAt,
-      metaTitle,
-      metaDescription,
-      ...safe
-    } = presented as any;
+  // New admin fields must never become public just because Prisma returns them.
+  presentPublicAlbum(album: PublicAlbumRow, { detail = false } = {}) {
+    const coverImage = isAlbumCover(album.id, album.coverImage)
+      ? this.imagePresenter.presentImage(album.coverImage)
+      : null;
     return {
-      ...safe,
+      id: album.id,
+      title: album.title,
+      slug: album.slug,
+      description: album.description,
+      shootDate: album.shootDate,
+      status: album.status,
+      publishedAt: album.publishedAt,
+      isFeatured: album.isFeatured,
+      featuredOrder: album.featuredOrder,
       metaTitle: album.metaTitle ?? null,
       metaDescription: album.metaDescription ?? null,
+      viewCount: album.viewCount,
+      imageCount: album._count.images,
+      createdAt: album.createdAt,
+      updatedAt: album.updatedAt,
+      coverImageId: coverImage?.id ?? null,
+      coverImage,
+      ...presentAlbumCategories(album.categories),
+      tags: (album.tags ?? []).map(({ albumId, tagId, tag }) => ({
+        albumId,
+        tagId,
+        tag: {
+          id: tag.id,
+          slug: tag.slug,
+          name: tag.name,
+          description: tag.description,
+        },
+      })),
+      ...(!detail && { _count: { images: album._count.images } }),
     };
   }
 
@@ -678,143 +648,56 @@ export class AlbumsService {
       }
     }
 
-    // Handle tags update
-    let tagOperations: any = undefined;
-    if (updateAlbumDto.tagSlugs !== undefined) {
-      if (updateAlbumDto.tagSlugs.length > 0) {
-        const tags = await this.prisma.tag.findMany({
-          where: { slug: { in: updateAlbumDto.tagSlugs } },
-        });
-
-        if (tags.length !== updateAlbumDto.tagSlugs.length) {
-          const foundSlugs = tags.map((t) => t.slug);
-          const missing = updateAlbumDto.tagSlugs.filter(
-            (s) => !foundSlugs.includes(s),
-          );
-          throw new BadRequestException(
-            `Tags not found: ${missing.join(', ')}`,
-          );
-        }
-
-        const tagIds = tags.map((t) => t.id);
-
-        tagOperations = {
-          deleteMany: {},
-          create: tagIds.map((tagId) => ({ tagId })),
-        };
-      } else {
-        tagOperations = {
-          deleteMany: {},
-        };
-      }
-    }
-
-    const { tagSlugs, categoryIds, ...albumData } = updateAlbumDto;
-
-    const sanitizedAlbumData = this.sanitizeAlbumPayload(
-      albumData,
-    ) as typeof albumData;
-
-    let categoryOperations: any = undefined;
-    if (categoryIds !== undefined) {
-      const categoryAssignments =
-        await this.buildCategoryAssignments(categoryIds);
-      categoryOperations = {
-        deleteMany: {},
-        create: categoryAssignments.map(
-          ({ categoryId: catId, depth, source }) => ({
-            categoryId: catId,
-            depth,
-            source,
-          }),
-        ),
-      };
-    }
-
-    const hydratedInclude = {
-      tags: {
-        include: {
-          tag: true,
-        },
-      },
-      categories: {
-        include: {
-          category: true,
-        },
-        orderBy: {
-          depth: 'asc',
-        },
-      },
-      coverImage: true,
-      images: {
-        where: { uploadStatus: 'completed' },
-        orderBy: { orderIndex: 'asc' },
-      },
-    } as const;
-    const updateData = {
-      ...sanitizedAlbumData,
-      tags: tagOperations,
-      categories: categoryOperations,
-    };
-
+    const {
+      tagSlugs,
+      addTags,
+      categoryIds,
+      classificationVersion: expectedVersion,
+      ...albumData
+    } = updateAlbumDto;
+    const sanitizedAlbumData = this.sanitizeAlbumPayload(albumData);
+    const changingLabels =
+      tagSlugs !== undefined ||
+      addTags !== undefined ||
+      categoryIds !== undefined;
+    const { status } = sanitizedAlbumData;
+    const changingPublication =
+      status === 'published' || status === 'scheduled';
     const updated =
-      updateAlbumDto.status === 'published'
-        ? await runSerializableWithRetry(() =>
-            this.prisma.$transaction(
-              async (tx: any) => {
-                await tx.$executeRawUnsafe?.(
-                  'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-                  `album-images:${id}`,
-                );
-                const current = await tx.album.findUnique({
-                  where: { id },
-                  select: {
-                    status: true,
-                    coverImageId: true,
-                    _count: {
-                      select: {
-                        images: {
-                          where: { uploadStatus: 'completed' },
-                        },
-                      },
-                    },
-                  },
-                });
-                if (!current) {
-                  throw new NotFoundException('Album not found');
-                }
-                if (!current.coverImageId || current._count.images < 1) {
-                  throw new BadRequestException({
-                    statusCode: 400,
-                    code: 'album_not_publishable',
-                    message:
-                      'Album must have a completed image and a cover before publishing',
-                  });
-                }
-
-                return tx.album.update({
-                  where: { id },
-                  data: {
-                    ...updateData,
-                    publishedAt:
-                      current.status !== 'published' ? new Date() : undefined,
-                  },
-                  include: hydratedInclude,
-                });
-              },
-              { isolationLevel: 'Serializable' as any },
-            ),
-          )
+      changingPublication || changingLabels
+        ? await writeClassification(this.prisma, async (tx) => {
+            const publishedAt = await preparePublication(tx, id, status);
+            const links = await classificationChanges(tx, id, {
+              tagSlugs,
+              addTags,
+              categoryIds,
+              classificationVersion: expectedVersion,
+            });
+            return tx.album.update({
+              where: { id },
+              data: { ...sanitizedAlbumData, ...links, publishedAt },
+              include: adminAlbumInclude,
+            });
+          })
         : await this.prisma.album.update({
             where: { id },
-            data: updateData,
-            include: hydratedInclude,
+            data: sanitizedAlbumData,
+            include: adminAlbumInclude,
           });
-
     this.logger.log(`Album updated: ${id}`);
     // Album visibility/tags/categories may have changed; invalidate related-album cache.
     this.recommendationService.clearCache();
-    return this.presentAlbum(updated);
+    return this.presentAlbum(updated, { includeVersion: true });
+  }
+
+  async finalizeImport(id: string, approved: FinalizeImportDto) {
+    const result = await runSerializableWithRetry(() =>
+      this.prisma.$transaction((tx) => finalizeImport(tx, id, approved), {
+        isolationLevel: 'ReadCommitted',
+      }),
+    );
+    this.recommendationService.clearCache();
+    return result;
   }
 
   async bulkDeleteImages(id: string, dto: BulkDeleteImagesDto) {
@@ -832,7 +715,7 @@ export class AlbumsService {
    * Delete album and all its images
    */
   async remove(id: string) {
-    const lock = await (this.prisma as any).album.updateMany({
+    const lock = await this.prisma.album.updateMany({
       where: { id, deleteStatus: 'active' },
       data: { deleteStatus: 'deleting', deleteStartedAt: new Date() },
     });
@@ -842,14 +725,14 @@ export class AlbumsService {
         select: { deleteStatus: true },
       });
       if (!persisted) throw new NotFoundException('Album not found');
-      if ((persisted as any).deleteStatus !== 'deleting') {
+      if (persisted.deleteStatus !== 'deleting') {
         throw new ConflictException('Album deletion is already in progress');
       }
     }
     await this.uploadCleanup.cleanupExpired(id);
     const imagesDeleted = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
-        async (tx: any) => {
+        async (tx) => {
           const album = await tx.album.findUnique({
             where: { id },
             include: {
@@ -888,7 +771,7 @@ export class AlbumsService {
           });
           return album.images.length;
         },
-        { isolationLevel: 'Serializable' as any },
+        { isolationLevel: 'Serializable' },
       ),
     );
 
@@ -905,51 +788,41 @@ export class AlbumsService {
   /**
    * Set cover image
    */
-  async setCover(id: string, setCoverDto: SetCoverDto) {
-    const [album, image] = await Promise.all([
-      this.prisma.album.findUnique({ where: { id } }),
-      this.prisma.image.findUnique({ where: { id: setCoverDto.imageId } }),
-    ]);
-
-    if (!album) {
-      throw new NotFoundException('Album not found');
-    }
-
-    if (!image) {
-      throw new NotFoundException('Image not found');
-    }
-
-    if (image.albumId !== album.id) {
-      throw new BadRequestException('Image does not belong to this album');
-    }
-
-    const updated = await this.prisma.album.update({
-      where: { id },
-      data: { coverImageId: setCoverDto.imageId },
-      include: {
-        coverImage: true,
-        images: {
-          where: { uploadStatus: 'completed' },
-          orderBy: { orderIndex: 'asc' },
+  async setCover(id: string, { imageId }: SetCoverDto) {
+    const updated = await runSerializableWithRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          await lockAlbumGallery(tx, id);
+          await tx.$executeRaw`SELECT id FROM "Album" WHERE id = ${id} FOR UPDATE`;
+          await tx.$executeRaw`SELECT id FROM "Image" WHERE id = ${imageId} FOR SHARE`;
+          const album = await tx.album.findUnique({
+            where: { id },
+            select: { deleteStatus: true },
+          });
+          if (!album) throw new NotFoundException('Album not found');
+          if (album.deleteStatus !== 'active') {
+            throw new ConflictException({ code: 'album_inactive' });
+          }
+          const image = await tx.image.findUnique({
+            where: { id: imageId },
+            select: { albumId: true, uploadStatus: true },
+          });
+          if (!image) throw new NotFoundException('Image not found');
+          if (!isAlbumCover(id, image)) {
+            throw new BadRequestException(
+              'Cover must be a completed image from this album',
+            );
+          }
+          return tx.album.update({
+            where: { id },
+            data: { coverImageId: imageId },
+            include: adminAlbumInclude,
+          });
         },
-        tags: {
-          include: {
-            tag: true,
-          },
-        },
-        categories: {
-          include: {
-            category: true,
-          },
-          orderBy: {
-            depth: 'asc',
-          },
-        },
-      },
-    });
+        { isolationLevel: 'ReadCommitted' },
+      ),
+    );
 
-    // Cover image is cached per candidate in recommendation results; the new
-    // cover must propagate to other albums' "explore more" strips.
     this.recommendationService.clearCache();
     return this.presentAlbum(updated);
   }
@@ -984,60 +857,24 @@ export class AlbumsService {
         isFeatured: !album.isFeatured,
         featuredOrder,
       },
-      include: {
-        coverImage: true,
-        tags: {
-          include: {
-            tag: true,
-          },
-        },
-        categories: {
-          include: {
-            category: true,
-          },
-          orderBy: {
-            depth: 'asc',
-          },
-        },
-      },
+      include: albumRelations,
     });
 
     return this.presentAlbum(updated);
   }
 
-  private sanitizeAlbumPayload(
-    data: Partial<CreateAlbumDto | UpdateAlbumDto>,
-  ): Partial<CreateAlbumDto | UpdateAlbumDto> {
-    const sanitized: Record<string, any> = { ...data };
-
-    const optionalStrings: Array<
-      keyof Pick<
-        CreateAlbumDto,
-        'description' | 'metaTitle' | 'metaDescription' | 'googleDriveLink'
-      >
-    > = ['description', 'metaTitle', 'metaDescription', 'googleDriveLink'];
-
-    optionalStrings.forEach((field) => {
-      if (field in sanitized) {
-        const value = sanitized[field];
-        if (typeof value === 'string') {
-          const trimmed = value.trim();
-          if (trimmed === '') {
-            delete sanitized[field];
-          } else {
-            sanitized[field] = trimmed;
-          }
-        }
-      }
-    });
-
-    if ('shootDate' in sanitized) {
-      const value = sanitized.shootDate as string | Date | undefined | null;
-      if (!value) {
-        delete sanitized.shootDate;
-      } else if (typeof value === 'string') {
-        sanitized.shootDate = new Date(value);
-      }
+  private sanitizeAlbumPayload<T extends Partial<CreateAlbumDto>>(data: T) {
+    const { shootDate, ...sanitized } = data;
+    // In a PATCH an omitted field preserves its value. A cleared input must
+    // reach Prisma as null, including requests from older forms sending ''.
+    for (const field of [
+      'description',
+      'metaTitle',
+      'metaDescription',
+      'googleDriveLink',
+    ] as const) {
+      const value = sanitized[field];
+      if (typeof value === 'string') sanitized[field] = value.trim() || null;
     }
 
     if ('slug' in sanitized && typeof sanitized.slug === 'string') {
@@ -1047,94 +884,25 @@ export class AlbumsService {
       }
     }
 
-    if ('status' in sanitized && typeof sanitized.status === 'string') {
-      const trimmedStatus = sanitized.status.trim();
-      if (trimmedStatus) {
-        sanitized.status = trimmedStatus;
-      } else {
-        delete sanitized.status;
+    if (sanitized.status !== undefined) {
+      const value = normalizeAlbumStatus(sanitized.status);
+      const status = albumStatuses.find((allowed) => allowed === value);
+      if (!status) {
+        throw new BadRequestException('Invalid album status');
       }
+      sanitized.status = status;
     }
 
-    return sanitized as Partial<CreateAlbumDto | UpdateAlbumDto>;
-  }
-
-  private async buildCategoryAssignments(
-    categoryIds?: string[],
-  ): Promise<CategoryAssignment[]> {
-    if (!categoryIds || categoryIds.length === 0) {
-      return [];
+    if (shootDate === undefined) return sanitized;
+    if (
+      shootDate === null ||
+      (typeof shootDate === 'string' && !shootDate.trim())
+    ) {
+      return { ...sanitized, shootDate: null };
     }
-
-    const uniqueIds = Array.from(new Set(categoryIds));
-    const manualSet = new Set(uniqueIds);
-
-    const baseCategories = await this.prisma.category.findMany({
-      where: { id: { in: uniqueIds } },
-      select: { id: true, parentId: true },
-    });
-
-    if (baseCategories.length !== uniqueIds.length) {
-      const foundIds = new Set(baseCategories.map((c) => c.id));
-      const missing = uniqueIds.filter((id) => !foundIds.has(id));
-      throw new BadRequestException(
-        `Categories not found: ${missing.join(', ')}`,
-      );
-    }
-
-    const bestDepth = new Map<string, number>();
-    const parentCache = new Map<string, string | null>();
-    baseCategories.forEach((cat) => {
-      parentCache.set(cat.id, cat.parentId ?? null);
-    });
-
-    const stack = baseCategories.map((cat) => ({ id: cat.id, depth: 0 }));
-
-    while (stack.length > 0) {
-      const { id, depth } = stack.pop();
-
-      const existingDepth = bestDepth.get(id);
-      if (existingDepth !== undefined && existingDepth <= depth) {
-        continue;
-      }
-      bestDepth.set(id, depth);
-
-      let parentId = parentCache.get(id);
-      if (parentId === undefined) {
-        const parent = await this.prisma.category.findUnique({
-          where: { id },
-          select: { parentId: true },
-        });
-        parentId = parent?.parentId ?? null;
-        parentCache.set(id, parentId);
-      }
-
-      if (parentId) {
-        if (!parentCache.has(parentId)) {
-          const parentParent = await this.prisma.category.findUnique({
-            where: { id: parentId },
-            select: { parentId: true },
-          });
-          parentCache.set(parentId, parentParent?.parentId ?? null);
-        }
-
-        stack.push({ id: parentId, depth: depth + 1 });
-      }
-    }
-
-    const assignments: CategoryAssignment[] = Array.from(
-      bestDepth.entries(),
-    ).map(([categoryId, depth]) => ({
-      categoryId,
-      depth,
-      source: manualSet.has(categoryId) ? 'manual' : 'parent',
-    }));
-
-    assignments.sort(
-      (a, b) => a.depth - b.depth || a.categoryId.localeCompare(b.categoryId),
-    );
-
-    return assignments;
+    if (!isAlbumDate(shootDate))
+      throw new BadRequestException('Invalid album shoot date');
+    return { ...sanitized, shootDate: new Date(shootDate) };
   }
 
   async getDashboardStats() {
@@ -1165,29 +933,7 @@ export class AlbumsService {
     };
   }
 
-  /**
-   * Normalize album relations for API consumers
-   */
-  presentAlbum(album: AlbumWithRelations) {
-    const categories = (album.categories ?? [])
-      .filter(
-        (link): link is AlbumCategoryLink & { category: PrismaCategory } =>
-          Boolean(link?.category),
-      )
-      .map((link) => ({
-        id: link.category.id,
-        name: link.category.name,
-        slug: link.category.slug,
-        depth: link.depth ?? 0,
-        source: link.source === 'parent' ? 'parent' : 'manual',
-      }))
-      .sort((a, b) => a.depth - b.depth || a.name.localeCompare(b.name));
-
-    const primaryCategory =
-      categories.find((cat) => cat.source === 'manual') ??
-      categories[0] ??
-      null;
-
+  presentAlbum(album: AlbumWithRelations, { includeVersion = false } = {}) {
     const presentedImageRelations = {
       ...(Object.prototype.hasOwnProperty.call(album, 'coverImage')
         ? {
@@ -1206,14 +952,19 @@ export class AlbumsService {
           }
         : {}),
     };
-    const { categories: _categories, ...rest } = album;
+    const { categories, classificationRevision, ...rest } = album;
 
     return {
       ...rest,
       ...presentedImageRelations,
-      primaryCategory,
-      categories,
-      category: primaryCategory,
+      ...presentAlbumCategories(categories),
+      ...(includeVersion && {
+        classificationVersion: classificationVersion({
+          classificationRevision,
+          categories,
+          tags: album.tags,
+        }),
+      }),
     };
   }
 

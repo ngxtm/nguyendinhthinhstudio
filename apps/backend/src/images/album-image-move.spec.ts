@@ -63,7 +63,7 @@ function createMoveHarness(
   );
 
   const tx: any = {
-    $executeRawUnsafe: jest.fn(),
+    $executeRaw: jest.fn(),
     album: {
       findUnique: jest.fn().mockImplementation(({ where }: any) => {
         if (where.id === SOURCE_ALBUM_ID) return source;

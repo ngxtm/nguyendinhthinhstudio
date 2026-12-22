@@ -2,14 +2,25 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
-  BadRequestException,
 } from '@nestjs/common';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  previewLabelUsage,
+  removeDirectAssignments,
+} from '../albums/album-label-usage';
+import { RecommendationService } from '../albums/recommendation.service';
+import { ConfigService } from '@nestjs/config';
+import { automaticScan } from '../albums/ai-suggestions/album-scan.config';
 import { AlbumsService } from '../albums/albums.service';
+import { deleteUnusedLabel } from '../albums/album-label-locks';
+import { publicAlbum, publicAlbumListInclude } from '../albums/public-album';
 import { QueryTagAlbumsDto } from './dto/query-tag-albums.dto';
-import { localizePublicAlbums, localizePublicTags } from '../content-translations/public-content';
+import {
+  localizePublicAlbums,
+  localizePublicTags,
+} from '../content-translations/public-content';
 import type { PublicLocale } from '@ndt/types';
 
 @Injectable()
@@ -17,6 +28,8 @@ export class TagsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly albumsService: AlbumsService,
+    private readonly recommendations: RecommendationService,
+    private readonly config: ConfigService,
   ) {}
 
   async create(createTagDto: CreateTagDto) {
@@ -40,8 +53,10 @@ export class TagsService {
       }
     }
 
+    const aiScan = automaticScan(this.config, createTagDto.name);
     return this.prisma.tag.create({
-      data: createTagDto,
+      data: { ...createTagDto, aiScan },
+      include: { aiScan: !!aiScan && { select: { id: true } } },
     });
   }
 
@@ -113,86 +128,25 @@ export class TagsService {
     });
   }
 
-  async remove(id: string) {
-    // Check if tag exists
-    const tag = await this.prisma.tag.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: { albums: true },
-        },
-      },
-    });
-
-    if (!tag) {
-      throw new NotFoundException(`Tag với ID "${id}" không tồn tại`);
-    }
-
-    // Check if tag is being used
-    if (tag._count.albums > 0) {
-      throw new BadRequestException(
-        `Không thể xóa tag "${tag.name}" vì đang được sử dụng trong ${tag._count.albums} album`,
-      );
-    }
-
-    await this.prisma.tag.delete({
-      where: { id },
-    });
-
-    return { message: 'Xóa tag thành công' };
+  remove(id: string, usageVersion: string) {
+    return deleteUnusedLabel(this.prisma, 'tag', id, usageVersion);
   }
 
-  async checkUsage(id: string) {
-    const tag = await this.prisma.tag.findUnique({
-      where: { id },
-      include: {
-        albums: {
-          select: {
-            album: {
-              select: {
-                id: true,
-                title: true,
-                slug: true,
-              },
-            },
-          },
-          take: 100, // Limit to 100 albums for display
-        },
-        _count: {
-          select: { albums: true },
-        },
-      },
-    });
-
-    if (!tag) {
-      throw new NotFoundException(`Tag với ID "${id}" không tồn tại`);
-    }
-
-    return {
-      isUsed: tag._count.albums > 0,
-      albumCount: tag._count.albums,
-      albums: tag.albums.map((at) => at.album),
-    };
+  checkUsage(id: string) {
+    return previewLabelUsage(this.prisma, 'tag', id);
   }
 
-  async bulkRemoveFromAlbums(tagId: string) {
-    // Check if tag exists
-    const tag = await this.prisma.tag.findUnique({
-      where: { id: tagId },
-    });
-
-    if (!tag) {
-      throw new NotFoundException(`Tag với ID "${tagId}" không tồn tại`);
-    }
-
-    // Delete all AlbumTag relations for this tag
-    const result = await this.prisma.albumTag.deleteMany({
-      where: { tagId },
-    });
-
+  async bulkRemoveFromAlbums(id: string, usageVersion: string) {
+    const removed = await removeDirectAssignments(
+      this.prisma,
+      'tag',
+      id,
+      usageVersion,
+    );
+    if (removed) this.recommendations.clearCache();
     return {
-      removed: result.count,
-      message: `Đã xóa tag khỏi ${result.count} album`,
+      removed,
+      message: `Đã gỡ thẻ khỏi ${removed} bộ ảnh`,
     };
   }
 
@@ -213,36 +167,17 @@ export class TagsService {
 
     const { limit = 20, offset = 0 } = params;
 
-    const includeRelations = {
-      tags: {
-        include: {
-          tag: true,
-        },
-      },
-      categories: {
-        include: {
-          category: true,
-        },
-        orderBy: {
-          depth: 'asc' as const,
-        },
-      },
-      coverImage: true,
-      _count: {
-        select: { images: true },
-      },
-    };
-
     const orderBy = [
       { isFeatured: 'desc' as const },
       { featuredOrder: 'asc' as const },
       { viewCount: 'desc' as const },
       { publishedAt: 'desc' as const },
       { createdAt: 'desc' as const },
+      { id: 'desc' as const },
     ];
 
     const primaryWhere = {
-      status: 'published' as const,
+      ...publicAlbum,
       tags: {
         some: {
           tag: {
@@ -253,7 +188,7 @@ export class TagsService {
     };
 
     const fallbackWhereBase = {
-      status: 'published' as const,
+      ...publicAlbum,
       tags: {
         none: {
           tag: {
@@ -273,14 +208,14 @@ export class TagsService {
             orderBy,
             skip: offset,
             take: Math.min(limit, primaryCount - offset),
-            include: includeRelations,
+            include: publicAlbumListInclude,
           })
         : [];
 
     const seenIds = new Set(primaryAlbums.map((album) => album.id));
     const collected = primaryAlbums.length;
 
-    const fallbackAlbums: any[] = [];
+    const fallbackAlbums: typeof primaryAlbums = [];
 
     if (collected < limit) {
       const fallbackOffset = Math.max(0, offset + collected - primaryCount);
@@ -301,7 +236,7 @@ export class TagsService {
           orderBy,
           skip: fallbackOffset,
           take: fallbackTake + seenIds.size,
-          include: includeRelations,
+          include: publicAlbumListInclude,
         });
 
         for (const album of fallbackRaw) {
@@ -333,7 +268,11 @@ export class TagsService {
     const locale = params.locale ?? 'vi';
     const [[localizedTag], data] = await Promise.all([
       localizePublicTags(this.prisma, locale, [tag]),
-      localizePublicAlbums(this.prisma, locale, combined.map(album => this.albumsService.presentAlbum(album))),
+      localizePublicAlbums(
+        this.prisma,
+        locale,
+        combined.map((album) => this.albumsService.presentPublicAlbum(album)),
+      ),
     ]);
 
     return {

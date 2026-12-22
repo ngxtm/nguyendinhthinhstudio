@@ -40,7 +40,7 @@ const contracts: Array<{
   {
     controller: CategoriesController,
     public: ['findAll', 'findOne'],
-    admin: ['create', 'update', 'remove', 'checkUsage', 'bulkRemoveFromAlbums'],
+    admin: ['create', 'findAdminAll', 'update', 'remove', 'checkUsage', 'bulkRemoveFromAlbums'],
   },
   {
     controller: TagsController,

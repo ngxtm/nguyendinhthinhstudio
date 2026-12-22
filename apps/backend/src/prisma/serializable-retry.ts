@@ -1,11 +1,12 @@
 export const SERIALIZABLE_MAX_ATTEMPTS = 3;
 
-function isP2034(error: unknown): boolean {
+function isWriteConflict(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, meta } = error as { code?: string; meta?: { code?: string } };
+  // Prisma exposes PostgreSQL's SQLSTATE directly for raw locking queries.
   return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === 'P2034'
+    code === 'P2034' ||
+    (code === 'P2010' && (meta?.code === '40001' || meta?.code === '40P01'))
   );
 }
 
@@ -18,7 +19,7 @@ export async function runSerializableWithRetry<T>(
       return await operation();
     } catch (error) {
       if (
-        (!isP2034(error) && !isAdditionalRetryable(error)) ||
+        (!isWriteConflict(error) && !isAdditionalRetryable(error)) ||
         attempt === SERIALIZABLE_MAX_ATTEMPTS
       ) {
         throw error;

@@ -1,12 +1,33 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { isAlbumDate } from '@ndt/types/album-input.cjs';
 import {
+  IsIn,
   IsString,
   IsNotEmpty,
   IsOptional,
   IsArray,
   IsBoolean,
   IsDateString,
+  ValidateBy,
 } from 'class-validator';
+
+export function IsShootDate() {
+  return ValidateBy({
+    name: 'isShootDate',
+    validator: {
+      validate: isAlbumDate,
+      defaultMessage: () =>
+        'shootDate must be a valid YYYY-MM-DD calendar date',
+    },
+  });
+}
+
+export const albumStatuses = ['draft', 'published', 'scheduled'] as const;
+
+export function normalizeAlbumStatus(value: unknown) {
+  return typeof value === 'string' ? value.trim() : value;
+}
 
 export class CreateAlbumDto {
   @ApiProperty({
@@ -39,10 +60,15 @@ export class CreateAlbumDto {
     example: '2024-06-15',
     description: 'Date when the photos were taken (YYYY-MM-DD)',
     required: false,
+    type: String,
+    nullable: true,
   })
-  @IsDateString()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && !value.trim() ? null : value,
+  )
+  @IsShootDate()
   @IsOptional()
-  shootDate?: string;
+  shootDate?: string | null;
 
   @ApiProperty({
     example: ['uuid-of-category'],
@@ -69,10 +95,11 @@ export class CreateAlbumDto {
   @ApiProperty({
     example: 'draft',
     description: 'Publishing status',
-    enum: ['draft', 'published', 'scheduled'],
+    enum: [...albumStatuses],
     default: 'draft',
   })
-  @IsString()
+  @Transform(({ value }) => normalizeAlbumStatus(value))
+  @IsIn(albumStatuses)
   @IsOptional()
   status?: string;
 
