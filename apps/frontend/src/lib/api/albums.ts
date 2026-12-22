@@ -20,6 +20,7 @@ export interface Album {
   images?: Image[]
   tags?: Tag[]
   categories?: AlbumCategory[]
+  classificationVersion?: string
   primaryCategory?: AlbumCategory | null
   category?: AlbumCategory | null
   imageCount: number
@@ -79,7 +80,10 @@ export interface CreateAlbumDto {
   metaDescription?: string
 }
 
-export type UpdateAlbumDto = Partial<CreateAlbumDto>
+type ClearableField = 'description' | 'shootDate' | 'metaTitle' | 'metaDescription' | 'googleDriveLink'
+
+export type UpdateAlbumDto = Partial<Omit<CreateAlbumDto, ClearableField>> &
+  Partial<Record<ClearableField, string | null>> & { classificationVersion?: string }
 
 export interface QueryAlbumsParams {
   status?: string
@@ -235,6 +239,10 @@ export function adminAlbumBySlugEndpoint(slug: string): string {
 export async function getAlbum(slug: string, admin = false, locale?: PublicLocale): Promise<Album> {
   const path = admin ? adminAlbumBySlugEndpoint(slug) : `/albums/${encodeURIComponent(slug)}`
   return (admin ? adminApiClient : apiClient)<Album>(withApiLocale(path, admin ? undefined : locale))
+}
+
+export function getAdminAlbumById(id: string): Promise<Album> {
+  return adminApiClient<Album>(`/albums/admin/${encodeURIComponent(id)}`)
 }
 
 /**

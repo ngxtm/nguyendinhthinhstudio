@@ -7,28 +7,24 @@ import {
   getTags,
   createTag,
   updateTag,
-  deleteTag,
-  checkTagUsage,
-  bulkRemoveTagFromAlbums,
   generateSlug,
   type Tag,
   type CreateTagDto
 } from '@/lib/api'
 import DeleteConfirmModal from '../components/DeleteConfirmModal'
+import { useLabelDeletion } from '../components/useLabelDeletion'
 import ContentTranslationButton from '../components/ContentTranslationDialog'
 import { getAdminErrorMessage } from '../error-message'
+import { useLabelCreated } from '../ai-suggestions/useLabelCreated'
 
 export default function TagsPage() {
+  const notifyCreated = useLabelCreated()
   const [tags, setTags] = useState<Tag[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const deletion = useLabelDeletion('tag', () => loadTags(true))
   const [editingTag, setEditingTag] = useState<Tag | null>(null)
-  const [deletingTag, setDeletingTag] = useState<{
-    tag: Tag
-    usage: { isUsed: boolean; albumCount: number; albums: any[] }
-  } | null>(null)
   const [formData, setFormData] = useState<CreateTagDto>({
     name: '',
     slug: '',
@@ -41,9 +37,9 @@ export default function TagsPage() {
     loadTags()
   }, [])
 
-  async function loadTags() {
+  async function loadTags(background = false) {
     try {
-      setLoading(true)
+      if (!background) setLoading(true)
       const data = await getTags(true)
       setTags(data)
     } catch (error) {
@@ -93,62 +89,14 @@ export default function TagsPage() {
         await updateTag(editingTag.id, formData)
         toast.success('Cập nhật thẻ thành công!')
       } else {
-        await createTag(formData)
-        toast.success('Tạo thẻ thành công!')
+        const created = await createTag(formData)
+        notifyCreated('Tạo thẻ thành công!', created)
       }
       setIsModalOpen(false)
       loadTags()
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error:', error)
       toast.error(getAdminErrorMessage(error, 'Có lỗi xảy ra'))
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  async function handleDeleteClick(tag: Tag) {
-    try {
-      const usage = await checkTagUsage(tag.id)
-      setDeletingTag({ tag, usage })
-      setIsDeleteModalOpen(true)
-    } catch (error) {
-      console.error('Error checking usage:', error)
-      toast.error('Không thể kiểm tra tình trạng sử dụng của thẻ')
-    }
-  }
-
-  async function handleConfirmDelete() {
-    if (!deletingTag) return
-
-    setIsSubmitting(true)
-    try {
-      await deleteTag(deletingTag.tag.id)
-      toast.success('Xóa thẻ thành công!')
-      setIsDeleteModalOpen(false)
-      setDeletingTag(null)
-      loadTags()
-    } catch (error: any) {
-      console.error('Error:', error)
-      toast.error(getAdminErrorMessage(error, 'Không thể xóa thẻ'))
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  async function handleBulkRemove(): Promise<boolean> {
-    if (!deletingTag) return false
-
-    setIsSubmitting(true)
-    try {
-      const result = await bulkRemoveTagFromAlbums(deletingTag.tag.id)
-      toast.success(`Đã xóa thẻ khỏi ${result.removed} bộ ảnh!`)
-      const newUsage = await checkTagUsage(deletingTag.tag.id)
-      setDeletingTag({ ...deletingTag, usage: newUsage })
-      return true
-    } catch (error: any) {
-      console.error('Error:', error)
-      toast.error(getAdminErrorMessage(error, 'Không thể xóa hàng loạt'))
-      return false
     } finally {
       setIsSubmitting(false)
     }
@@ -258,7 +206,7 @@ export default function TagsPage() {
                   iconOnly
                 />
                 <button
-                  onClick={() => handleDeleteClick(tag)}
+                  onClick={() => deletion.open(tag)}
                   className="inline-flex items-center justify-center rounded bg-gray-100 p-1.5 text-gray-600 transition-colors hover:bg-red-100 hover:text-red-600"
                   title="Xóa"
                 >
@@ -373,25 +321,7 @@ export default function TagsPage() {
         </div>
       )}
 
-      {/* Delete Modal */}
-      {isDeleteModalOpen && deletingTag && (
-        <DeleteConfirmModal
-          isOpen={isDeleteModalOpen}
-          onClose={() => {
-            setIsDeleteModalOpen(false)
-            setDeletingTag(null)
-          }}
-          onConfirm={handleConfirmDelete}
-          onBulkRemove={deletingTag.usage.isUsed ? handleBulkRemove : undefined}
-          title="Xóa thẻ"
-          itemName={deletingTag.tag.name}
-          itemType="tag"
-          isUsed={deletingTag.usage.isUsed}
-          albumCount={deletingTag.usage.albumCount}
-          albums={deletingTag.usage.albums}
-          isLoading={isSubmitting}
-        />
-      )}
+      {deletion.modal && <DeleteConfirmModal key={deletion.modal.usageVersion} {...deletion.modal} />}
     </div>
   )
 }

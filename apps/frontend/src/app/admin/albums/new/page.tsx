@@ -34,7 +34,6 @@ export default function NewAlbumPage() {
     shootDate: '',
     categoryIds: [],
     tagSlugs: [],
-    status: 'draft',
     isFeatured: false,
     metaTitle: '',
     metaDescription: ''
@@ -160,7 +159,11 @@ export default function NewAlbumPage() {
 
     try {
       setLoading(true)
-      const album = await createAlbum(formData)
+      const album = await createAlbum({
+        ...formData,
+        shootDate: formData.shootDate || undefined,
+        status: 'draft'
+      })
       toast.success('Đã tạo bộ ảnh thành công!')
       router.push(`/admin/albums/${album.slug}`)
     } catch (error) {
@@ -294,32 +297,9 @@ export default function NewAlbumPage() {
             )}
           </div>
 
-          {/* Status */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Trạng thái</label>
-            <div className="flex gap-4">
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  value="draft"
-                  checked={formData.status === 'draft'}
-                  onChange={e => setFormData(current => ({ ...current, status: e.target.value as any }))}
-                  className="mr-2"
-                />
-                <span>Nháp</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  value="published"
-                  checked={formData.status === 'published'}
-                  onChange={e => setFormData(current => ({ ...current, status: e.target.value as any }))}
-                  className="mr-2"
-                />
-                <span>Đã xuất bản</span>
-              </label>
-            </div>
-          </div>
+          <p className="rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900">
+            Bộ ảnh mới được lưu dưới dạng bản nháp. Hãy tải ảnh lên và chọn ảnh bìa trước khi xuất bản.
+          </p>
 
           {/* Featured */}
           <div>

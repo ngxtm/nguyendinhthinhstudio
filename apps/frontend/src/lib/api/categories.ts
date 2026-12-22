@@ -61,7 +61,9 @@ export async function getPublicCategoryBySlug(slug: string, locale?: PublicLocal
  * Get all categories
  */
 export async function getCategories(admin = false): Promise<Category[]> {
-  return (admin ? adminApiClient : apiClient)<Category[]>('/categories')
+  return admin
+    ? adminApiClient<Category[]>('/categories/admin', { cache: 'no-store' })
+    : apiClient<Category[]>('/categories')
 }
 
 /**
@@ -74,8 +76,8 @@ export async function getCategory(id: string): Promise<Category> {
 /**
  * Create new category (Admin only)
  */
-export async function createCategory(data: CreateCategoryDto): Promise<Category> {
-  return adminApiClient<Category>('/categories', {
+export async function createCategory(data: CreateCategoryDto) {
+  return adminApiClient<Category & { aiScan?: { id: string } }>('/categories', {
     method: 'POST',
     body: JSON.stringify(data)
   })
@@ -94,8 +96,9 @@ export async function updateCategory(id: string, data: UpdateCategoryDto): Promi
 /**
  * Delete category (Admin only)
  */
-export async function deleteCategory(id: string): Promise<void> {
-  return adminApiClient<void>(`/categories/${id}`, {
+export async function deleteCategory(id: string, usageVersion: string): Promise<void> {
+  const query = new URLSearchParams({ usageVersion })
+  return adminApiClient<void>(`/categories/${encodeURIComponent(id)}?${query}`, {
     method: 'DELETE'
   })
 }
@@ -104,21 +107,26 @@ export async function deleteCategory(id: string): Promise<void> {
  * Check category usage in albums
  */
 export async function checkCategoryUsage(id: string): Promise<{
+  labelName: string
+  usageVersion: string
   isUsed: boolean
   albumCount: number
+  inheritedCount: number
+  childrenCount: number
   albums: Array<{ id: string; title: string; slug: string }>
 }> {
-  return adminApiClient(`/categories/${id}/usage`)
+  return adminApiClient(`/categories/${id}/usage`, { cache: 'no-store' })
 }
 
 /**
- * Bulk remove category from all albums
+ * Remove direct assignments. Descendants can still imply this category.
  */
-export async function bulkRemoveCategoryFromAlbums(categoryId: string): Promise<{
+export async function bulkRemoveCategoryFromAlbums(categoryId: string, usageVersion: string): Promise<{
   removed: number
 }> {
   return adminApiClient(`/categories/${categoryId}/bulk-remove`, {
-    method: 'POST'
+    method: 'POST',
+    body: JSON.stringify({ usageVersion })
   })
 }
 
