@@ -17,6 +17,7 @@ import ContentTranslationButton from '../components/ContentTranslationDialog'
 import SearchableCombobox from '../components/SearchableCombobox'
 import { getAdminErrorMessage } from '../error-message'
 import { useLabelCreated } from '../ai-suggestions/useLabelCreated'
+import AiGuidanceFields, { useAiGuidance } from '../components/AiGuidanceFields'
 
 export default function CategoriesPage() {
   const notifyCreated = useLabelCreated()
@@ -35,6 +36,7 @@ export default function CategoriesPage() {
     navigationOrder: 0
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const guidance = useAiGuidance('category')
 
   useEffect(() => {
     loadCategories()
@@ -69,6 +71,7 @@ export default function CategoriesPage() {
       showInNavigation: false,
       navigationOrder: 0
     })
+    void guidance.load()
     setIsModalOpen(true)
   }
 
@@ -82,6 +85,7 @@ export default function CategoriesPage() {
       showInNavigation: category.showInNavigation,
       navigationOrder: category.navigationOrder
     })
+    void guidance.load(category.id)
     setIsModalOpen(true)
   }
 
@@ -103,11 +107,12 @@ export default function CategoriesPage() {
         const parentId = formData.parentId ?? null
         await updateCategory(editingCategory.id, {
           ...formData,
+          ...guidance.payload,
           parentId: parentId === (editingCategory.parentId ?? null) ? undefined : parentId
         })
         toast.success('Cập nhật danh mục thành công!')
       } else {
-        const created = await createCategory(formData)
+        const created = await createCategory({ ...formData, ...guidance.payload })
         notifyCreated('Tạo danh mục thành công!', created)
       }
       setIsModalOpen(false)
@@ -359,6 +364,7 @@ export default function CategoriesPage() {
                   />
                 </label>
               </div>
+              <AiGuidanceFields guidance={guidance} />
               <div className="flex justify-end gap-3">
                 <button
                   type="button"

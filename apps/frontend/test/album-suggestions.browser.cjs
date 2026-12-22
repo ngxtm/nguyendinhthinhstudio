@@ -288,6 +288,7 @@ test('admin classification with synthetic covers and intercepted API', async t =
       previousReviews = undefined
       return respond({ items: rows.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: rows.length })
     }
+    if (endpoint.endsWith('/ai-guidance')) return respond({ meaning: '', excludedTagIds: [] })
     errors.push('unexpected request ' + endpoint)
     return respond({}, 404)
   })
@@ -382,11 +383,16 @@ test('admin classification with synthetic covers and intercepted API', async t =
     assert.equal(writes.length, count + 1)
     assert.equal(writes.at(-1).endpoint, '/' + path)
   }
-  await t.test('retries the interrupted scan only when the label name is unchanged', async () => {
+  await t.test('retries the interrupted scan only when the label name and meaning are unchanged', async () => {
     const failed = { ...scans[0], status: 'failed', lastError: 'label_changed' }
-    scans = [failed, { ...failed, id: 'renamed', label: 'Ảnh cưới', renamed: true }]
+    scans = [
+      failed,
+      { ...failed, id: 'renamed', label: 'Ảnh cưới', renamed: true },
+      { ...failed, id: 'redefined', label: 'Ngoài trời', meaningChanged: true }
+    ]
     await page.goto(appUrl + '?tab=scans')
     await page.getByText(/Nhãn đã đổi tên/).waitFor()
+    await page.getByText(/Phần giải thích cho AI đã đổi/).waitFor()
     await page.getByText(/Thử lại để quét tiếp/).waitFor()
     assert.equal(await button('Thử lại').count(), 1)
     const before = writes.length

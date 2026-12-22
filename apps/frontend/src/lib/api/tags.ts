@@ -12,12 +12,16 @@ export interface CreateTagDto {
   name: string;
   slug: string;
   description?: string;
+  aiMeaning?: string;
+  excludedTagIds?: string[];
 }
 
 export interface UpdateTagDto {
   name?: string;
   slug?: string;
   description?: string;
+  aiMeaning?: string;
+  excludedTagIds?: string[];
 }
 
 /**

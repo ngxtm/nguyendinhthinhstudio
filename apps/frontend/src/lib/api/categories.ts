@@ -31,6 +31,7 @@ export interface CreateCategoryDto {
   name: string
   slug: string
   description?: string
+  aiMeaning?: string
   parentId?: string
   showInNavigation?: boolean
   navigationOrder?: number
@@ -40,6 +41,7 @@ export interface UpdateCategoryDto {
   name?: string
   slug?: string
   description?: string
+  aiMeaning?: string
   parentId?: string | null
   showInNavigation?: boolean
   navigationOrder?: number
