@@ -346,5 +346,18 @@
   "Mở Zalo và chép sẵn tin nhắn có tên bộ ảnh.": "Откроется Zalo, а сообщение с названием альбома будет скопировано.",
   "Đã chép tin nhắn. Hãy dán vào Zalo để gửi:": "Сообщение скопировано. Вставьте его в Zalo и отправьте:",
   "Chưa chép được tin nhắn. Hãy chép dòng này và gửi qua Zalo:": "Не удалось скопировать сообщение. Скопируйте эту строку и отправьте в Zalo:",
-  "Chào NDTStudio, tôi muốn chụp concept “{title}”: {url}": "Здравствуйте, NDTStudio! Хочу съёмку в стиле «{title}»: {url}"
+  "Chào NDTStudio, tôi muốn chụp concept “{title}”: {url}": "Здравствуйте, NDTStudio! Хочу съёмку в стиле «{title}»: {url}",
+  "Lọc bộ ảnh": "Фильтр альбомов",
+  "Tìm bộ ảnh": "Поиск альбомов",
+  "Tìm theo tên hoặc phong cách": "Название или стиль",
+  "Danh mục": "Категория",
+  "Tất cả danh mục": "Все категории",
+  "Thẻ": "Теги",
+  "Đang lọc…": "Фильтруем…",
+  "{count} bộ ảnh": "Альбомов: {count}",
+  "Xóa bộ lọc": "Сбросить фильтры",
+  "Lọc thêm": "Другие фильтры",
+  "Chưa có bộ ảnh phù hợp. Bạn thử bớt bộ lọc hoặc hỏi studio qua Zalo.": "Подходящих альбомов нет. Уберите часть фильтров или напишите студии в Zalo.",
+  "Xem tất cả bộ ảnh": "Все альбомы",
+  "Hỏi qua Zalo": "Спросить в Zalo"
 }

@@ -33,8 +33,8 @@ export class QueryAlbumsDto extends LocalizableQuery {
   category?: string;
 
   @ApiProperty({
-    example: 'nha-trang',
-    description: 'Filter by tag slug',
+    example: 'birthday,studio',
+    description: 'Filter by tag slugs. Albums must have every tag listed.',
     required: false,
   })
   @IsString()

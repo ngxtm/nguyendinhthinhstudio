@@ -20,12 +20,14 @@ export function createPublicMetadata({
   description,
   path,
   image,
+  index = true,
   locale = 'vi'
 }: {
   title: string
   description: string
   path: string
   image?: string
+  index?: boolean
   locale?: PublicLocale
 }): Metadata {
   const canonical = absoluteUrl(path)
@@ -35,6 +37,7 @@ export function createPublicMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical },
+    ...(!index && { robots: { index: false, follow: true } }),
     openGraph: {
       type: 'website',
       locale: localeDetails[locale].openGraph,

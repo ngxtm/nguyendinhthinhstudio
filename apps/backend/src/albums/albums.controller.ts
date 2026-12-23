@@ -20,6 +20,7 @@ import { CreateAlbumDto } from './dto/create-album.dto';
 import { UpdateAlbumDto } from './dto/update-album.dto';
 import { FinalizeImportDto } from './dto/finalize-import.dto';
 import { QueryAlbumsDto } from './dto/query-albums.dto';
+import { QueryGalleryFiltersDto } from './dto/query-gallery-filters.dto';
 import { SetCoverDto } from './dto/set-cover.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -58,6 +59,15 @@ export class AlbumsController {
   @ApiResponse({ status: 200, description: 'Albums retrieved successfully' })
   findAll(@Query() query: QueryAlbumsDto) {
     return this.albumsService.findAll(query);
+  }
+
+  @Get('filters')
+  @Public()
+  @ApiOperation({
+    summary: 'Count the public albums left by each category and tag',
+  })
+  getGalleryFilters(@Query() query: QueryGalleryFiltersDto) {
+    return this.albumsService.getGalleryFilters(query);
   }
 
   @Get('dashboard/stats')

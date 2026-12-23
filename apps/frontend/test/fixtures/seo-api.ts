@@ -390,6 +390,11 @@ async function handleRequest(
     return
   }
 
+  if (path === '/albums/filters' && method === 'GET') {
+    writeJson(response, 200, { total: catalog.length, categories: [], tags: [] })
+    return
+  }
+
   const viewMatch = path.match(/^\/albums\/([^/]+)\/view$/)
   if (viewMatch && method === 'POST') {
     if (!albumsBySlug.has(viewMatch[1]!)) {

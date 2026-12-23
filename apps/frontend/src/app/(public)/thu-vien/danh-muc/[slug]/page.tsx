@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
+import { SlidersHorizontal } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { absoluteUrl, serializeStructuredData } from '@/lib/seo'
 import {
@@ -6,6 +8,7 @@ import {
   shouldNotFoundGalleryPage,
   type GallerySearchParams
 } from '@/lib/gallery-pagination'
+import { galleryFiltersHref } from '@/lib/gallery-filters'
 import GalleryClient from '../../GalleryClient'
 import { getCategoryLandingData, getCategoryMetadata } from './category-data'
 import { getPublicLocalization } from '@/lib/i18n/server'
@@ -102,7 +105,20 @@ export default async function CategoryGalleryPage({ params, searchParams }: Prop
         initialPagination={albums.pagination}
         initialPage={page}
         basePath={`/thu-vien/danh-muc/${category.slug}`}
-        categorySlug={category.slug}
+        filter={{ category: category.slug }}
+        toolbar={
+          <p className="mb-8 text-center">
+            <Link
+              href={galleryFiltersHref({ category: category.slug, tags: [], search: '' })}
+              // Filtered pages are not for search engines.
+              rel="nofollow"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-neutral-300 px-5 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-900 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-300"
+            >
+              <SlidersHorizontal aria-hidden size={16} />
+              {t('Lọc thêm')}
+            </Link>
+          </p>
+        }
         title={category.name}
         description={galleryDescription}
       />

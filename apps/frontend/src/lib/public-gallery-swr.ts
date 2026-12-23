@@ -1,9 +1,9 @@
-import { listAlbums, type Album, type PaginatedResponse } from '@/lib/api/albums'
+import { listAlbums, type Album, type AlbumFilter, type PaginatedResponse } from '@/lib/api/albums'
 import { getTagAlbums, type TagAlbumsResponse } from '@/lib/api/tags'
 import type { PublicLocale } from '@ndt/types'
 
 export type GalleryPage = PaginatedResponse<Album>
-export type GalleryPageKey = readonly ['gallery-albums', string, number, string | null, PublicLocale]
+export type GalleryPageKey = readonly ['gallery-albums', AlbumFilter, number, string | null, PublicLocale]
 export type TagPageKey = readonly ['tag-albums', string, number, number, PublicLocale]
 
 export const publicGallerySWRConfig = {
@@ -15,26 +15,26 @@ export const publicGallerySWRConfig = {
   persistSize: false
 } as const
 
-export function getGalleryPageKey(categorySlug?: string, initialPage = 1, locale: PublicLocale = 'vi') {
+export function getGalleryPageKey(filter: AlbumFilter = {}, initialPage = 1, locale: PublicLocale = 'vi') {
   return (pageIndex: number, previousPageData: GalleryPage | null): GalleryPageKey | null => {
     if (pageIndex === 0) {
-      return ['gallery-albums', categorySlug ?? '', initialPage, null, locale]
+      return ['gallery-albums', filter, initialPage, null, locale]
     }
 
     if (!previousPageData?.pagination.hasMore || !previousPageData.pagination.nextCursor) {
       return null
     }
 
-    return ['gallery-albums', categorySlug ?? '', initialPage, previousPageData.pagination.nextCursor, locale]
+    return ['gallery-albums', filter, initialPage, previousPageData.pagination.nextCursor, locale]
   }
 }
 
 export async function fetchGalleryPage(key: GalleryPageKey): Promise<GalleryPage> {
-  const [, categorySlug, initialPage, cursor, locale] = key
+  const [, filter, initialPage, cursor, locale] = key
 
   return listAlbums({
     status: 'published',
-    category: categorySlug || undefined,
+    ...filter,
     limit: 8,
     cursor: cursor ?? undefined,
     page: cursor ? undefined : initialPage,

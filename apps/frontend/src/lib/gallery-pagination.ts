@@ -40,7 +40,7 @@ export function buildGalleryPageHref(path: string, page: number): string {
     throw new Error('Invalid gallery page')
   }
 
-  return page === 1 ? path : `${path}?page=${page}`
+  return page === 1 ? path : `${path}${path.includes('?') ? '&' : '?'}page=${page}`
 }
 
 export function shouldNotFoundGalleryPage(

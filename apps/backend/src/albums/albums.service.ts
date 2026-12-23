@@ -29,6 +29,13 @@ import { SetCoverDto } from './dto/set-cover.dto';
 import { RecommendationService } from './recommendation.service';
 import { compareGalleryAlbums } from './gallery-sort';
 import {
+  assertPublicFilters,
+  parseTagSlugs,
+  publicSearchFilter,
+  readGalleryFilters,
+} from './gallery-filters';
+import type { QueryGalleryFiltersDto } from './dto/query-gallery-filters.dto';
+import {
   albumRelations,
   isAlbumCover,
   presentAlbumCategories,
@@ -133,6 +140,7 @@ export class AlbumsService {
    */
   async findAll(query: QueryAlbumsDto) {
     this.validatePublicPagination(query);
+    assertPublicFilters(query);
     if (query.status && query.status !== 'published') {
       throw new BadRequestException('Public album status must be published');
     }
@@ -145,6 +153,11 @@ export class AlbumsService {
         page.data,
       ),
     };
+  }
+
+  getGalleryFilters(query: QueryGalleryFiltersDto) {
+    assertPublicFilters(query);
+    return readGalleryFilters(this.prisma, query);
   }
 
   private validatePublicPagination(query: QueryAlbumsDto) {
@@ -207,19 +220,15 @@ export class AlbumsService {
       filters.push({ isFeatured });
     }
 
-    if (tag) {
-      filters.push({
-        tags: {
-          some: {
-            tag: {
-              slug: tag,
-            },
-          },
-        },
-      });
+    for (const slug of parseTagSlugs(tag)) {
+      filters.push({ tags: { some: { tag: { slug } } } });
     }
 
-    if (search) {
+    if (publicOnly) {
+      filters.push(
+        ...(await publicSearchFilter(this.prisma, search, query.locale)),
+      );
+    } else if (search) {
       const term = search.trim();
       if (term) {
         const contains = {

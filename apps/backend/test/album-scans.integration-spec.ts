@@ -307,6 +307,152 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       );
   });
 
+  describe('gallery filters', () => {
+    type Filters = {
+      total: number;
+      categories: { slug: string; name: string; count: number }[];
+      tags: { slug: string; name: string; count: number }[];
+    };
+    const wedding = 'gallery-category-wedding';
+    let guest: ReturnType<typeof request>;
+
+    async function listed(query: string) {
+      const { body } = await guest
+        .get('/albums?sortBy=gallery&page=1&limit=50&' + query)
+        .expect(200)
+        .then(
+          asJson<{ data: { title: string }[]; pagination: { total: number } }>,
+        );
+      expect(body.pagination.total).toBe(body.data.length);
+      return body.data.map(({ title }) => title).sort();
+    }
+    async function counted(query: string) {
+      const { body } = await guest
+        .get('/albums/filters?' + query)
+        .expect(200)
+        .then(asJson<Filters>);
+      return {
+        total: body.total,
+        tags: Object.fromEntries(body.tags.map((t) => [t.slug, t.count])),
+        categories: Object.fromEntries(
+          body.categories.map((c) => [c.slug, c.count]),
+        ),
+        order: body.tags.map((t) => t.slug),
+        names: body.tags.map((t) => t.name),
+      };
+    }
+
+    beforeEach(async () => {
+      guest = request(app.getHttpServer() as Server);
+      await db.category.update({
+        where: { id: wedding },
+        data: { showInNavigation: true },
+      });
+      await db.tag.createMany({
+        data: [
+          { id: 'cute', name: 'Dễ Thương', slug: 'de-thuong' },
+          { id: 'studio', name: 'Studio', slug: 'studio' },
+          { id: 'sea', name: 'Biển', slug: 'bien' },
+          { id: 'unused', name: 'Chưa dùng', slug: 'chua-dung' },
+        ],
+      });
+      for (const [title, tagIds, categoryIds, status] of [
+        ['Hồng Cute', ['cute', 'studio'], [wedding]],
+        ['Áo Dài Tết', ['studio'], []],
+        ['Nắng', ['studio', 'sea'], [wedding]],
+        ['Phong Cách', ['studio'], []],
+        ['Hồng nháp', ['cute', 'studio'], [wedding], 'draft'],
+      ] as [string, string[], string[], string?][]) {
+        const { id } = await album(status);
+        await db.album.update({
+          where: { id },
+          data: {
+            title,
+            tags: { create: tagIds.map((tagId) => ({ tagId })) },
+            categories: {
+              create: categoryIds.map((categoryId) => ({ categoryId })),
+            },
+          },
+        });
+      }
+    });
+
+    it.each([
+      ['', ['Hồng Cute', 'Nắng', 'Phong Cách', 'Áo Dài Tết']],
+      ['tag=studio', ['Hồng Cute', 'Nắng', 'Phong Cách', 'Áo Dài Tết']],
+      ['tag=studio,de-thuong', ['Hồng Cute']],
+      ['tag=bien,de-thuong', []],
+      ['tag=studio,khong-co', []],
+      ['category=wedding&tag=studio', ['Hồng Cute', 'Nắng']],
+      ['category=khong-co', []],
+      ['search=hong', ['Hồng Cute']],
+      ['search=ao%20dai', ['Áo Dài Tết']],
+      ['search=de%20thuong', ['Hồng Cute']],
+      ['category=wedding&search=bien', ['Nắng']],
+      ['search=%25', ['Hồng Cute', 'Nắng', 'Phong Cách', 'Áo Dài Tết']],
+    ])('lists and counts the same albums for "%s"', async (query, titles) => {
+      expect(await listed(query)).toEqual(titles);
+      expect((await counted(query)).total).toBe(titles.length);
+    });
+
+    it('tells how many albums each further choice would leave', async () => {
+      expect(await counted('tag=de-thuong')).toMatchObject({
+        total: 1,
+        tags: { 'de-thuong': 1, studio: 1, bien: 0 },
+        categories: { wedding: 1 },
+      });
+      // Another category replaces this one, so its count ignores the choice.
+      expect((await counted('category=khong-co')).categories).toMatchObject({
+        wedding: 2,
+      });
+      const { order } = await counted('');
+      expect(order).toEqual(['bien', 'de-thuong', 'studio']);
+      expect((await counted('tag=bien')).order).toEqual(order);
+    });
+
+    it('translates the choices and finds them by their translated name', async () => {
+      await db.tagTranslation.create({
+        data: { tagId: 'sea', locale: 'en', name: 'Beach' },
+      });
+      expect((await counted('locale=en')).names).toContain('Beach');
+      expect(await listed('locale=en&search=beach')).toEqual(['Nắng']);
+      expect(await listed('search=beach')).toEqual([]);
+    });
+
+    it('pages through one filter without mixing in other albums', async () => {
+      const first = await guest
+        .get('/albums?sortBy=gallery&page=1&limit=1&category=wedding')
+        .expect(200)
+        .then(
+          asJson<{
+            data: { title: string }[];
+            pagination: { nextCursor: string };
+          }>,
+        );
+      const second = await guest
+        .get(
+          '/albums?sortBy=gallery&limit=5&category=wedding&cursor=' +
+            first.body.pagination.nextCursor,
+        )
+        .expect(200)
+        .then(asJson<{ data: { title: string }[] }>);
+      expect(
+        [...first.body.data, ...second.body.data].map((a) => a.title).sort(),
+      ).toEqual(['Hồng Cute', 'Nắng']);
+    });
+
+    it('refuses oversized filters from visitors but not from the admin list', async () => {
+      const long = 'search=' + 'x'.repeat(101);
+      for (const path of ['/albums?', '/albums/filters?']) {
+        await guest.get(path + long).expect(400);
+        await guest.get(path + 'tag=a,b,c,d,e,f').expect(400);
+        await guest.get(path + 'tag=a&tag=b').expect(400);
+      }
+      await guest.get('/albums/filters?status=draft').expect(400);
+      await api.get('/albums/admin?' + long).expect(200);
+    });
+  });
+
   it.each(['pending', 'another album'])(
     'never exposes an invalid legacy cover from %s through a public feed',
     async (reason) => {
