@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises';
+
 export const SERIALIZABLE_MAX_ATTEMPTS = 3;
 
 function isWriteConflict(error: unknown): boolean {
@@ -24,6 +26,9 @@ export async function runSerializableWithRetry<T>(
       ) {
         throw error;
       }
+      // Retrying at once would run into the same write before it has finished.
+      // The random part keeps two losers from meeting again.
+      await setTimeout(25 * attempt * (1 + Math.random()));
     }
   }
 

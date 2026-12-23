@@ -14,6 +14,15 @@ describe('runSerializableWithRetry', () => {
     expect(operation).toHaveBeenCalledTimes(3);
   });
 
+  it('outlasts a competing write that takes a moment to finish', async () => {
+    const finished = Date.now() + 40;
+    await expect(
+      runSerializableWithRetry(() =>
+        Date.now() < finished ? Promise.reject(p2034) : Promise.resolve('ok'),
+      ),
+    ).resolves.toBe('ok');
+  });
+
   it('supports one scoped additional retryable conflict within the same bound', async () => {
     const adoptionConflict = Object.assign(new Error('unique winner'), {
       code: 'P2002',
