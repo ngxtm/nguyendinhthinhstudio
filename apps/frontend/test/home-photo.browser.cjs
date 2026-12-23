@@ -51,8 +51,8 @@ test('Home photos fill their frames across the mobile image reset breakpoint', a
     await page.goto('https://home.test/')
     await page.addStyleTag({ content: css.css })
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
-    await page.waitForFunction(() => document.images.length === 2)
-    await page.evaluate(() => Promise.all(Array.from(document.images, image => image.decode())))
+    // Not decode(): Chromium may reject it while a good image is still loading.
+    await page.waitForFunction(() => document.images.length === 2 && Array.from(document.images).every(i => i.naturalWidth))
     for (const width of [390, 440, 768, 769, 1440]) {
       await page.setViewportSize({ width, height: 960 })
       const gaps = await page.evaluate(() =>
