@@ -341,5 +341,10 @@
   "studio chụp ảnh": "photography studio",
   "nha trang": "Nha Trang",
   "ảnh coupe": "couple portraits",
-  "chụp ảnh kỷ yếu": "graduation photography"
+  "chụp ảnh kỷ yếu": "graduation photography",
+  "Tôi muốn chụp concept này": "I want this concept",
+  "Mở Zalo và chép sẵn tin nhắn có tên bộ ảnh.": "Opens Zalo and copies a message with the album name.",
+  "Đã chép tin nhắn. Hãy dán vào Zalo để gửi:": "Message copied. Paste it into Zalo to send:",
+  "Chưa chép được tin nhắn. Hãy chép dòng này và gửi qua Zalo:": "The message was not copied. Copy this line and send it on Zalo:",
+  "Chào NDTStudio, tôi muốn chụp concept “{title}”: {url}": "Hello NDTStudio, I would like this concept, “{title}”: {url}"
 }

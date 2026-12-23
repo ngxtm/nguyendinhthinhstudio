@@ -23,6 +23,7 @@ export const businessProfile = {
   brandName: STUDIO_NAME,
   telephone: '+84983885473',
   telephoneDisplay: '0983 885 473',
+  zaloUrl: 'https://zalo.me/0983885473',
   // Email links stay hidden until the studio confirms an address that receives mail.
   email: null as string | null,
   address,

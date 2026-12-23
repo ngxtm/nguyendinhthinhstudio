@@ -341,5 +341,10 @@
   "studio chụp ảnh": "攝影工作室",
   "nha trang": "芽莊",
   "ảnh coupe": "情侶寫真",
-  "chụp ảnh kỷ yếu": "畢業攝影"
+  "chụp ảnh kỷ yếu": "畢業攝影",
+  "Tôi muốn chụp concept này": "我想拍這個主題",
+  "Mở Zalo và chép sẵn tin nhắn có tên bộ ảnh.": "開啟 Zalo，並自動複製包含相簿名稱的訊息。",
+  "Đã chép tin nhắn. Hãy dán vào Zalo để gửi:": "訊息已複製。請貼到 Zalo 傳送：",
+  "Chưa chép được tin nhắn. Hãy chép dòng này và gửi qua Zalo:": "未能複製訊息。請複製這行文字並透過 Zalo 傳送：",
+  "Chào NDTStudio, tôi muốn chụp concept “{title}”: {url}": "您好 NDTStudio，我想拍「{title}」這個主題：{url}"
 }
