@@ -97,6 +97,17 @@ export interface QueryAlbumsParams {
   search?: string
 }
 
+export type AlbumFilter = Pick<QueryAlbumsParams, 'category' | 'tag' | 'search'>
+
+type FilterOption = { id: string; name: string; slug: string; count: number }
+export type GalleryFilterOptions = { total: number; categories: FilterOption[]; tags: FilterOption[] }
+
+/** How many public albums each choice would leave, given the current filter. */
+export function getGalleryFilterOptions(filter: AlbumFilter, locale?: PublicLocale) {
+  const query = new URLSearchParams(filter).toString()
+  return apiClient<GalleryFilterOptions>(withApiLocale(`/albums/filters${query ? `?${query}` : ''}`, locale))
+}
+
 export interface PaginatedResponse<T> {
   data: T[]
   pagination: {

@@ -1,10 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import Masonry from 'react-masonry-css'
 import useSWRInfinite from 'swr/infinite'
-import { type Album, type PaginatedResponse } from '@/lib/api'
+import { type Album, type AlbumFilter, type PaginatedResponse } from '@/lib/api'
 import { useLocalization } from '@/lib/i18n/client'
 import {
   fetchGalleryPage,
@@ -18,35 +18,37 @@ import AlbumCard from './AlbumPreviewCard'
 import DividerWithText from '../../components/common/DividerWithText'
 import NavigationLinks from '../../components/common/NavigationLinks'
 
-interface GalleryClientProps {
+interface AlbumListProps {
   initialAlbums: Album[]
   initialPagination: PaginatedResponse<Album>['pagination']
   initialPage?: number
   basePath?: string
-  categorySlug?: string
-  title?: string
-  description?: string
+  filter?: AlbumFilter
+  empty?: ReactNode
 }
 
-export default function GalleryClient({
+interface GalleryClientProps extends AlbumListProps {
+  title?: string
+  description?: string
+  toolbar?: ReactNode
+}
+
+function AlbumList({
   initialAlbums,
   initialPagination,
   initialPage = initialPagination.page ?? 1,
   basePath = '/thu-vien',
-  categorySlug,
-  title: categoryTitle,
-  description: categoryDescription
-}: GalleryClientProps) {
+  filter,
+  empty
+}: AlbumListProps) {
   const { locale, t } = useLocalization()
-  const title = categoryTitle ?? t('Thư Viện Ảnh')
-  const description = categoryDescription ?? t('Thư viện ảnh với hơn 1000 concept được cập nhật liên tục và “Ready to Shoot”.')
   const fallbackData = useMemo<GalleryPage[]>(
     () => [{ data: initialAlbums, pagination: initialPagination }],
     [initialAlbums, initialPagination]
   )
 
   const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<GalleryPage, Error>(
-    getGalleryPageKey(categorySlug, initialPage, locale),
+    getGalleryPageKey(filter, initialPage, locale),
     fetchGalleryPage,
     { ...publicGallerySWRConfig, fallbackData }
   )
@@ -91,6 +93,86 @@ export default function GalleryClient({
   }, [loadMore])
 
   return (
+    <>
+      {albums.length === 0 ? (
+        <div className="py-20 text-center">
+          {empty ?? (
+            <p className="text-neutral-500 dark:text-neutral-400">{t('Chưa có album nào trong danh mục này')}</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <Masonry
+            breakpointCols={{ default: 4, 1280: 3, 1024: 3, 768: 2, 640: 2 }}
+            className="-ml-2 flex w-auto md:-ml-3"
+            columnClassName="bg-clip-padding pl-2 md:pl-3"
+          >
+            {albums.map(album => (
+              <AlbumCard key={album.id} album={album} animationDelay={animationDelays.get(album.id) ?? 0} />
+            ))}
+          </Masonry>
+          <nav className="flex items-center justify-center gap-4 py-10" aria-label={t('Phân trang thư viện')}>
+            {previousPageHref ? (
+              <Link
+                href={previousPageHref}
+                className="text-sm font-medium text-neutral-600 dark:text-neutral-300 underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline"
+              >
+                {t('Trang trước')}
+              </Link>
+            ) : null}
+            {nextPageHref ? (
+              <Link
+                href={nextPageHref}
+                className="text-sm font-medium text-neutral-600 dark:text-neutral-300 underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline"
+              >
+                {t('Trang tiếp theo')}
+              </Link>
+            ) : null}
+          </nav>
+          <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
+          {error ? (
+            <p className="py-4 text-center text-sm text-red-500">{t('Không thể tải thêm album. Vui lòng thử lại.')}</p>
+          ) : null}
+        </>
+      )}
+      <style jsx>{`
+        .gallery-card-enter {
+          animation: galleryFadeInUp 500ms ease-out both;
+        }
+
+        @keyframes galleryFadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(12px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .gallery-card-enter {
+            animation: none;
+          }
+        }
+      `}</style>
+    </>
+  )
+}
+
+export default function GalleryClient({
+  title: categoryTitle,
+  description: categoryDescription,
+  toolbar,
+  ...list
+}: GalleryClientProps) {
+  const { t } = useLocalization()
+  const title = categoryTitle ?? t('Thư Viện Ảnh')
+  const description =
+    categoryDescription ?? t('Thư viện ảnh với hơn 1000 concept được cập nhật liên tục và “Ready to Shoot”.')
+
+  return (
     <div className="px-4 md:px-8 lg:px-16">
       <div className="mx-auto max-w-[120rem]">
         <div className="space-y-6 py-10 sm:py-14">
@@ -118,68 +200,10 @@ export default function GalleryClient({
           </div>
         </div>
 
-        {albums.length === 0 ? (
-          <div className="py-20 text-center">
-            <p className="text-neutral-500 dark:text-neutral-400">{t('Chưa có album nào trong danh mục này')}</p>
-          </div>
-        ) : (
-          <>
-            <Masonry
-              breakpointCols={{ default: 4, 1280: 3, 1024: 3, 768: 2, 640: 2 }}
-              className="-ml-2 flex w-auto md:-ml-3"
-              columnClassName="bg-clip-padding pl-2 md:pl-3"
-            >
-              {albums.map(album => (
-                <AlbumCard key={album.id} album={album} animationDelay={animationDelays.get(album.id) ?? 0} />
-              ))}
-            </Masonry>
-            <nav className="flex items-center justify-center gap-4 py-10" aria-label={t('Phân trang thư viện')}>
-              {previousPageHref ? (
-                <Link
-                  href={previousPageHref}
-                  className="text-sm font-medium text-neutral-600 dark:text-neutral-300 underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline"
-                >
-                  {t('Trang trước')}
-                </Link>
-              ) : null}
-              {nextPageHref ? (
-                <Link
-                  href={nextPageHref}
-                  className="text-sm font-medium text-neutral-600 dark:text-neutral-300 underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline"
-                >
-                  {t('Trang tiếp theo')}
-                </Link>
-              ) : null}
-            </nav>
-            <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
-            {error ? (
-              <p className="py-4 text-center text-sm text-red-500">{t('Không thể tải thêm album. Vui lòng thử lại.')}</p>
-            ) : null}
-          </>
-        )}
+        <div>{toolbar}</div>
+        {/* A new filter starts a new list, so results never mix and scrolling loads again. */}
+        <AlbumList key={JSON.stringify(list.filter ?? {})} {...list} />
       </div>
-      <style jsx>{`
-        .gallery-card-enter {
-          animation: galleryFadeInUp 500ms ease-out both;
-        }
-
-        @keyframes galleryFadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(12px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .gallery-card-enter {
-            animation: none;
-          }
-        }
-      `}</style>
     </div>
   )
 }

@@ -23,7 +23,7 @@ test('gallery page keys stop after the API reports no more cursor pages', async 
   if (!existsSync(modulePath)) return
 
   const { getGalleryPageKey } = await import(modulePath.href)
-  const getKey = getGalleryPageKey('nu')
+  const getKey = getGalleryPageKey({ category: 'nu', tag: 'studio' })
   const first = getKey(0, null)
   const second = getKey(1, {
     data: [album('beauty-1')],
@@ -34,18 +34,18 @@ test('gallery page keys stop after the API reports no more cursor pages', async 
     pagination: { hasMore: false, nextCursor: null, limit: 8 }
   })
 
-  assert.deepEqual(first, ['gallery-albums', 'nu', 1, null, 'vi'])
-  assert.deepEqual(second, ['gallery-albums', 'nu', 1, 'cursor-2', 'vi'])
+  assert.deepEqual(first, ['gallery-albums', { category: 'nu', tag: 'studio' }, 1, null, 'vi'])
+  assert.deepEqual(second, ['gallery-albums', { category: 'nu', tag: 'studio' }, 1, 'cursor-2', 'vi'])
   assert.equal(end, null)
 
-  const pageTwoKey = getGalleryPageKey('nu', 2)
-  assert.deepEqual(pageTwoKey(0, null), ['gallery-albums', 'nu', 2, null, 'vi'])
+  const pageTwoKey = getGalleryPageKey({ category: 'nu', tag: 'studio' }, 2)
+  assert.deepEqual(pageTwoKey(0, null), ['gallery-albums', { category: 'nu', tag: 'studio' }, 2, null, 'vi'])
   assert.deepEqual(
     pageTwoKey(1, {
       data: [album('page-2-album')],
       pagination: { hasMore: true, nextCursor: 'cursor-3', limit: 8 }
     }),
-    ['gallery-albums', 'nu', 2, 'cursor-3', 'vi']
+    ['gallery-albums', { category: 'nu', tag: 'studio' }, 2, 'cursor-3', 'vi']
   )
 })
 

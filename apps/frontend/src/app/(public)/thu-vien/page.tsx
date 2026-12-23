@@ -1,6 +1,9 @@
-import { listAlbums } from '@/lib/api'
+import { getGalleryFilterOptions, listAlbums } from '@/lib/api'
+import { businessProfile } from '@/config/business'
+import { galleryFiltersHref, hasGalleryFilters, parseGalleryFilters, toAlbumFilter } from '@/lib/gallery-filters'
 import { createPublicMetadata } from '@/lib/seo'
-import { notFound, permanentRedirect } from 'next/navigation'
+import Link from 'next/link'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import {
   addGalleryPageToTitle,
   parseGalleryPageSearchParams,
@@ -8,7 +11,8 @@ import {
   type GallerySearchParams
 } from '@/lib/gallery-pagination'
 import GalleryClient from './GalleryClient'
-import { getPublicLocalization, getSiteRequest } from '@/lib/i18n/server'
+import GalleryFilters from './GalleryFilters'
+import { getPublicLocalization } from '@/lib/i18n/server'
 
 export const revalidate = 60
 
@@ -26,10 +30,11 @@ function getPageFromSearchParams(searchParams: GallerySearchParams) {
 }
 
 export async function generateMetadata({ searchParams }: Props) {
-  const { locale, t } = await getPublicLocalization()
+  const [query, { locale, t }] = await Promise.all([searchParams, getPublicLocalization()])
+  const filters = parseGalleryFilters(query)
   let page = 1
   try {
-    page = parseGalleryPageSearchParams(await searchParams).page
+    page = parseGalleryPageSearchParams(query).page
   } catch {
     // The page itself returns a 404 for malformed values; keep metadata generation safe.
   }
@@ -38,30 +43,63 @@ export async function generateMetadata({ searchParams }: Props) {
     title: addGalleryPageToTitle(t(GALLERY_TITLE), page, t),
     description: t(GALLERY_DESCRIPTION),
     locale,
-    path: page === 1 ? '/thu-vien' : `/thu-vien?page=${page}`
+    path: galleryFiltersHref(filters, page),
+    // Every combination would be another near-copy of the gallery in search results.
+    index: !hasGalleryFilters(filters)
   })
 }
 
 export default async function GalleryPage({ searchParams }: Props) {
-  const [query, { locale }] = await Promise.all([searchParams, getSiteRequest()])
+  const [query, { locale, t }] = await Promise.all([searchParams, getPublicLocalization()])
   const { page, explicit } = getPageFromSearchParams(query)
-  if (explicit && page === 1) permanentRedirect('/thu-vien')
+  const filters = parseGalleryFilters(query)
+  const filter = toAlbumFilter(filters)
+  const filtered = hasGalleryFilters(filters)
+  if (explicit && page === 1) permanentRedirect(galleryFiltersHref(filters))
+
+  // Without the counts the gallery still works, only without the filter bar.
+  const optionsRequest = getGalleryFilterOptions(filter, locale).catch(error => {
+    console.error('Failed to load gallery filters:', error)
+    return null
+  })
 
   const initial = await listAlbums({
+    ...filter,
     status: 'published',
     limit: 8,
     sortBy: 'gallery',
     page
   }, { locale })
 
-  if (shouldNotFoundGalleryPage(page, initial.pagination, true)) notFound()
+  const options = await optionsRequest
+
+  if (shouldNotFoundGalleryPage(page, initial.pagination, true)) {
+    // An album may have left this filter since the link was made.
+    if (filtered) redirect(galleryFiltersHref(filters))
+    notFound()
+  }
 
   return (
     <GalleryClient
       initialAlbums={initial.data}
       initialPagination={initial.pagination}
       initialPage={page}
-      basePath="/thu-vien"
+      basePath={galleryFiltersHref(filters)}
+      filter={filter}
+      toolbar={options && <GalleryFilters filters={filters} options={options} />}
+      empty={
+        filtered ? (
+          <div className="space-y-5 text-neutral-600 dark:text-neutral-300">
+            <p>{t('Chưa có bộ ảnh phù hợp. Bạn thử bớt bộ lọc hoặc hỏi studio qua Zalo.')}</p>
+            <p className="flex flex-wrap justify-center gap-6 font-medium text-neutral-900 underline underline-offset-4 dark:text-neutral-100">
+              <Link href="/thu-vien">{t('Xem tất cả bộ ảnh')}</Link>
+              <a href={businessProfile.zaloUrl} target="_blank" rel="noopener noreferrer">
+                {t('Hỏi qua Zalo')}
+              </a>
+            </p>
+          </div>
+        ) : undefined
+      }
     />
   )
 }

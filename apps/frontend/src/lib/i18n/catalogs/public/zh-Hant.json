@@ -346,5 +346,18 @@
   "Mở Zalo và chép sẵn tin nhắn có tên bộ ảnh.": "開啟 Zalo，並自動複製包含相簿名稱的訊息。",
   "Đã chép tin nhắn. Hãy dán vào Zalo để gửi:": "訊息已複製。請貼到 Zalo 傳送：",
   "Chưa chép được tin nhắn. Hãy chép dòng này và gửi qua Zalo:": "未能複製訊息。請複製這行文字並透過 Zalo 傳送：",
-  "Chào NDTStudio, tôi muốn chụp concept “{title}”: {url}": "您好 NDTStudio，我想拍「{title}」這個主題：{url}"
+  "Chào NDTStudio, tôi muốn chụp concept “{title}”: {url}": "您好 NDTStudio，我想拍「{title}」這個主題：{url}",
+  "Lọc bộ ảnh": "篩選相簿",
+  "Tìm bộ ảnh": "搜尋相簿",
+  "Tìm theo tên hoặc phong cách": "依名稱或風格搜尋",
+  "Danh mục": "分類",
+  "Tất cả danh mục": "全部分類",
+  "Thẻ": "標籤",
+  "Đang lọc…": "正在篩選…",
+  "{count} bộ ảnh": "{count} 個相簿",
+  "Xóa bộ lọc": "清除篩選",
+  "Lọc thêm": "更多篩選",
+  "Chưa có bộ ảnh phù hợp. Bạn thử bớt bộ lọc hoặc hỏi studio qua Zalo.": "沒有符合條件的相簿。請減少篩選條件，或透過 Zalo 詢問工作室。",
+  "Xem tất cả bộ ảnh": "查看全部相簿",
+  "Hỏi qua Zalo": "透過 Zalo 詢問"
 }

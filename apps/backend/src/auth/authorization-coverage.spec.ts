@@ -17,7 +17,7 @@ const contracts: Array<{
 }> = [
   {
     controller: AlbumsController,
-    public: ['findAll', 'findOne', 'getRelated', 'recordView'],
+    public: ['findAll', 'findOne', 'getRelated', 'recordView', 'getGalleryFilters'],
     admin: [
       'create',
       'getDashboardStats',

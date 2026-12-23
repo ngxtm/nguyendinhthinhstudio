@@ -12,6 +12,7 @@ describe('AlbumsController route ordering', () => {
   const albumsService = {
     findBySlug: jest.fn(),
     findAdminAll: jest.fn(),
+    getGalleryFilters: jest.fn().mockResolvedValue({ source: 'filters' }),
     findAdminBySlug: jest.fn(),
     moveImages: jest.fn(),
     incrementView: jest.fn().mockResolvedValue(undefined),
@@ -52,6 +53,15 @@ describe('AlbumsController route ordering', () => {
       .expect({ source: 'admin' });
 
     expect(albumsService.findAdminAll).toHaveBeenCalledTimes(1);
+    expect(albumsService.findBySlug).not.toHaveBeenCalled();
+  });
+
+  it('counts filters instead of looking for an album named filters', async () => {
+    await request(app.getHttpServer())
+      .get('/albums/filters?tag=studio')
+      .expect(200)
+      .expect({ source: 'filters' });
+
     expect(albumsService.findBySlug).not.toHaveBeenCalled();
   });
 
