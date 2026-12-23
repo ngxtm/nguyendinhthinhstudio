@@ -51,7 +51,7 @@ export default async function CategoryGalleryPage({ params, searchParams }: Prop
   }
 
   const { category, albums } = data
-  if (shouldNotFoundGalleryPage(page, albums.pagination, false)) notFound()
+  if (shouldNotFoundGalleryPage(page, albums.data)) notFound()
   const galleryDescription = category.description || t('Các album thuộc danh mục {0}.', { 0: category.name })
   const canonical = absoluteUrl(
     page === 1 ? `/thu-vien/danh-muc/${category.slug}` : `/thu-vien/danh-muc/${category.slug}?page=${page}`

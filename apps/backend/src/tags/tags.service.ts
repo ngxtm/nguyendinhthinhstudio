@@ -313,8 +313,7 @@ export class TagsService {
         offset,
         nextOffset: hasMore ? nextOffset : null,
         hasMore,
-        totalPrimary,
-        totalFallback,
+        hasPrimary: totalPrimary > 0,
       },
     };
   }

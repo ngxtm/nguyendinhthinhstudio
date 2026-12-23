@@ -56,7 +56,7 @@ describe('AlbumsController route ordering', () => {
     expect(albumsService.findBySlug).not.toHaveBeenCalled();
   });
 
-  it('counts filters instead of looking for an album named filters', async () => {
+  it('lists filters instead of looking for an album named filters', async () => {
     await request(app.getHttpServer())
       .get('/albums/filters?tag=studio')
       .expect(200)

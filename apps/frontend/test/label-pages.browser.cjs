@@ -131,7 +131,7 @@ before(async () => {
       return json({
         tag,
         data: tagAlbums,
-        pagination: { limit: 20, offset: 0, nextOffset: null, hasMore: false, totalPrimary: 1, totalFallback: 1 }
+        pagination: { limit: 20, offset: 0, nextOffset: null, hasMore: false, hasPrimary: true }
       })
     if (req.url === '/write') {
       let body = ''

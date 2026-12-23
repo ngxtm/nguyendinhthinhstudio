@@ -32,7 +32,8 @@ type AlbumSnapshot = {
   classificationVersion: string;
 };
 type Feed = { data: { id: string }[]; pagination: object };
-type PublicCategory = { id: string; albumCount: number };
+type PublicCategory = { id: string; hasAlbums: boolean };
+type AdminCategory = { id: string; albumCount: number };
 function asJson<T>(response: request.Response): Json<T> {
   return response;
 }
@@ -309,9 +310,8 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
 
   describe('gallery filters', () => {
     type Filters = {
-      total: number;
-      categories: { slug: string; name: string; count: number }[];
-      tags: { slug: string; name: string; count: number }[];
+      categories: { slug: string; name: string; available: boolean }[];
+      tags: { slug: string; name: string; available: boolean }[];
     };
     const wedding = 'gallery-category-wedding';
     let guest: ReturnType<typeof request>;
@@ -320,22 +320,18 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       const { body } = await guest
         .get('/albums?sortBy=gallery&page=1&limit=50&' + query)
         .expect(200)
-        .then(
-          asJson<{ data: { title: string }[]; pagination: { total: number } }>,
-        );
-      expect(body.pagination.total).toBe(body.data.length);
+        .then(asJson<{ data: { title: string }[] }>);
       return body.data.map(({ title }) => title).sort();
     }
-    async function counted(query: string) {
+    async function choices(query: string) {
       const { body } = await guest
         .get('/albums/filters?' + query)
         .expect(200)
         .then(asJson<Filters>);
       return {
-        total: body.total,
-        tags: Object.fromEntries(body.tags.map((t) => [t.slug, t.count])),
+        tags: Object.fromEntries(body.tags.map((t) => [t.slug, t.available])),
         categories: Object.fromEntries(
-          body.categories.map((c) => [c.slug, c.count]),
+          body.categories.map((c) => [c.slug, c.available]),
         ),
         order: body.tags.map((t) => t.slug),
         names: body.tags.map((t) => t.name),
@@ -390,31 +386,50 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       ['search=de%20thuong', ['Hồng Cute']],
       ['category=wedding&search=bien', ['Nắng']],
       ['search=%25', ['Hồng Cute', 'Nắng', 'Phong Cách', 'Áo Dài Tết']],
-    ])('lists and counts the same albums for "%s"', async (query, titles) => {
-      expect(await listed(query)).toEqual(titles);
-      expect((await counted(query)).total).toBe(titles.length);
-    });
+    ])(
+      'offers exactly the choices that leave an album for "%s"',
+      async (query, titles) => {
+        expect(await listed(query)).toEqual(titles);
+        const params = new URLSearchParams(query);
+        const { tags, categories } = await choices(query);
+        for (const [slug, available] of Object.entries(tags)) {
+          const next = new URLSearchParams(params);
+          next.set('tag', [params.get('tag'), slug].filter(Boolean).join(','));
+          expect([slug, (await listed(next.toString())).length > 0]).toEqual([
+            slug,
+            available,
+          ]);
+        }
+        for (const [slug, available] of Object.entries(categories)) {
+          const next = new URLSearchParams(params);
+          next.set('category', slug);
+          expect([slug, (await listed(next.toString())).length > 0]).toEqual([
+            slug,
+            available,
+          ]);
+        }
+      },
+    );
 
-    it('tells how many albums each further choice would leave', async () => {
-      expect(await counted('tag=de-thuong')).toMatchObject({
-        total: 1,
-        tags: { 'de-thuong': 1, studio: 1, bien: 0 },
-        categories: { wedding: 1 },
+    it('offers what is left and keeps the choices in one order', async () => {
+      expect(await choices('tag=de-thuong')).toMatchObject({
+        tags: { 'de-thuong': true, studio: true, bien: false },
+        categories: { wedding: true },
       });
-      // Another category replaces this one, so its count ignores the choice.
-      expect((await counted('category=khong-co')).categories).toMatchObject({
-        wedding: 2,
+      // Another category replaces this one, so it stays available.
+      expect((await choices('category=khong-co')).categories).toMatchObject({
+        wedding: true,
       });
-      const { order } = await counted('');
+      const { order } = await choices('');
       expect(order).toEqual(['bien', 'de-thuong', 'studio']);
-      expect((await counted('tag=bien')).order).toEqual(order);
+      expect((await choices('tag=bien')).order).toEqual(order);
     });
 
     it('translates the choices and finds them by their translated name', async () => {
       await db.tagTranslation.create({
         data: { tagId: 'sea', locale: 'en', name: 'Beach' },
       });
-      expect((await counted('locale=en')).names).toContain('Beach');
+      expect((await choices('locale=en')).names).toContain('Beach');
       expect(await listed('locale=en&search=beach')).toEqual(['Nắng']);
       expect(await listed('search=beach')).toEqual([]);
     });
@@ -563,7 +578,7 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     },
   );
 
-  it('uses published active albums for both tag feed sections and category counts', async () => {
+  it('uses only published active albums in the tag feed and for categories', async () => {
     const categoryId = 'gallery-category-wedding';
     const tag = await db.tag.create({ data: { name: 'Feed', slug: 'feed' } });
     const primary = await album();
@@ -592,20 +607,78 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       fallback.id,
     ]);
     expect(feed.body.pagination).toMatchObject({
-      totalPrimary: 1,
-      totalFallback: 1,
+      hasPrimary: true,
       hasMore: false,
     });
     const list = await guest
       .get('/categories')
       .expect(200)
       .then(asJson<PublicCategory[]>);
-    expect(list.body.find(({ id }) => id === categoryId).albumCount).toBe(1);
+    expect(list.body.find(({ id }) => id === categoryId).hasAlbums).toBe(true);
     const detail = await guest
       .get('/categories/' + categoryId)
       .expect(200)
       .then(asJson<PublicCategory>);
-    expect(detail.body.albumCount).toBe(1);
+    expect(detail.body.hasAlbums).toBe(true);
+  });
+
+  it('never tells visitors how many albums there are', async () => {
+    const categoryId = 'gallery-category-wedding';
+    await db.category.update({
+      where: { id: categoryId },
+      data: { showInNavigation: true },
+    });
+    const tag = await db.tag.create({ data: { name: 'Feed', slug: 'feed' } });
+    const albums = await Promise.all(Array.from({ length: 7 }, () => album()));
+    for (const { id } of albums) {
+      await db.album.update({
+        where: { id },
+        data: {
+          tags: { create: { tagId: tag.id } },
+          categories: { create: { categoryId } },
+        },
+      });
+    }
+    const guest = request(app.getHttpServer() as Server);
+    for (const path of [
+      '/albums?limit=2',
+      '/albums?sortBy=gallery&limit=2&page=1',
+      '/albums?sortBy=gallery&limit=2&page=2&category=wedding',
+      '/albums/filters',
+      '/albums/filters?tag=feed',
+      '/albums/filters?locale=en',
+      '/albums/' + albums[0].slug,
+      '/albums/' + albums[0].slug + '/related',
+      '/categories',
+      '/categories/navigation',
+      '/categories/navigation?locale=en',
+      '/categories/indexable',
+      '/categories/slug/wedding',
+      '/categories/' + categoryId,
+      '/tags',
+      '/tags/' + tag.id,
+      '/tags/slug/feed/albums?limit=2',
+    ]) {
+      const { text } = await guest.get(path).expect(200);
+      // Seven albums, or four pages of two. How many photos one album has is public.
+      expect([path, text.match(/"\w+":[74]\b/g)]).toEqual([path, null]);
+      expect([
+        path,
+        text.match(/"(album\w*Count|total\w*|count|_count)":(?!{"images":)/gi),
+      ]).toEqual([path, null]);
+    }
+    await api
+      .get('/categories/admin')
+      .expect(200)
+      .expect(({ body }: Json<AdminCategory[]>) =>
+        expect(body.find(({ id }) => id === categoryId)?.albumCount).toBe(7),
+      );
+    await api
+      .get('/albums/admin?page=1&limit=2')
+      .expect(200)
+      .expect(({ body }: Json<{ pagination: object }>) =>
+        expect(body.pagination).toMatchObject({ total: 7, totalPages: 4 }),
+      );
   });
 
   it('counts draft and inherited links only in the protected category list', async () => {
@@ -624,9 +697,11 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     const adminList = await api
       .get('/categories/admin')
       .expect(200)
-      .then(asJson<PublicCategory[]>);
+      .then(asJson<AdminCategory[]>);
     for (const { id } of [parent, child]) {
-      expect(publicList.body.find((row) => row.id === id)?.albumCount).toBe(0);
+      expect(publicList.body.find((row) => row.id === id)?.hasAlbums).toBe(
+        false,
+      );
       expect(adminList.body.find((row) => row.id === id)?.albumCount).toBe(1);
     }
     expect(publicList.text).not.toContain(draft.id);
@@ -665,7 +740,6 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     expect(page.body.pagination).toMatchObject({
       nextCursor: null,
       hasMore: false,
-      total: 1,
     });
   });
 

@@ -28,7 +28,7 @@ function category(overrides: Partial<PublicCategory> = {}): PublicCategory {
     id: 'category-1',
     name: 'Category 1',
     slug: 'category-1',
-    albumCount: 1,
+    hasAlbums: true,
     showInNavigation: true,
     navigationOrder: 1,
     updatedAt: '2026-02-02T00:00:00.000Z',

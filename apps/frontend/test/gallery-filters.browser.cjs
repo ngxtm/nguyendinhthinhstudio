@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, '..')
 // A busy machine needs longer than Playwright's five seconds.
 const expect = playwrightExpect.configure({ timeout: 20000 })
 const tagNames = { birthday: 'Birthday', studio: 'Studio', beach: 'Ngoại Cảnh' }
+const categoryNames = { birthday: 'Tiệc', beach: 'Biển' }
 // Twelve birthday albums, the first ten in the studio, and three on the beach.
 const albums = [
   ...Array.from({ length: 12 }, (_, i) => ({
@@ -121,22 +122,26 @@ before(async () => {
     if (url.pathname === '/page-options') {
       requests.push(query.toString())
       await hold
-      const count = (category, tag) =>
+      const available = (category, tag) =>
         matching(
           new URLSearchParams({
             ...Object.fromEntries(query),
             category,
             tag: [query.get('tag'), tag].filter(Boolean).join(',')
           })
-        ).length
+        ).length > 0
       return json({
-        total: found.length,
-        categories: [{ id: 'c', slug: 'birthday', name: 'Tiệc', count: count('birthday', '') }],
+        categories: Object.entries(categoryNames).map(([slug, name]) => ({
+          id: slug,
+          slug,
+          name,
+          available: available(slug, '')
+        })),
         tags: Object.entries(tagNames).map(([slug, name]) => ({
           id: slug,
           slug,
           name,
-          count: count(query.get('category') ?? '', slug)
+          available: available(query.get('category') ?? '', slug)
         }))
       })
     }
@@ -170,8 +175,13 @@ afterEach(() => page.close())
 const open = (query = '') => page.goto(`http://127.0.0.1:${server.address().port}/thu-vien${query}`)
 const tag = name => page.getByRole('group', { name: 'Thẻ' }).getByRole('button', { name })
 const search = () => page.getByRole('searchbox', { name: 'Tìm bộ ảnh' })
+const category = () => page.getByRole('button', { name: /^Danh mục:/ })
+const option = name => page.getByRole('option', { name })
 const status = () => page.getByRole('status')
+const clearButton = () => page.getByRole('button', { name: 'Xóa bộ lọc' })
 const titles = () => page.locator('h2').allTextContents()
+// Reads the photos on the page: the bar itself must not tell how many there are.
+const expectAlbums = count => expect(page.locator('h2')).toHaveCount(count)
 const address = () => decodeURIComponent(new URL(page.url()).search)
 const options = { timeout: 90000 }
 
@@ -180,16 +190,16 @@ test(
   options,
   async () => {
     await open()
-    await expect(status()).toHaveText('15 bộ ảnh')
+    await expectAlbums(15)
     await tag('Birthday').click()
-    await expect(status()).toHaveText('12 bộ ảnh')
+    await expectAlbums(12)
     expect(address()).toBe('?tag=birthday')
     await expect(tag('Birthday')).toHaveAttribute('aria-pressed', 'true')
     // No birthday album is on the beach.
     await expect(tag('Ngoại Cảnh')).toBeDisabled()
 
     await tag('Studio').click()
-    await expect(status()).toHaveText('10 bộ ảnh')
+    await expectAlbums(10)
     expect(address()).toBe('?tag=birthday,studio')
     await page.mouse.wheel(0, 5000)
     await expect.poll(async () => (await titles()).length).toBe(10)
@@ -199,7 +209,7 @@ test(
 
 test('two quick choices both count', options, async () => {
   await open()
-  await expect(status()).toHaveText('15 bộ ảnh')
+  await expectAlbums(15)
   let release
   hold = new Promise(resolve => (release = resolve))
   await tag('Birthday').click()
@@ -207,13 +217,13 @@ test('two quick choices both count', options, async () => {
   await expect(status()).toHaveText('Đang lọc…')
   await tag('Studio').click()
   release()
-  await expect(status()).toHaveText('10 bộ ảnh')
+  await expectAlbums(10)
   expect(address()).toBe('?tag=birthday,studio')
 })
 
 test('typing searches once, survives slow results and never loses letters', options, async () => {
   await open()
-  await expect(status()).toHaveText('15 bộ ảnh')
+  await expectAlbums(15)
   requests = []
   let release
   hold = new Promise(resolve => (release = resolve))
@@ -222,7 +232,7 @@ test('typing searches once, survives slow results and never loses letters', opti
   // Keep typing while the first result is still on its way.
   await search().pressSequentially(' 2', { delay: 20 })
   release()
-  await expect(status()).toHaveText('1 bộ ảnh')
+  await expectAlbums(1)
   await expect(search()).toHaveValue('bien 2')
   expect(await titles()).toEqual(['bien-2'])
 })
@@ -230,24 +240,24 @@ test('typing searches once, survives slow results and never loses letters', opti
 test('Back leaves a search in one step and restores the earlier choice', options, async () => {
   await open()
   await tag('Birthday').click()
-  await expect(status()).toHaveText('12 bộ ảnh')
+  await expectAlbums(12)
   await search().fill('tiec')
   await expect.poll(address).toBe('?tag=birthday&search=tiec')
   await search().fill('tiec 1')
-  await expect(status()).toHaveText('4 bộ ảnh')
+  await expectAlbums(4)
 
   await page.goBack()
-  await expect(status()).toHaveText('12 bộ ảnh')
+  await expectAlbums(12)
   await expect(search()).toHaveValue('')
   await expect(tag('Birthday')).toHaveAttribute('aria-pressed', 'true')
   await page.goBack()
-  await expect(status()).toHaveText('15 bộ ảnh')
+  await expectAlbums(15)
   await expect(tag('Birthday')).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('Back stays in the gallery when typing went on before the first result', options, async () => {
   await open()
-  await expect(status()).toHaveText('15 bộ ảnh')
+  await expectAlbums(15)
   requests = []
   let release
   hold = new Promise(resolve => (release = resolve))
@@ -256,30 +266,97 @@ test('Back stays in the gallery when typing went on before the first result', op
   await search().fill('bien 2')
   await expect.poll(() => requests.length).toBe(2)
   release()
-  await expect(status()).toHaveText('1 bộ ảnh')
+  await expectAlbums(1)
   await page.goBack()
-  await expect(status()).toHaveText('15 bộ ảnh')
+  await expectAlbums(15)
   await expect(search()).toHaveValue('')
 })
 
 test('a shared link with no match can be undone tag by tag or all at once', options, async () => {
   await open('?category=birthday&tag=beach')
   await expect(page.getByText('Không có bộ nào')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Danh mục' })).toHaveValue('birthday')
+  await expect(category()).toHaveText('Tiệc')
   await tag('Ngoại Cảnh').click()
-  await expect(status()).toHaveText('12 bộ ảnh')
+  await expectAlbums(12)
 
-  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click()
-  await expect(status()).toHaveText('15 bộ ảnh')
+  await clearButton().click()
+  await expectAlbums(15)
+  await expect(status()).toHaveText('Đã cập nhật danh sách')
   expect(address()).toBe('')
-  await expect(page.getByRole('button', { name: 'Xóa bộ lọc' })).toHaveCount(0)
+  await expect(category()).toHaveText('Tất cả danh mục')
+  await expect(clearButton()).toHaveCount(0)
+})
+
+test('the bar never shows how many albums there are', options, async () => {
+  const bar = page.getByRole('region', { name: 'Lọc bộ ảnh' })
+  for (const query of ['', '?tag=birthday', '?category=beach&tag=studio']) {
+    await open(query)
+    await category().click()
+    await expect(option('Tiệc')).toBeVisible()
+    expect(await bar.innerText()).not.toMatch(/\d/)
+    expect(await bar.ariaSnapshot()).not.toMatch(/: .*\d|"[^"]*\d[^"]*"/)
+  }
+})
+
+test('the category box works with a mouse and closes without choosing', options, async () => {
+  await open()
+  await expectAlbums(15)
+  await category().click()
+  await expect(option('Tất cả danh mục')).toHaveAttribute('aria-selected', 'true')
+  await option('Biển').click()
+  await expectAlbums(3)
+  expect(address()).toBe('?category=beach')
+  await expect(category()).toHaveText('Biển')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+
+  // No beach album is in the studio, but the chosen category can be left.
+  await expect(tag('Studio')).toBeDisabled()
+  await category().click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await category().click()
+  await page.locator('h1').click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  expect(address()).toBe('?category=beach')
+
+  await page.goBack()
+  await expectAlbums(15)
+  await expect(category()).toHaveText('Tất cả danh mục')
+})
+
+test('a category that leaves nothing cannot be chosen', options, async () => {
+  await open('?tag=studio')
+  await expectAlbums(10)
+  await category().click()
+  await expect(option('Biển')).toHaveAttribute('aria-disabled', 'true')
+  await option('Biển').click({ force: true })
+  await expectAlbums(10)
+  expect(address()).toBe('?tag=studio')
 })
 
 test('the category is chosen from the keyboard and keeps the tags', options, async () => {
   await open('?tag=studio')
-  await page.getByRole('combobox', { name: 'Danh mục' }).selectOption('birthday')
+  await expectAlbums(10)
+  await category().focus()
+  await page.keyboard.press('Space')
+  await expect(option('Tất cả danh mục')).toHaveAttribute('data-focus', '')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(option('Tất cả danh mục')).toHaveAttribute('data-focus', '')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
   await expect.poll(address).toBe('?category=birthday&tag=studio')
+  await expect(category()).toBeFocused()
   await tag('Studio').focus()
   await page.keyboard.press('Space')
-  await expect(status()).toHaveText('12 bộ ảnh')
+  await expectAlbums(12)
+})
+
+test('the page can still scroll while the list is open', options, async () => {
+  await open()
+  await expectAlbums(15)
+  await category().click()
+  await expect(page.getByRole('listbox')).toBeVisible()
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden')
 })

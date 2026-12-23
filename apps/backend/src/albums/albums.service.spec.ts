@@ -656,24 +656,18 @@ describe('AlbumsService image presentation', () => {
         nextCursor: 'wedding-08',
         limit: 8,
         page: 1,
-        total: 17,
-        totalPages: 3,
       },
       {
         hasMore: true,
         nextCursor: 'wedding-16',
         limit: 8,
         page: 2,
-        total: 17,
-        totalPages: 3,
       },
       {
         hasMore: false,
         nextCursor: null,
         limit: 8,
         page: 3,
-        total: 17,
-        totalPages: 3,
       },
     ]);
 

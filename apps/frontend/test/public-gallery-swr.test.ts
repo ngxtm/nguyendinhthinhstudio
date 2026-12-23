@@ -66,8 +66,7 @@ test('tag page keys advance by the API next offset', async () => {
         offset: 0,
         nextOffset: 20,
         hasMore: true,
-        totalPrimary: 1,
-        totalFallback: 0
+        hasPrimary: true
       }
     }),
     ['tag-albums', 'nang-tho', 20, 20, 'vi']
@@ -100,7 +99,7 @@ test('public gallery pages merge SWR results without duplicate albums', async ()
     {
       tag: { id: 'tag-1', name: 'Nàng thơ', slug: 'nang-tho' },
       data: [album('two'), album('three')],
-      pagination: { limit: 20, offset: 20, nextOffset: null, hasMore: false, totalPrimary: 3, totalFallback: 0 }
+      pagination: { limit: 20, offset: 20, nextOffset: null, hasMore: false, hasPrimary: true }
     }
   ]) as Album[]
   assert.deepEqual(mergedTagAlbums.map(item => item.id), ['one', 'two', 'three'])

@@ -30,13 +30,10 @@ test('accepts only one positive integer scalar page value', () => {
   )
 })
 
-test('marks only pages beyond the current catalog as not found, except an empty root page one', () => {
-  assert.equal(shouldNotFoundGalleryPage(2, { total: 17, totalPages: 3 }, true), false)
-  assert.equal(shouldNotFoundGalleryPage(4, { total: 17, totalPages: 3 }, true), true)
-  assert.equal(shouldNotFoundGalleryPage(1, { total: 0, totalPages: 0 }, true), false)
-  assert.equal(shouldNotFoundGalleryPage(2, { total: 0, totalPages: 0 }, true), true)
-  assert.equal(shouldNotFoundGalleryPage(1, { total: 0, totalPages: 0 }, false), false)
-  assert.equal(shouldNotFoundGalleryPage(2, { total: 0, totalPages: 0 }, false), true)
+test('only an empty page after the first is not found', () => {
+  assert.equal(shouldNotFoundGalleryPage(1, []), false)
+  assert.equal(shouldNotFoundGalleryPage(2, []), true)
+  assert.equal(shouldNotFoundGalleryPage(2, ['album']), false)
 })
 
 test('adds a page suffix without repeating the brand title', () => {

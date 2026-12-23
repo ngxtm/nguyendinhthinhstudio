@@ -7,11 +7,6 @@ export type ParsedGalleryPage = {
   explicit: boolean
 }
 
-export type GalleryPaginationSummary = {
-  total?: number
-  totalPages?: number
-}
-
 const PAGE_PATTERN = /^[1-9]\d*$/
 
 export function parseGalleryPageSearchParams(
@@ -43,14 +38,9 @@ export function buildGalleryPageHref(path: string, page: number): string {
   return page === 1 ? path : `${path}${path.includes('?') ? '&' : '?'}page=${page}`
 }
 
-export function shouldNotFoundGalleryPage(
-  page: number,
-  pagination: GalleryPaginationSummary,
-  _isRootGallery: boolean,
-): boolean {
-  if (page === 1) return false
-
-  return typeof pagination.totalPages !== 'number' || page > pagination.totalPages
+/** An empty first page is an empty gallery; any later empty page is past the end. */
+export function shouldNotFoundGalleryPage(page: number, albums: readonly unknown[]) {
+  return page > 1 && albums.length === 0
 }
 
 export function addGalleryPageToTitle(

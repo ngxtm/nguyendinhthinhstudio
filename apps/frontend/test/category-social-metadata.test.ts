@@ -11,7 +11,7 @@ test('category previews select a published album cover and fall back to the curr
     const url = new URL(input)
     requests.push(url)
     if (url.pathname === '/categories/slug/wedding') {
-      return Response.json({ name: 'Wedding', slug: 'wedding', albumCount: albums.length })
+      return Response.json({ name: 'Wedding', slug: 'wedding', hasAlbums: albums.length > 0 })
     }
     if (url.pathname === '/albums') {
       assert.equal(url.searchParams.get('category'), 'wedding')
@@ -33,7 +33,11 @@ test('category previews select a published album cover and fall back to the curr
     assert.deepEqual(metadata.twitter?.images, [cover])
     assert.equal(metadata.alternates?.canonical, 'https://ndtstudio.com.vn/thu-vien/danh-muc/wedding?page=2')
     assert.equal(requests.find(url => url.pathname === '/albums')?.searchParams.get('page'), '2')
+    assert.deepEqual(metadata.robots, { index: true, follow: true })
     assert.equal(requests.length, 2, 'reuse the category and album requests without fetching extra image data')
+
+    albums = []
+    assert.deepEqual((await getCategoryMetadata('wedding')).robots, { index: false, follow: true })
 
     for (const withoutCover of [
       [],

@@ -15,7 +15,7 @@ test('public navigation maps the database category tree to canonical gallery URL
       name: 'Nữ',
       slug: 'nu',
       parentId: null,
-      albumCount: 2,
+      hasAlbums: true,
       navigationOrder: 10,
       updatedAt: '2026-07-28T00:00:00.000Z',
       children: [
@@ -24,7 +24,7 @@ test('public navigation maps the database category tree to canonical gallery URL
           name: 'Beauty',
           slug: 'beauty',
           parentId: 'nu',
-          albumCount: 1,
+          hasAlbums: true,
           navigationOrder: 20,
           updatedAt: '2026-07-28T00:00:00.000Z',
           children: []

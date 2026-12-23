@@ -40,7 +40,7 @@ type FixtureCategory = {
   slug: string
   description: string
   parentId: null
-  albumCount: number
+  hasAlbums: boolean
   showInNavigation: boolean
   navigationOrder: number
   updatedAt: string
@@ -94,8 +94,6 @@ type Pagination = {
   nextCursor: string | null
   limit: number
   page?: number
-  total?: number
-  totalPages?: number
 }
 
 const ERROR_MODES = new Set<SeoFixtureErrorMode>([
@@ -113,7 +111,7 @@ const WEDDING_CATEGORY: FixtureCategory = {
   slug: 'wedding',
   description: 'Các album cưới fixture dùng cho kiểm tra SEO cục bộ.',
   parentId: null,
-  albumCount: 8,
+  hasAlbums: true,
   showInNavigation: true,
   navigationOrder: 1,
   updatedAt: '2026-09-01T00:00:00.000Z',
@@ -126,7 +124,7 @@ const OTHER_CATEGORY: FixtureCategory = {
   slug: 'portrait',
   description: 'Nhãn phụ để phân biệt tập gallery chính.',
   parentId: null,
-  albumCount: 9,
+  hasAlbums: true,
   showInNavigation: false,
   navigationOrder: 2,
   updatedAt: '2026-09-01T00:00:00.000Z',
@@ -383,15 +381,13 @@ async function handleRequest(
     }
     if (page !== undefined) {
       pagination.page = page
-      pagination.total = filtered.length
-      pagination.totalPages = Math.ceil(filtered.length / limit)
     }
     writeJson(response, 200, { data: pageAlbums.map(publicAlbum), pagination })
     return
   }
 
   if (path === '/albums/filters' && method === 'GET') {
-    writeJson(response, 200, { total: catalog.length, categories: [], tags: [] })
+    writeJson(response, 200, { categories: [], tags: [] })
     return
   }
 
