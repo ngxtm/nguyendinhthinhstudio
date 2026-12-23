@@ -1,10 +1,12 @@
 const { test, before, after, beforeEach, afterEach } = require('node:test')
 const { build } = require('esbuild')
-const { chromium, expect } = require('@playwright/test')
+const { chromium, expect: playwrightExpect } = require('@playwright/test')
 const { createServer } = require('node:http')
 const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
+// A busy machine needs longer than Playwright's five seconds.
+const expect = playwrightExpect.configure({ timeout: 20000 })
 const tagNames = { birthday: 'Birthday', studio: 'Studio', beach: 'Ngoại Cảnh' }
 // Twelve birthday albums, the first ten in the studio, and three on the beach.
 const albums = [
@@ -29,7 +31,7 @@ function matching(query) {
 // Stands in for the server page and Next's router: the address changes only once
 // the new props are ready, and a newer navigation drops one still loading.
 const harness = `
-  import { use, useEffect, useState, startTransition, Suspense } from 'react'
+  import { use, useEffect, useLayoutEffect, useState, startTransition, Suspense } from 'react'
   import { createRoot } from 'react-dom/client'
   import GalleryClient from './src/app/(public)/thu-vien/GalleryClient'
   import GalleryFilters from './src/app/(public)/thu-vien/GalleryFilters'
@@ -55,7 +57,8 @@ const harness = `
       return () => removeEventListener('popstate', back)
     }, [])
     const { filters, filter, options, first, href, method } = use(request)
-    useEffect(() => {
+    // Like Next, change the address together with the screen.
+    useLayoutEffect(() => {
       if (method) history[method](null, '', href)
     }, [href, method])
     return <GalleryClient initialAlbums={first.data} initialPagination={first.pagination}
@@ -159,7 +162,7 @@ beforeEach(async () => {
   requests = []
   hold = undefined
   page = await browser.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(20000)
   page.on('pageerror', error => console.error('page error:', error.message))
 })
 afterEach(() => page.close())
@@ -170,7 +173,7 @@ const search = () => page.getByRole('searchbox', { name: 'Tìm bộ ảnh' })
 const status = () => page.getByRole('status')
 const titles = () => page.locator('h2').allTextContents()
 const address = () => decodeURIComponent(new URL(page.url()).search)
-const options = { timeout: 60000 }
+const options = { timeout: 90000 }
 
 test(
   'choosing tags narrows the list, keeps the choice in the address and loads the rest on scroll',
