@@ -57,7 +57,9 @@ export default function ConceptRequest({ title, slug, className = '' }: { title:
         onClick={copy}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full bg-neutral-900 px-6 py-3 text-center font-semibold text-white transition-colors hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 sm:w-auto dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200 dark:focus-visible:outline-white"
       >
-        <SiZalo aria-hidden size={24} className="shrink-0" />
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#0068ff] text-white">
+          <SiZalo size={22} />
+        </span>
         {t('Tôi muốn chụp concept này')}
       </a>
       <div role="status" className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
