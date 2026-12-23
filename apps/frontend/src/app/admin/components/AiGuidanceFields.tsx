@@ -1,20 +1,24 @@
 import { useRef, useState } from 'react'
-import { getLabelGuidance, type LabelKind } from '@/lib/api/album-suggestions'
+import { Sparkles } from 'lucide-react'
+import { draftLabelMeaning, getLabelGuidance, type LabelKind } from '@/lib/api/album-suggestions'
 
 type Guidance = { aiMeaning: string; excludedTagIds: string[] }
 type Status = 'ready' | 'loading' | 'failed'
+type Draft = { status: 'idle' | 'writing' | 'failed' } | { status: 'done'; previous: string; covers: number }
 const empty: Guidance = { aiMeaning: '', excludedTagIds: [] }
 
 export function useAiGuidance(kind: LabelKind) {
   const [value, setValue] = useState(empty)
   const [status, setStatus] = useState<Status>('ready')
-  const [saved, setSaved] = useState(false)
+  const [labelId, setLabelId] = useState<string>()
+  const [draft, setDraft] = useState<Draft>({ status: 'idle' })
   const request = useRef(0)
 
   async function load(id?: string) {
     const current = ++request.current
     setValue(empty)
-    setSaved(!!id)
+    setLabelId(id)
+    setDraft({ status: 'idle' })
     setStatus(id ? 'loading' : 'ready')
     if (!id) return
     try {
@@ -28,47 +32,106 @@ export function useAiGuidance(kind: LabelKind) {
     }
   }
 
+  // Only fills in the form. The admin reads the text and then saves it.
+  async function writeDraft(name: string) {
+    const current = request.current
+    const previous = value.aiMeaning
+    setDraft({ status: 'writing' })
+    try {
+      const { meaning, covers } = await draftLabelMeaning(kind, name.trim(), labelId)
+      if (current !== request.current) return
+      setValue(latest => ({ ...latest, aiMeaning: meaning }))
+      setDraft({ status: 'done', previous, covers })
+    } catch {
+      if (current === request.current) setDraft({ status: 'failed' })
+    }
+  }
+
+  function editMeaning(aiMeaning: string) {
+    setValue({ ...value, aiMeaning })
+    // Undoing now would also throw away what the admin typed.
+    setDraft({ status: 'idle' })
+  }
+
+  function undoDraft() {
+    if (draft.status !== 'done') return
+    setValue({ ...value, aiMeaning: draft.previous })
+    setDraft({ status: 'idle' })
+  }
+
   // Never overwrite saved guidance that this form could not show. A new label
   // has nothing to clear, so leave out what was not filled in.
   const payload: Partial<Guidance> =
     status !== 'ready'
       ? {}
       : {
-          ...((saved || value.aiMeaning) && { aiMeaning: value.aiMeaning }),
-          ...(kind === 'tag' && (saved || value.excludedTagIds.length > 0) && { excludedTagIds: value.excludedTagIds })
+          ...((labelId || value.aiMeaning) && { aiMeaning: value.aiMeaning }),
+          ...(kind === 'tag' && (labelId || value.excludedTagIds.length > 0) && { excludedTagIds: value.excludedTagIds })
         }
-  return { value, setValue, status, load, payload }
+  return { value, setValue, status, load, payload, draft, writeDraft, editMeaning, undoDraft }
 }
 
 export default function AiGuidanceFields({
-  guidance: { value, setValue, status },
+  guidance: { value, setValue, status, draft, writeDraft, editMeaning, undoDraft },
+  name,
   otherTags
 }: {
   guidance: ReturnType<typeof useAiGuidance>
+  name: string
   otherTags?: { id: string; name: string }[]
 }) {
   const disabled = status !== 'ready'
+  const writing = draft.status === 'writing'
   function toggle(id: string) {
     const { excludedTagIds: ids } = value
     setValue({ ...value, excludedTagIds: ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id] })
   }
   return (
     <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <label className="block text-sm font-medium text-gray-700">
-        Giải thích cho AI
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="ai-meaning" className="text-sm font-medium text-gray-700">
+            Giải thích cho AI
+          </label>
+          <button
+            type="button"
+            onClick={() => void writeDraft(name)}
+            disabled={disabled || writing || !name.trim()}
+            title={name.trim() ? undefined : 'Hãy nhập tên trước'}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Sparkles size={15} aria-hidden />
+            {writing ? 'AI đang viết…' : value.aiMeaning ? 'AI viết lại' : 'AI viết giúp'}
+          </button>
+        </div>
         <textarea
+          id="ai-meaning"
           value={value.aiMeaning}
-          onChange={e => setValue({ ...value, aiMeaning: e.target.value })}
-          disabled={disabled}
+          onChange={e => editMeaning(e.target.value)}
+          disabled={disabled || writing}
           maxLength={500}
-          rows={3}
+          rows={4}
           placeholder="Ví dụ: Chụp trong phòng studio, phông nền dựng trong nhà; không phải ngoài trời"
-          className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none disabled:bg-gray-100"
+          className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none disabled:bg-gray-100"
         />
-      </label>
-      <p className="!mt-1 text-xs text-gray-500">
-        Nói rõ ảnh thế nào thì đúng và thế nào thì không. Khách không thấy phần này.
-      </p>
+        <div role="status" className="mt-1 text-xs text-gray-500">
+          {draft.status === 'done' ? (
+            <>
+              {draft.covers > 0
+                ? `AI viết dựa trên ảnh bìa của ${draft.covers} bộ đã gắn nhãn này.`
+                : 'AI chỉ dựa vào tên, vì chưa có bộ ảnh nào gắn nhãn này.'}{' '}
+              Hãy đọc lại và sửa nếu cần trước khi lưu.{' '}
+              <button type="button" onClick={undoDraft} className="font-semibold text-blue-700 hover:underline">
+                Hoàn tác
+              </button>
+            </>
+          ) : draft.status === 'failed' ? (
+            <span className="text-red-700">AI chưa viết được. Hãy thử lại sau ít phút hoặc tự nhập.</span>
+          ) : (
+            'Nói rõ ảnh thế nào thì đúng và thế nào thì không. Khách không thấy phần này.'
+          )}
+        </div>
+      </div>
       {otherTags && otherTags.length > 0 && (
         <fieldset disabled={disabled}>
           <legend className="text-sm font-medium text-gray-700">Không đi cùng thẻ</legend>

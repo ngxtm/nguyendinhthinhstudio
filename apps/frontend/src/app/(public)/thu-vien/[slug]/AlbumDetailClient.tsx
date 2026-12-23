@@ -33,6 +33,7 @@ import {
 } from '@/lib/public-album-detail-swr'
 import { publicGallerySWRConfig } from '@/lib/public-gallery-swr'
 import { useLocalization } from '@/lib/i18n/client'
+import ConceptRequest from './ConceptRequest'
 
 type Props = {
   album: Album
@@ -339,6 +340,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                     {categoriesForDisplay.map(category => category.name).join(', ')}
                   </p>
                 )}
+                <ConceptRequest title={album.title} slug={album.slug} className="mt-6" />
               </div>
             </div>
           </div>
@@ -399,6 +401,11 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                 </div>
               ) : null}
             </>
+          )}
+
+          {/* Visitors decide after the last photo, so offer it again here. */}
+          {images.length > 0 && (!hasMore || error) && (
+            <ConceptRequest title={album.title} slug={album.slug} className="mx-auto mb-12 max-w-xl text-center" />
           )}
 
           {/* Divider */}

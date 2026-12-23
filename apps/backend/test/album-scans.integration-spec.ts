@@ -2907,6 +2907,55 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       expect(await db.tagExclusion.count()).toBe(0);
     });
 
+    it('drafts a meaning only from published covers that carry the label', async () => {
+      const studio = await newTag('Studio', 'studio');
+      const shown = await tagged(studio.id);
+      await album();
+      for (const hidden of [
+        await album('draft'),
+        await album('published', 'deleting'),
+        await album('published', 'active', 'pending'),
+      ]) {
+        await db.albumTag.create({
+          data: { albumId: hidden.id, tagId: studio.id },
+        });
+      }
+      await classify({ t0: 0 });
+      const answer = http.getMockImplementation();
+      http.mockImplementation((url, init) =>
+        url === 'http://omniroute:20128/v1/responses'
+          ? Promise.resolve(
+              Response.json({
+                status: 'completed',
+                output: [
+                  {
+                    type: 'message',
+                    content: [
+                      {
+                        type: 'output_text',
+                        text: JSON.stringify({ meaning }),
+                      },
+                    ],
+                  },
+                ],
+              }),
+            )
+          : answer(url, init),
+      );
+      await api
+        .post(root + '/meaning')
+        .send({ kind: 'tag', name: 'Tên mới', tagId: studio.id })
+        .expect(200)
+        .expect({ meaning, covers: 1 });
+      const [cover] = http.mock.calls[0];
+      expect(
+        Buffer.from((cover as string).split('/').pop(), 'base64url').toString(),
+      ).toContain(shown.id);
+      // A renamed label must not be contrasted with its own saved name.
+      expect(http.mock.lastCall[1].body).not.toContain('Studio');
+      expect(await db.labelGuidance.count()).toBe(0);
+    });
+
     it('starts an automatic scan with the meaning entered for a new label', async () => {
       config.ALBUM_AI_AUTO_SCAN_ENABLED = 'true';
       const studio = await newTag('Studio', 'studio', { aiMeaning: meaning });

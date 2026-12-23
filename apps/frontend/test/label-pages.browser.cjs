@@ -19,7 +19,7 @@ const album = (id, tags) => ({ id, slug: id, title: `Album ${id}`, tags, categor
 
 const other = { id: 't2', name: 'Biển', slug: 'bien', description: '' }
 
-let server, browser, page, bundle, writes, tagAlbums, guidance
+let server, browser, page, bundle, writes, tagAlbums, guidance, drafts, draftReply
 
 function bundlePage() {
   return build({
@@ -82,6 +82,11 @@ function bundlePage() {
                 const response = await fetch('/guidance/' + kind + '/' + id)
                 if (!response.ok) throw new Error('failed')
                 return response.json()
+              }
+              export const draftLabelMeaning = async (kind, name, id) => {
+                const response = await fetch('/draft', { method: 'POST', body: JSON.stringify({ kind, name, id }) })
+                if (!response.ok) throw new Error('failed')
+                return response.json()
               }`,
               created: 'export const useLabelCreated = () => () => {}',
               deletion: 'export const useLabelDeletion = () => ({ modal: null, open() {} })',
@@ -108,6 +113,17 @@ before(async () => {
     if (req.url.startsWith('/guidance/')) {
       if (!guidance) res.statusCode = 500
       return json(guidance ?? {})
+    }
+    if (req.url === '/draft') {
+      let body = ''
+      req.on('data', chunk => (body += chunk))
+      req.on('end', async () => {
+        drafts.push(JSON.parse(body))
+        const reply = await draftReply
+        if (!reply) res.statusCode = 503
+        json(reply ?? {})
+      })
+      return
     }
     if (req.url === '/tags.json') return json([tag, other])
     if (req.url === '/categories.json') return json([category])
@@ -137,6 +153,8 @@ after(async () => {
 
 async function open(pathname) {
   writes = []
+  drafts = []
+  draftReply = { meaning: 'Hoa sen thật', covers: 8 }
   guidance = { meaning: 'Ý nghĩa đã lưu', excludedTagIds: ['t2'] }
   await page?.close()
   page = await browser.newPage()
@@ -200,6 +218,57 @@ test('saving a label keeps its guidance when that could not be loaded', { timeou
     expect(writes[0]).not.toHaveProperty('aiMeaning')
     expect(writes[0]).not.toHaveProperty('excludedTagIds')
   }
+})
+
+test('the AI drafts a meaning that the editor can undo and must save', { timeout: 60000 }, async () => {
+  await open('/tags')
+  await page.getByTitle('Chỉnh sửa').first().click()
+  const meaning = page.getByLabel('Giải thích cho AI')
+  await expect(meaning).toHaveValue('Ý nghĩa đã lưu')
+  await page.getByRole('button', { name: 'AI viết lại' }).click()
+  await expect(meaning).toHaveValue('Hoa sen thật')
+  await expect(page.getByRole('status')).toContainText('ảnh bìa của 8 bộ')
+  expect(drafts).toEqual([{ kind: 'tag', name: 'Hoa sen', id: 't1' }])
+  expect(writes).toEqual([])
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  await expect(meaning).toHaveValue('Ý nghĩa đã lưu')
+
+  await page.getByRole('button', { name: 'AI viết lại' }).click()
+  await expect(meaning).toHaveValue('Hoa sen thật')
+  await meaning.fill('Hoa sen thật, không phải hoa giả')
+  await expect(page.getByRole('button', { name: 'Hoàn tác' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cập nhật' }).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0]).toMatchObject({ aiMeaning: 'Hoa sen thật, không phải hoa giả' })
+})
+
+test('a failed or late draft never replaces what is in the form', { timeout: 60000 }, async () => {
+  await open('/tags')
+  await page.getByTitle('Chỉnh sửa').first().click()
+  const meaning = page.getByLabel('Giải thích cho AI')
+  await expect(meaning).toHaveValue('Ý nghĩa đã lưu')
+  draftReply = null
+  await page.getByRole('button', { name: 'AI viết lại' }).click()
+  await expect(page.getByRole('status')).toContainText('AI chưa viết được')
+  await expect(meaning).toHaveValue('Ý nghĩa đã lưu')
+  await expect(meaning).toBeEnabled()
+
+  let answer
+  draftReply = new Promise(resolve => (answer = resolve))
+  await page.getByRole('button', { name: 'AI viết lại' }).click()
+  await expect(meaning).toBeDisabled()
+  // Saving now would lose the draft.
+  await expect(page.getByRole('button', { name: 'Cập nhật' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Hủy' }).click()
+  await page.getByRole('button', { name: /Thêm thẻ/i }).first().click()
+  // A draft needs a name to work from.
+  await expect(page.getByRole('button', { name: 'AI viết giúp' })).toBeDisabled()
+  const late = page.waitForResponse('**/draft')
+  answer({ meaning: 'Của thẻ cũ', covers: 8 })
+  await (await late).finished()
+  await page.getByPlaceholder(/^VD: Tết/).fill('Áo dài')
+  await expect(page.getByRole('button', { name: 'AI viết giúp' })).toBeEnabled()
+  await expect(meaning).toHaveValue('')
 })
 
 test('a category has a meaning but no excluded tags', { timeout: 60000 }, async () => {

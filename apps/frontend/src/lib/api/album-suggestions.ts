@@ -63,6 +63,13 @@ export function getLabelGuidance(kind: LabelKind, id: string) {
   return adminApiClient<LabelGuidance>(labels + encodeURIComponent(id) + '/ai-guidance', { cache: 'no-store' })
 }
 
+export function draftLabelMeaning(kind: LabelKind, name: string, id?: string) {
+  return adminApiClient<{ meaning: string; covers: number }>(base + '/meaning', {
+    method: 'POST',
+    body: JSON.stringify({ kind, name, ...(id && target(kind, id)) })
+  })
+}
+
 export type ReviewAction = 'approve' | 'dismiss'
 
 function target(kind: LabelKind, id: string) {
