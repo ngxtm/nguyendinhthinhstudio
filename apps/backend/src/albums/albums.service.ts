@@ -282,21 +282,16 @@ export class AlbumsService {
       // A concurrent edit can hide a selected row. Refill once, then return
       // only the eligible rows even if the gallery is still changing.
       if (gallery.missing > 0) gallery = await readPage();
-      const { data, hasMore, total } = gallery;
+      const { data, hasMore } = gallery;
 
+      // Visitors are not told how many albums or pages there are.
       return {
         data: data.map((album) => this.presentPublicAlbum(album)),
         pagination: {
           hasMore,
           nextCursor: hasMore ? data[data.length - 1].id : null,
           limit: limitValue,
-          ...(page !== undefined
-            ? {
-                page,
-                total,
-                totalPages: Math.ceil(total / limitValue),
-              }
-            : {}),
+          ...(page !== undefined && { page }),
         },
       };
     }
@@ -404,7 +399,6 @@ export class AlbumsService {
       data,
       missing,
       hasMore: data.length > 0 && sorted.length > start + limit,
-      total: sorted.length - missing,
     };
   }
 

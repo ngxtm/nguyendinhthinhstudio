@@ -2,7 +2,8 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, X } from 'lucide-react'
+import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
+import { Check, ChevronDown, Search, X } from 'lucide-react'
 import type { GalleryFilterOptions } from '@/lib/api/albums'
 import {
   galleryFiltersHref,
@@ -72,8 +73,11 @@ export default function GalleryFilters({ filters, options }: { filters: Filters;
     apply({ tags })
   }
 
+  const categories = [{ slug: '', name: t('Tất cả danh mục'), available: true }, ...options.categories]
+  const categoryName = categories.find(({ slug }) => slug === chosen.category)?.name ?? chosen.category
+
   return (
-    <section aria-label={t('Lọc bộ ảnh')} className="mb-8 space-y-4">
+    <section aria-label={t('Lọc bộ ảnh')} className="space-y-4">
       <form
         role="search"
         className="mx-auto grid max-w-3xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]"
@@ -98,19 +102,47 @@ export default function GalleryFilters({ filters, options }: { filters: Filters;
             className={`${FIELD} pr-3 pl-10`}
           />
         </div>
-        <select
-          aria-label={t('Danh mục')}
-          value={chosen.category}
-          onChange={event => apply({ category: event.target.value })}
-          className={`${FIELD} px-3`}
-        >
-          <option value="">{t('Tất cả danh mục')}</option>
-          {options.categories.map(({ slug, name, count }) => (
-            <option key={slug} value={slug} disabled={count === 0 && slug !== chosen.category}>
-              {name} ({count})
-            </option>
-          ))}
-        </select>
+        <Listbox value={chosen.category} onChange={category => apply({ category })}>
+          <div className="relative">
+            <ListboxButton
+              aria-label={`${t('Danh mục')}: ${categoryName}`}
+              // In a form the library makes Enter submit it. Open the list instead, as Space does.
+              onKeyDown={event => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+              }}
+              className={`${FIELD} group flex cursor-pointer items-center justify-between gap-2 px-3 text-left`}
+            >
+              <span className="truncate">{categoryName}</span>
+              <ChevronDown
+                aria-hidden
+                size={18}
+                className="shrink-0 text-neutral-500 transition-transform group-data-open:rotate-180 motion-reduce:transition-none"
+              />
+            </ListboxButton>
+            <ListboxOptions
+              // The page behind stays usable while the list is open.
+              // The height cuts a row in half, which shows that the list goes on.
+              modal={false}
+              transition
+              aria-label={t('Danh mục')}
+              className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(60dvh,18.25rem)] overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white p-1.5 text-neutral-900 shadow-lg transition duration-100 focus:outline-none data-closed:opacity-0 motion-reduce:transition-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+            >
+              {categories.map(({ slug, name, available }) => (
+                <ListboxOption
+                  key={slug}
+                  value={slug}
+                  disabled={!available && slug !== chosen.category}
+                  className="group flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-base data-disabled:cursor-not-allowed data-disabled:opacity-40 data-focus:bg-neutral-100 data-selected:font-semibold dark:data-focus:bg-neutral-800"
+                >
+                  {name}
+                  <Check aria-hidden size={18} className="invisible shrink-0 group-data-selected:visible" />
+                </ListboxOption>
+              ))}
+            </ListboxOptions>
+          </div>
+        </Listbox>
       </form>
 
       <div
@@ -118,7 +150,7 @@ export default function GalleryFilters({ filters, options }: { filters: Filters;
         aria-label={t('Thẻ')}
         className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0"
       >
-        {options.tags.map(({ slug, name, count }) => {
+        {options.tags.map(({ slug, name, available }) => {
           const selected = chosen.tags.includes(slug)
           return (
             <button
@@ -126,7 +158,7 @@ export default function GalleryFilters({ filters, options }: { filters: Filters;
               type="button"
               aria-pressed={selected}
               // A chosen tag can always be removed, even when nothing matches.
-              disabled={!selected && (count === 0 || chosen.tags.length >= MAX_FILTER_TAGS)}
+              disabled={!selected && (!available || chosen.tags.length >= MAX_FILTER_TAGS)}
               onClick={() => toggle(slug)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:outline-white ${
                 selected
@@ -135,19 +167,16 @@ export default function GalleryFilters({ filters, options }: { filters: Filters;
               }`}
             >
               {name}
-              {selected ? (
-                <X aria-hidden size={14} />
-              ) : (
-                <span className="text-xs tabular-nums opacity-70">{count}</span>
-              )}
+              {selected && <X aria-hidden size={14} />}
             </button>
           )
         })}
       </div>
 
+      {/* Keeps its height when empty, so the photos do not jump on the first choice. */}
       <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-4 text-sm">
         <p role="status" className="font-medium text-neutral-900 dark:text-neutral-100">
-          {isPending ? t('Đang lọc…') : t('{count} bộ ảnh', { count: options.total })}
+          {isPending ? t('Đang lọc…') : <span className="sr-only">{t('Đã cập nhật danh sách')}</span>}
         </p>
         {hasGalleryFilters(chosen) || text ? (
           <button

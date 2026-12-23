@@ -62,9 +62,10 @@ export class CategoriesService {
 
   private presentPublicCategory(category: any) {
     const { _count, ...rest } = category;
+    // Visitors are not told how many albums there are.
     return {
       ...rest,
-      albumCount: _count.albums,
+      hasAlbums: _count.albums > 0,
     };
   }
 
@@ -210,7 +211,9 @@ export class CategoriesService {
 
     return categories.map(({ _count, ...category }) => ({
       ...category,
-      albumCount: _count.albums,
+      ...(scope === 'admin'
+        ? { albumCount: _count.albums }
+        : { hasAlbums: _count.albums > 0 }),
       childrenCount: _count.children,
     }));
   }
@@ -237,7 +240,7 @@ export class CategoriesService {
     const [result] = await localizePublicCategories(this.prisma, locale, [
       {
         ...category,
-        albumCount: category._count.albums,
+        hasAlbums: category._count.albums > 0,
         childrenCount: category._count.children,
         _count: undefined,
       },

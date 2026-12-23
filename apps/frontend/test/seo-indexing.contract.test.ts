@@ -128,7 +128,7 @@ test('category landing route defines canonical and empty-category noindex behavi
   const metadata = readSource('../src/app/(public)/thu-vien/danh-muc/[slug]/category-data.ts')
   assert.match(page, /getCategoryMetadata\(slug, page, locale, t\)/)
   assert.match(metadata, /alternates:\s*{\s*canonical(?:\s*:|\s*})/)
-  assert.match(metadata, /albumCount\s*>\s*0/)
+  assert.match(metadata, /isIndexable = category\.hasAlbums$/m)
   assert.match(metadata, /index:\s*isIndexable/)
   assert.match(page, /notFound\(\)/)
   assert.match(page, /['"]@type['"]:\s*['"]ImageGallery['"]/)
@@ -243,7 +243,7 @@ test('tag landing canonicalizes itself and only indexes tags with tagged albums'
   const tagPage = readSource('../src/app/(public)/thu-vien/tag/[slug]/page.tsx')
 
   assert.match(tagPage, /absoluteUrl\(\s*`\/thu-vien\/tag\/\$\{[^}]+\}`\s*\)/)
-  assert.match(tagPage, /totalPrimary\s*>\s*0/)
+  assert.match(tagPage, /isIndexable = response\.pagination\.hasPrimary$/m)
   assert.match(tagPage, /robots:\s*{[\s\S]*?index:\s*isIndexable[\s\S]*?follow:\s*true/)
   assert.match(tagPage, /notFound\(\)/)
 })

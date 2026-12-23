@@ -57,7 +57,7 @@ export default async function GalleryPage({ searchParams }: Props) {
   const filtered = hasGalleryFilters(filters)
   if (explicit && page === 1) permanentRedirect(galleryFiltersHref(filters))
 
-  // Without the counts the gallery still works, only without the filter bar.
+  // Without the choices the gallery still works, only without the filter bar.
   const optionsRequest = getGalleryFilterOptions(filter, locale).catch(error => {
     console.error('Failed to load gallery filters:', error)
     return null
@@ -73,7 +73,7 @@ export default async function GalleryPage({ searchParams }: Props) {
 
   const options = await optionsRequest
 
-  if (shouldNotFoundGalleryPage(page, initial.pagination, true)) {
+  if (shouldNotFoundGalleryPage(page, initial.data)) {
     // An album may have left this filter since the link was made.
     if (filtered) redirect(galleryFiltersHref(filters))
     notFound()

@@ -101,8 +101,7 @@ export interface TagAlbumsResponse {
     offset: number;
     nextOffset: number | null;
     hasMore: boolean;
-    totalPrimary: number;
-    totalFallback: number;
+    hasPrimary: boolean;
   };
 }
 

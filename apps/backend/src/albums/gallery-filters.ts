@@ -99,7 +99,7 @@ export async function publicSearchFilter(
   ];
 }
 
-/** How many albums each choice would leave, given the other choices. */
+/** Which choices would leave an album, given the other choices. Not how many. */
 export async function readGalleryFilters(
   prisma: PrismaClient,
   { category = '', tag, search, locale = 'vi' }: QueryGalleryFiltersDto,
@@ -173,18 +173,17 @@ export async function readGalleryFilters(
     ),
   ]);
   return {
-    total: matching.length,
     categories: localCategories.map((item) => ({
       ...item,
-      count: withTags.filter((album) =>
+      available: withTags.some((album) =>
         album.categories.some((link) => link.categoryId === item.id),
-      ).length,
+      ),
     })),
     tags: localTags.map((item) => ({
       ...item,
-      count: matching.filter((album) =>
+      available: matching.some((album) =>
         album.tags.some(({ tagId }) => tagId === item.id),
-      ).length,
+      ),
     })),
   };
 }

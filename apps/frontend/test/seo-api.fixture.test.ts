@@ -36,7 +36,7 @@ test('SEO fixture exposes public category, gallery, image, and SVG shapes', asyn
     assert.equal(albumsResponse.status, 200)
     const albums = (await albumsResponse.json()) as {
       data: Array<{ id: string; slug: string; status: string; coverImage?: { largeUrl: string } }>
-      pagination: { hasMore: boolean; nextCursor: string | null; page?: number; total?: number; totalPages?: number }
+      pagination: { hasMore: boolean; nextCursor: string | null; page?: number }
     }
     assert.deepEqual(
       albums.data.map(album => album.id),
@@ -45,8 +45,6 @@ test('SEO fixture exposes public category, gallery, image, and SVG shapes', asyn
     assert.equal(albums.pagination.hasMore, true)
     assert.equal(albums.pagination.nextCursor, 'fixture-main-08')
     assert.equal(albums.pagination.page, 1)
-    assert.equal(albums.pagination.total, 17)
-    assert.equal(albums.pagination.totalPages, 3)
     assert.equal(albums.data[0]?.status, 'published')
     assert.match(albums.data[0]?.coverImage?.largeUrl ?? '', /127\.0\.0\.1/)
 

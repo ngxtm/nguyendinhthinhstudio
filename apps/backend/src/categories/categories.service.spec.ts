@@ -47,12 +47,12 @@ describe('CategoriesService public gallery navigation', () => {
       expect.objectContaining({
         id: 'nu',
         slug: 'nu',
-        albumCount: 2,
+        hasAlbums: true,
         children: [
           expect.objectContaining({
             id: 'beauty',
             slug: 'beauty',
-            albumCount: 1,
+            hasAlbums: true,
             children: [],
           }),
         ],
@@ -73,7 +73,7 @@ describe('CategoriesService public gallery navigation', () => {
     );
   });
 
-  it('returns public category facts with a published album count', async () => {
+  it('tells whether a public category has albums, not how many', async () => {
     category.findUnique.mockResolvedValue({
       id: 'beauty',
       name: 'Beauty',
@@ -89,7 +89,7 @@ describe('CategoriesService public gallery navigation', () => {
     await expect((service as any).findPublicBySlug('beauty')).resolves.toEqual(
       expect.objectContaining({
         slug: 'beauty',
-        albumCount: 3,
+        hasAlbums: true,
         parent: { id: 'nu', name: 'Nữ', slug: 'nu' },
       }),
     );

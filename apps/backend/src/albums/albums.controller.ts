@@ -64,7 +64,7 @@ export class AlbumsController {
   @Get('filters')
   @Public()
   @ApiOperation({
-    summary: 'Count the public albums left by each category and tag',
+    summary: 'List which categories and tags would leave a public album',
   })
   getGalleryFilters(@Query() query: QueryGalleryFiltersDto) {
     return this.albumsService.getGalleryFilters(query);

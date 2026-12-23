@@ -31,7 +31,7 @@ export async function getCategoryMetadata(
     const { category, albums } = await getCategoryLandingData(slug, page, locale)
     const previewAlbum = albums.data.find(album => album.coverImage?.largeUrl)
     const socialImage = previewAlbum?.coverImage?.largeUrl || DEFAULT_SOCIAL_IMAGE
-    const isIndexable = category.albumCount > 0
+    const isIndexable = category.hasAlbums
     const title = addGalleryPageToTitle(t('{name} | Thư viện ảnh NDTStudio', { name: category.name }), page, t)
     const description = category.description || t('Khám phá các album {0} đã xuất bản của NDTStudio.', { 0: category.name })
     const canonical = absoluteUrl(

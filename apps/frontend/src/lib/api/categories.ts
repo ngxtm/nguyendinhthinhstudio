@@ -22,7 +22,11 @@ export interface Category {
   updatedAt: string
 }
 
-export interface PublicCategory extends Omit<Category, 'createdAt' | 'childrenCount' | 'parent' | 'children'> {
+export interface PublicCategory extends Omit<
+  Category,
+  'createdAt' | 'albumCount' | 'childrenCount' | 'parent' | 'children'
+> {
+  hasAlbums: boolean
   parent?: Pick<Category, 'id' | 'name' | 'slug'> | null
   children?: PublicCategory[]
 }

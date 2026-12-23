@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
       response.tag.description || t('Khám phá các album thuộc tag {0} tại NDTStudio.', { 0: tagName })
     const pageTitle = t('{0} | Thư viện ảnh', { 0: tagName })
     const canonical = absoluteUrl(`/thu-vien/tag/${response.tag.slug}`)
-    const isIndexable = response.pagination.totalPrimary > 0
+    const isIndexable = response.pagination.hasPrimary
 
     return {
       title: { absolute: pageTitle },
