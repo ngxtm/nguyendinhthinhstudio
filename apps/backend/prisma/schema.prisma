@@ -104,6 +104,7 @@ model Album {
   categories   AlbumCategory[]
   translations AlbumTranslation[]
   aiSuggestions AlbumSuggestion[]
+  dailyStats DailyStat[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -111,6 +112,20 @@ model Album {
   @@index([status, publishedAt(sort: Desc)])
   @@index([isFeatured, featuredOrder])
   @@index([deleteStatus])
+}
+
+// Running totals per Vietnam day. The migration makes the unique key NULLS NOT
+// DISTINCT and limits `action`, which Prisma cannot describe.
+model DailyStat {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  day     DateTime @db.Date
+  action  String // 'view' | 'zalo' | 'phone' | 'facebook' | 'tiktok'
+  albumId String?
+  count   Int
+
+  album Album? @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@unique([day, action, albumId])
 }
 
 model AlbumCategory {
