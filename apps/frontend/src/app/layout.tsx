@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono, Inter, Montserrat } from 'next/font/google'
+import { Geist, Geist_Mono, Montserrat } from 'next/font/google'
 import localFont from 'next/font/local'
 import './globals.css'
 import { businessProfile, createBusinessEntitySchema } from '@/config/business'
@@ -10,26 +10,24 @@ import { getPublicLocalization, getSiteRequest } from '@/lib/i18n/server'
 import { LocalizationProvider } from '@/lib/i18n/client'
 import LanguageSwitcher from './components/common/LanguageSwitcher'
 
+// Only the header font is preloaded. The others are used on a few pages, which load them when needed.
 const geistSans = Geist({
   variable: '--font-geist-sans',
-  subsets: ['latin']
+  subsets: ['latin'],
+  preload: false
 })
 
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
-  subsets: ['latin']
-})
-
-const inter = Inter({
-  variable: '--font-inter',
   subsets: ['latin'],
-  weight: ['100', '200', '300', '400', '500', '600', '700', '800', '900']
+  preload: false
 })
 
 const kapakana = localFont({
   src: './fonts/Kapakana-VariableFont_wght.ttf',
   variable: '--font-kapakana',
-  display: 'swap'
+  display: 'swap',
+  preload: false
 })
 
 const montserrat = Montserrat({
@@ -139,7 +137,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} data-scroll-behavior="smooth">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${kapakana.variable} ${montserrat.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${kapakana.variable} ${montserrat.variable} antialiased`}
       >
         {admin ? children : (
           <LocalizationProvider locale={locale} messages={messages}>

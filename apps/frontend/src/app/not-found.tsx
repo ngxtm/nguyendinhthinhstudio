@@ -5,9 +5,11 @@ import Image from 'next/image'
 import Link from 'next/link'
 import styles from './not-found.module.css'
 
+// Next.js attaches this file to every route, so preloading here would slow down the whole site.
 const sourceSerif = Source_Serif_4({
   subsets: ['latin', 'vietnamese'],
-  variable: '--font-not-found-serif'
+  variable: '--font-not-found-serif',
+  preload: false
 })
 
 export async function generateMetadata(): Promise<Metadata> {

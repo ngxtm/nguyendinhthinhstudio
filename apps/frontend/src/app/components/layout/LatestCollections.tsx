@@ -57,7 +57,7 @@ export default async function LatestCollections({ albums }: { albums: HomepageCo
                   '(max-width: 767px) calc(100vw - 32px), (max-width: 1200px) 33vw, 370px'
                 )}
                 alt={cover.altText || album.title}
-                loading="lazy"
+                loading={featured ? 'eager' : 'lazy'}
                 decoding="async"
                 draggable={false}
                 className="block !h-auto w-full object-contain"
