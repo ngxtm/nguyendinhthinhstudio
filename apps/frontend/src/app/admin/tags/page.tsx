@@ -309,7 +309,11 @@ export default function TagsPage() {
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
                 />
               </div>
-              <AiGuidanceFields guidance={guidance} otherTags={tags.filter(tag => tag.id !== editingTag?.id)} />
+              <AiGuidanceFields
+                guidance={guidance}
+                name={formData.name}
+                otherTags={tags.filter(tag => tag.id !== editingTag?.id)}
+              />
               <div className="flex justify-end gap-3">
                 <button
                   type="button"
@@ -320,7 +324,7 @@ export default function TagsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || guidance.draft.status === 'writing'}
                   className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   {isSubmitting ? 'Đang lưu...' : editingTag ? 'Cập nhật' : 'Tạo mới'}

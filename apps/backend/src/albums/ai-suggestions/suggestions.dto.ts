@@ -7,9 +7,12 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsNotEmpty,
+  IsString,
   IsUUID,
   Matches,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -33,6 +36,19 @@ export class PreviewSuggestions extends SuggestionTarget {
   @Min(1)
   @Max(10000)
   page = 1;
+}
+
+export class DraftMeaning extends SuggestionTarget {
+  @ApiProperty({ enum: ['tag', 'category'] })
+  @IsIn(['tag', 'category'])
+  kind: 'tag' | 'category';
+
+  // The name in the form, which may not be saved yet.
+  @ApiProperty({ maxLength: 100 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name: string;
 }
 
 export class ScanPage {

@@ -63,7 +63,7 @@ describe('admin album suggestions', () => {
   const db = {
     $transaction: (operation: (client: unknown) => Promise<unknown>) =>
       operation(db),
-    album: { findUnique: jest.fn() },
+    album: { findUnique: jest.fn(), findMany: jest.fn() },
     image: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
     tag: { findUnique: jest.fn(), findMany: jest.fn(), count: countMatching },
@@ -635,6 +635,94 @@ describe('admin album suggestions', () => {
       expect(db.album.findUnique).not.toHaveBeenCalled();
     },
   );
+
+  describe('drafting what a label means', () => {
+    const route = '/albums/admin/ai-suggestions/meaning';
+    const label = { kind: 'tag', name: 'Hoa sen', tagId: tag.id };
+    beforeEach(() => {
+      db.tag.findMany.mockResolvedValue([{ name: 'Hoa mai' }]);
+      db.album.findMany.mockResolvedValue([album]);
+    });
+
+    it('shows Luna the covers and other names, and returns text without saving', async () => {
+      http.mockResolvedValueOnce(luna({ meaning: ' Có hoa sen\nthật ' }));
+      await api
+        .post(route)
+        .send(label)
+        .expect(200)
+        .expect('Cache-Control', 'no-store')
+        .expect({ meaning: 'Có hoa sen thật', covers: 1 });
+      expect(http).toHaveBeenCalledTimes(2);
+      const [url, init] = http.mock.calls[1];
+      expect(url).toBe(lunaUrl);
+      const sent = JSON.parse(requestBody(init)) as {
+        input: { content: { type: string; text?: string }[] }[];
+      };
+      const [text, ...images] = sent.input[0].content;
+      expect(JSON.parse(text.text)).toEqual({
+        kind: 'tag',
+        name: 'Hoa sen',
+        otherLabels: ['Hoa mai'],
+      });
+      expect(images).toHaveLength(1);
+      expect(requestBody(init)).not.toMatch(
+        /Private name|albums\/fixture|thumbs\.example/,
+      );
+    });
+
+    it.each([
+      ['a gateway error', () => new Response(null, { status: 503 })],
+      ['an exhausted quota', () => new Response(null, { status: 429 })],
+      ['an empty answer', () => luna({ meaning: ' ' })],
+      ['a missing answer', () => luna(null)],
+      ['an overlong answer', () => luna({ meaning: 'a'.repeat(501) })],
+    ])('reports %s without asking the scoring backup', async (_, reply) => {
+      http.mockResolvedValueOnce(reply());
+      await api
+        .post(route)
+        .send(label)
+        .expect(503)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'album_ai_unavailable' }),
+        );
+      expect(http).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not claim that no album has the label when its covers fail to load', async () => {
+      http.mockReset().mockRejectedValue(new Error('storage down'));
+      await api.post(route).send(label).expect(503);
+      expect(http).toHaveBeenCalledTimes(1);
+    });
+
+    it('works from the name alone for a new label', async () => {
+      http.mockReset().mockResolvedValueOnce(luna({ meaning: 'Có hoa' }));
+      await api
+        .post(route)
+        .send({ kind: 'category', name: 'Hoa' })
+        .expect(200)
+        .expect({ meaning: 'Có hoa', covers: 0 });
+      expect(db.album.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects bad input, visitors and use while AI is off before calling out', async () => {
+      for (const body of [
+        { kind: 'tag', name: '' },
+        { kind: 'tag', name: 'a'.repeat(101) },
+        { kind: 'album', name: 'Hoa' },
+        { ...label, kind: 'category' },
+        { ...label, tagId: 'x' },
+      ]) {
+        await api.post(route).send(body).expect(400);
+      }
+      await request(server).post(route).send(label).expect(401);
+      role = 'user';
+      await api.post(route).send(label).expect(403);
+      role = 'admin';
+      config.ALBUM_AI_ENABLED = 'false';
+      await api.post(route).send(label).expect(503);
+      expect(http).not.toHaveBeenCalled();
+    });
+  });
 
   it('protects both routes with the application JWT guard', async () => {
     await request(server).get(candidates).query({ tagId: tag.id }).expect(401);

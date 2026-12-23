@@ -16,6 +16,7 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { AlbumSuggestionsService } from './album-suggestions.service';
 import {
+  DraftMeaning,
   ListSuggestionCandidates,
   PreviewSuggestions,
 } from './suggestions.dto';
@@ -36,6 +37,16 @@ export class AlbumSuggestionsController {
   })
   candidates(@Query() query: ListSuggestionCandidates) {
     return this.suggestions.candidates(query);
+  }
+
+  @Post('ai-suggestions/meaning')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Draft what a label means for the AI, without saving it',
+  })
+  draftMeaning(@Body() label: DraftMeaning) {
+    return this.suggestions.draftMeaning(label);
   }
 
   @Post(':id/ai-suggestions')

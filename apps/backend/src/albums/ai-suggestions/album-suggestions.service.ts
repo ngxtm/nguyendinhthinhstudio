@@ -15,17 +15,25 @@ import { readLimited } from './response-body';
 import { ImageUrlService } from '../../images/image-url.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isAlbumCover, publicAlbum } from '../public-album';
-import { albumAiConfig, classifyAlbum, type Question } from './album-ai';
+import {
+  albumAiConfig,
+  classifyAlbum,
+  draftMeaning,
+  type Question,
+} from './album-ai';
 import { countCandidates, eligibleAlbums } from './album-candidates';
 import type {
+  DraftMeaning,
   ListSuggestionCandidates,
   PreviewSuggestions,
+  SuggestionTarget,
 } from './suggestions.dto';
 
 // Clef Flash accepts 64 questions. Keep the same batch if Luna fails.
 const PAGE_SIZE = 32;
 const MAX_ACTIVE_PREVIEWS = 2;
 const PHOTO_SIZE = 640;
+const MEANING_COVERS = 8;
 const selectLabel = {
   id: true,
   name: true,
@@ -102,6 +110,7 @@ function splitGuidance(
 @Injectable()
 export class AlbumSuggestionsService {
   private readonly activeAlbums = new Set<string>();
+  private readonly activeDrafts = new Set<string>();
 
   constructor(
     private readonly db: PrismaService,
@@ -157,25 +166,101 @@ export class AlbumSuggestionsService {
         'Select a single label or a page of suggestions',
       );
     }
+    return this.withAiSlot(this.activeAlbums, albumId, () =>
+      this.evaluateMissingLabels(albumId, target, expected),
+    );
+  }
+
+  // The global throttler exempts admin endpoints. Bound concurrent AI work per process.
+  private async withAiSlot<T>(
+    active: Set<string>,
+    key: string,
+    work: () => Promise<T>,
+  ) {
     if (this.config.get<string>('ALBUM_AI_ENABLED') !== 'true') {
       throw new ServiceUnavailableException({ code: 'album_ai_disabled' });
     }
-    // The global throttler exempts admin endpoints. Bound concurrent AI work per process.
-    if (
-      this.activeAlbums.has(albumId) ||
-      this.activeAlbums.size >= MAX_ACTIVE_PREVIEWS
-    ) {
+    if (active.has(key) || active.size >= MAX_ACTIVE_PREVIEWS) {
       throw new HttpException(
         { code: 'album_ai_busy' },
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    this.activeAlbums.add(albumId);
+    active.add(key);
     try {
-      return await this.evaluateMissingLabels(albumId, target, expected);
+      return await work();
     } finally {
-      this.activeAlbums.delete(albumId);
+      active.delete(key);
     }
+  }
+
+  async draftMeaning({ kind, name, tagId, categoryId }: DraftMeaning) {
+    if (kind === 'tag' ? categoryId : tagId) {
+      throw new BadRequestException('The ID must match the kind of label');
+    }
+    // Do not take a slot from a running scan. Drafts have their own limit.
+    return this.withAiSlot(this.activeDrafts, kind + ':' + name, async () => {
+      const settings = albumAiConfig(this.config);
+      // The form may hold a new name for a saved label.
+      const id = tagId ?? categoryId;
+      const others = {
+        where: { NOT: id ? { id } : { name } },
+        select: { name: true },
+      };
+      const [covers, labels] = await Promise.all([
+        this.labelCovers({ tagId, categoryId }),
+        kind === 'tag'
+          ? this.db.tag.findMany(others)
+          : this.db.category.findMany(others),
+      ]);
+      const meaning = await draftMeaning(
+        settings,
+        { kind, name, otherLabels: labels.map((label) => label.name) },
+        covers,
+      );
+      return { meaning, covers: covers.length };
+    });
+  }
+
+  // Published albums show how the studio really uses a label.
+  private async labelCovers({ tagId, categoryId }: SuggestionTarget) {
+    if (!tagId && !categoryId) return [];
+    const albums = await this.db.album.findMany({
+      where: {
+        ...publicAlbum,
+        ...(tagId
+          ? { tags: { some: { tagId } } }
+          : { categories: { some: { categoryId } } }),
+        coverImage: {
+          is: {
+            uploadStatus: 'completed',
+            r2ObjectKey: { startsWith: 'albums/' },
+          },
+        },
+      },
+      select: {
+        id: true,
+        coverImage: {
+          select: { albumId: true, uploadStatus: true, r2ObjectKey: true },
+        },
+      },
+      // Random IDs mix old and new albums.
+      orderBy: { id: 'asc' },
+      take: MEANING_COVERS,
+    });
+    const covers = await Promise.allSettled(
+      albums
+        .filter(({ id, coverImage }) => isAlbumCover(id, coverImage))
+        .map(({ coverImage }) => this.thumbnail(coverImage.r2ObjectKey)),
+    );
+    const loaded = covers.flatMap((cover) =>
+      cover.status === 'fulfilled' ? [cover.value] : [],
+    );
+    // Otherwise the form would say that no album carries this label.
+    if (covers.length && !loaded.length) {
+      throw new ServiceUnavailableException({ code: 'album_ai_unavailable' });
+    }
+    return loaded;
   }
 
   private async evaluateMissingLabels(
