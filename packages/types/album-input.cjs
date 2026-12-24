@@ -6,6 +6,5 @@ exports.isAlbumDate = function isAlbumDate(value) {
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
-// The importer must reject the same names as the upload endpoint before
-// backfilling any tag or creating the first draft.
+// File names accepted by the upload endpoint.
 exports.uploadFilenamePattern = /^[\p{L}\p{N}](?:[\p{L}\p{N} ._()-]*[\p{L}\p{N})])?$/u;

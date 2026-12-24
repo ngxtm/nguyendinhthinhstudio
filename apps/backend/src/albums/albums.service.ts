@@ -20,8 +20,6 @@ import {
   normalizeAlbumStatus,
 } from './dto/create-album.dto';
 import { UpdateAlbumDto } from './dto/update-album.dto';
-import type { FinalizeImportDto } from './dto/finalize-import.dto';
-import { finalizeImport } from './finalize-import';
 import { preparePublication } from './album-publication';
 import { lockAlbumGallery } from '../prisma/album-locks';
 import { QueryAlbumsDto } from './dto/query-albums.dto';
@@ -562,30 +560,13 @@ export class AlbumsService {
     }
   }
 
-  async findAdminById(id: string, importOwnerId?: string) {
+  async findAdminById(id: string) {
     const album = await this.prisma.album.findUnique({
       where: { id },
       include: adminAlbumInclude,
     });
     if (!album) throw new NotFoundException('Album not found');
-    // A legacy journal may have lost the response for its last upload. Expose
-    // only identifiers for this operator, never storage keys or signed URLs.
-    const importUploads =
-      importOwnerId && album.status === 'draft'
-        ? await this.prisma.imageUpload.findMany({
-            where: {
-              albumId: id,
-              createdByAdminId: importOwnerId,
-              clientRequestId: { not: null },
-              resultDeletedAt: null,
-            },
-            select: { id: true, clientRequestId: true, resultImageId: true },
-          })
-        : undefined;
-    return {
-      ...this.presentAlbum(album, { includeVersion: true }),
-      ...(importUploads && { importUploads }),
-    };
+    return this.presentAlbum(album, { includeVersion: true });
   }
 
   async findAdminBySlug(slug: string) {
@@ -666,16 +647,12 @@ export class AlbumsService {
 
     const {
       tagSlugs,
-      addTags,
       categoryIds,
       classificationVersion: expectedVersion,
       ...albumData
     } = updateAlbumDto;
     const sanitizedAlbumData = this.sanitizeAlbumPayload(albumData);
-    const changingLabels =
-      tagSlugs !== undefined ||
-      addTags !== undefined ||
-      categoryIds !== undefined;
+    const changingLabels = tagSlugs !== undefined || categoryIds !== undefined;
     const { status } = sanitizedAlbumData;
     const changingPublication =
       status === 'published' || status === 'scheduled';
@@ -685,7 +662,6 @@ export class AlbumsService {
             const publishedAt = await preparePublication(tx, id, status);
             const links = await classificationChanges(tx, id, {
               tagSlugs,
-              addTags,
               categoryIds,
               classificationVersion: expectedVersion,
             });
@@ -704,16 +680,6 @@ export class AlbumsService {
     // Album visibility/tags/categories may have changed; invalidate related-album cache.
     this.recommendationService.clearCache();
     return this.presentAlbum(updated, { includeVersion: true });
-  }
-
-  async finalizeImport(id: string, approved: FinalizeImportDto) {
-    const result = await runSerializableWithRetry(() =>
-      this.prisma.$transaction((tx) => finalizeImport(tx, id, approved), {
-        isolationLevel: 'ReadCommitted',
-      }),
-    );
-    this.recommendationService.clearCache();
-    return result;
   }
 
   async bulkDeleteImages(id: string, dto: BulkDeleteImagesDto) {

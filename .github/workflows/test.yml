@@ -36,7 +36,7 @@ jobs:
       - name: Frontend unit tests
         if: ${{ !cancelled() }}
         run: npm test --workspace=frontend
-      - name: Album import and release scripts
+      - name: Release scripts
         if: ${{ !cancelled() }}
         run: node --test "scripts/**/*.test.mjs"
 

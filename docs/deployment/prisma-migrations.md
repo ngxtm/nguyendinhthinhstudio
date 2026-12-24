@@ -35,7 +35,7 @@ and a five-second timeout for acquiring a lock.
 | 4 | `20261220000400_restore_staff_and_site_settings` | Creates missing staff and settings tables or supplements compatible legacy tables. Checks required columns and keys, adds indexes, enables RLS and revokes direct access. |
 | 5 | `20261221000100_album_label_assignment_ids` | Gives every tag and category link a database-generated UUID, including existing rows. Reattaching a label invalidates earlier bulk removal confirmations. |
 | 6 | `20261221000200_album_classification_revision` | Rotates the album revision in the same transaction as tag or category link changes, including removal of the last link. Existing albums retain the original version format until the first change. |
-| 7 | `20261221000300_image_import_alt_receipt` | Records which captions the importer has filled. Existing images start with the flag off. |
+| 7 | `20261221000300_image_import_alt_receipt` | Recorded which captions the album importer filled. The importer has since been removed, so nothing writes this column. |
 
 ### Before deploying
 
@@ -62,23 +62,18 @@ and a five-second timeout for acquiring a lock.
   after the upgrade or a 409 response and verify the label and albums again.
 - The link triggers run with the writer's permissions. A separate runtime
   role that changes links must be able to update the album revision.
-  Drain old importers before the upgrade. The new caption flag cannot
-  reconstruct which captions a previous release filled and an editor cleared.
 
 ### Release order and recovery
 
 1. Pause imports and admin writes. Drain old writers before the category repair
    and keep `ALBUM_AI_ENABLED` and `ALBUM_AI_AUTO_SCAN_ENABLED` off initially.
-2. Deploy the migrations and backend, then the matching admin UI and
-   [album importer](../runbooks/production-album-import.md). Verify migration
+2. Deploy the migrations and backend, then the matching admin UI. Verify migration
    history, authenticated admin reads, public album visibility, direct and
    inherited category counts, and the saved studio prices before resuming.
 3. Refresh open admin tabs. A label replacement must include the
-   `classificationVersion` from the admin album detail. The same applies to
-   additive backfills with `addTags`. HTTP 409 with
+   `classificationVersion` from the admin album detail. HTTP 409 with
    `album_classification_changed` means the client omitted it
-   (`version_required`), used a stale snapshot (`version_mismatch`) or
-   supplied a tag ID and slug that no longer match (`tag_identity_changed`).
+   (`version_required`) or used a stale snapshot (`version_mismatch`).
    Reload labels, review the selection and save again. Metadata-only edits
    can omit the version when they omit both label arrays.
    When deleting a tag or category, fetch its `GET /:id/usage` preview,

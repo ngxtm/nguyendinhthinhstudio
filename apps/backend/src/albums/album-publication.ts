@@ -9,7 +9,7 @@ import { isAlbumCover } from './public-album';
 
 // Upload admission and gallery moves use separate locks. Take both before
 // checking the publication snapshot so neither can change it mid-operation.
-export async function lockAlbumForPublication(
+async function lockAlbumForPublication(
   tx: Prisma.TransactionClient,
   id: string,
 ) {
@@ -18,7 +18,7 @@ export async function lockAlbumForPublication(
   await tx.$executeRaw`SELECT id FROM "Album" WHERE id = ${id} FOR UPDATE`;
 }
 
-export function activeUpload() {
+function activeUpload() {
   return {
     where: {
       OR: [
