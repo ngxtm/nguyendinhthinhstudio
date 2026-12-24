@@ -27,46 +27,12 @@ export function classificationVersion(album: Classification) {
   return hash.digest('hex');
 }
 
-async function verifiedTagAdditions(
-  tx: Prisma.TransactionClient,
-  additions: NonNullable<UpdateAlbumDto['addTags']>,
-  current: Classification,
-) {
-  // A tag may have changed slug while the importer was processing another
-  // album. Hold its identity stable until this transaction commits.
-  const rows = await tx.$queryRaw<{ id: string; slug: string }[]>`
-    SELECT id, slug FROM "Tag"
-    WHERE id IN (${Prisma.join(additions.map(({ id }) => id))})
-    ORDER BY id FOR SHARE
-  `;
-  const slugs = new Map(rows.map(({ id, slug }) => [id, slug]));
-  if (additions.some(({ id, slug }) => slugs.get(id) !== slug)) {
-    throw new ConflictException({
-      code: 'album_classification_changed',
-      reason: 'tag_identity_changed',
-    });
-  }
-  const existing = new Set(current.tags.map(({ tagId }) => tagId));
-  return additions
-    .filter(({ id }) => !existing.has(id))
-    .map(({ id }) => ({ tagId: id }));
-}
-
 export async function classificationChanges(
   tx: Prisma.TransactionClient,
   id: string,
-  {
-    tagSlugs,
-    addTags,
-    categoryIds,
-    classificationVersion: expected,
-  }: UpdateAlbumDto,
+  { tagSlugs, categoryIds, classificationVersion: expected }: UpdateAlbumDto,
 ): Promise<Pick<Prisma.AlbumUpdateInput, 'tags' | 'categories'>> {
-  if (tagSlugs === undefined && !addTags && categoryIds === undefined)
-    return {};
-  if (addTags && tagSlugs !== undefined) {
-    throw new BadRequestException('Cannot add and replace tags together');
-  }
+  if (tagSlugs === undefined && categoryIds === undefined) return {};
   if (tagSlugs === null || categoryIds === null) {
     throw new BadRequestException('Provide an array to replace album labels');
   }
@@ -95,9 +61,6 @@ export async function classificationChanges(
     });
   }
   const changes: Pick<Prisma.AlbumUpdateInput, 'tags' | 'categories'> = {};
-  if (addTags) {
-    changes.tags = { create: await verifiedTagAdditions(tx, addTags, current) };
-  }
   if (tagSlugs !== undefined) {
     const tags = await tx.tag.findMany({
       where: { slug: { in: tagSlugs } },

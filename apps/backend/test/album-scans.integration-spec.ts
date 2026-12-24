@@ -789,347 +789,6 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     throw new Error('Concurrent request did not reach the PostgreSQL lock');
   }
 
-  async function importDraft() {
-    const draft = await album('draft');
-    const added = await db.image.create({
-      data: {
-        albumId: draft.id,
-        filename: 'second.webp',
-        orderIndex: 2,
-        uploadStatus: 'completed',
-        r2ObjectKey: 'albums/' + draft.id + '/second.webp',
-      },
-    });
-    await db.album.update({
-      where: { id: draft.id },
-      data: { coverImageId: null, shootDate: new Date('2026-07-01') },
-    });
-    const { body } = await api
-      .get('/albums/admin/' + draft.id)
-      .expect(200)
-      .then(asJson<AlbumSnapshot>);
-    return {
-      id: draft.id,
-      path: '/albums/' + draft.id + '/finalize-import',
-      approval: {
-        title: draft.title,
-        slug: draft.slug,
-        shootDate: '2026-07-01',
-        classificationVersion: body.classificationVersion,
-        tagSlugs: [],
-        categoryIds: [],
-        coverImageId: added.id,
-        images: [
-          { id: draft.coverImageId, altText: 'First photo' },
-          { id: added.id, altText: 'Second photo' },
-        ],
-      },
-    };
-  }
-
-  it('publishes the approved cover and alt text once, including after a lost HTTP response', async () => {
-    const { id, path, approval } = await importDraft();
-    const send = () => api.patch(path).send(approval);
-    role = 'staff';
-    await send().expect(403);
-    role = 'admin';
-    await api
-      .patch(path)
-      .send({ ...approval, images: [] })
-      .expect(400);
-    await api
-      .patch(path)
-      .send({ ...approval, images: [approval.images[1], approval.images[1]] })
-      .expect(400);
-    const result = await send().expect(200);
-    expect(result.body).toMatchObject({
-      id,
-      status: 'published',
-      coverImageId: approval.coverImageId,
-    });
-    const first = await api
-      .get('/albums/admin/' + id)
-      .expect(200)
-      .then(asJson<AlbumSnapshot & { images: unknown[] }>);
-    expect(first.body.images).toMatchObject(approval.images);
-    expect(first.body.classificationVersion).toBe(
-      approval.classificationVersion,
-    );
-    await send().expect(200);
-    const replay = await api.get('/albums/admin/' + id).expect(200);
-    expect(replay.body).toEqual(first.body);
-    await api
-      .patch(path)
-      .send({ ...approval, title: 'Other' })
-      .expect(409);
-    expect((await api.get('/albums/admin/' + id)).body).toEqual(first.body);
-  });
-
-  it('repairs only explicitly matched blank alt text without republishing a legacy album', async () => {
-    const { id, path, approval } = await importDraft();
-    const publishedAt = new Date('2026-07-02T05:00:00Z');
-    await db.album.update({
-      where: { id },
-      data: {
-        status: 'published',
-        publishedAt,
-        coverImageId: approval.coverImageId,
-      },
-    });
-    const [first, second] = approval.images;
-    await db.image.update({ where: { id: first.id }, data: { altText: '' } });
-    const repair = {
-      ...approval,
-      expectedStatus: 'published',
-      images: [
-        { ...first, expectedBlankAlt: '' },
-        { ...second, expectedBlankAlt: null },
-      ],
-    };
-    type Gallery = { coverImage: { id: string }; images: { id: string }[] };
-    const admin = () =>
-      api
-        .get('/albums/admin/' + id)
-        .expect(200)
-        .then(asJson<Gallery>);
-    const before = await admin();
-    await api.patch(path).send(approval).expect(409);
-    const send = () => api.patch(path).send(repair);
-    await send().expect(200);
-    const after = await admin();
-    expect(after.body).toMatchObject({
-      publishedAt: publishedAt.toISOString(),
-      status: 'published',
-      images: approval.images,
-    });
-    expect(after.body).toEqual({
-      ...before.body,
-      coverImage: { ...before.body.coverImage, altText: second.altText },
-      images: before.body.images.map((image, index) => ({
-        ...image,
-        altText: approval.images[index].altText,
-      })),
-    });
-    await send().expect(200);
-    expect((await admin()).body).toEqual(after.body);
-  });
-
-  it.each(['', ' ', null])(
-    'keeps a later editor deletion when a lost published repair retries the same blank (%p)',
-    async (blank) => {
-      const { id, path, approval } = await importDraft();
-      const [first, second] = approval.images;
-      await db.album.update({
-        where: { id },
-        data: {
-          status: 'published',
-          publishedAt: new Date(),
-          coverImageId: approval.coverImageId,
-        },
-      });
-      await db.image.update({
-        where: { id: first.id },
-        data: { altText: blank },
-      });
-      const retry = () =>
-        api.patch(path).send({
-          ...approval,
-          expectedStatus: 'published',
-          images: [
-            { ...first, expectedBlankAlt: blank },
-            { ...second, expectedBlankAlt: null },
-          ],
-        });
-      await retry().expect(200);
-      await retry().expect(200);
-      await api
-        .patch('/images/' + first.id)
-        .send({ altText: blank })
-        .expect(200);
-      const read = () => api.get('/albums/admin/' + id).expect(200);
-      const edited = await read();
-      expect(edited.body).toMatchObject({
-        images: [{ id: first.id, altText: blank }, second],
-      });
-      await retry()
-        .expect(409)
-        .expect(({ body }) =>
-          expect(body).toMatchObject({ code: 'album_import_content_changed' }),
-        );
-      expect((await read()).body).toEqual(edited.body);
-    },
-  );
-
-  it('does not refill another caption cleared during draft alt recovery', async () => {
-    const { id, path, approval } = await importDraft();
-    const [first, second] = approval.images;
-    await db.image.update({ where: { id: first.id }, data: { altText: '' } });
-    await db.image.update({
-      where: { id: second.id },
-      data: { altText: second.altText },
-    });
-    const repair = {
-      ...approval,
-      expectedStatus: 'draft',
-      images: [{ ...first, expectedBlankAlt: '' }, second],
-    };
-    const admin = () => api.get('/albums/admin/' + id).expect(200);
-    expect((await admin()).body).toMatchObject({
-      images: [{ altText: '' }, second],
-    });
-    await db.image.update({
-      where: { id: second.id },
-      data: { altText: null },
-    });
-    const edited = await admin();
-    await api.patch(path).send(repair).expect(409);
-    expect((await admin()).body).toEqual(edited.body);
-
-    // A newly uploaded image is explicitly observed without a caption.
-    await api
-      .patch(path)
-      .send({
-        ...repair,
-        images: [repair.images[0], { ...second, expectedBlankAlt: null }],
-      })
-      .expect(200);
-    expect((await admin()).body).toMatchObject({
-      status: 'published',
-      images: approval.images,
-    });
-  });
-
-  it('rejects stale legacy repairs before changing any image or publishing a draft', async () => {
-    const { id, path, approval } = await importDraft();
-    const [first, second] = approval.images;
-    await db.image.update({ where: { id: first.id }, data: { altText: ' ' } });
-    await db.image.update({
-      where: { id: second.id },
-      data: { altText: 'Edited' },
-    });
-    const repair = (expectedStatus: string, expectedBlankAlt: string | null) =>
-      api.patch(path).send({
-        ...approval,
-        expectedStatus,
-        images: [
-          { ...first, expectedBlankAlt: ' ' },
-          { ...second, expectedBlankAlt },
-        ],
-      });
-    const admin = () => api.get('/albums/admin/' + id).expect(200);
-    const before = await admin();
-    await repair('draft', 'Edited').expect(400);
-    await repair('draft', '').expect(409);
-    expect((await admin()).body).toEqual(before.body);
-    await db.image.update({ where: { id: second.id }, data: { altText: '' } });
-    await repair('published', '').expect(409);
-    await repair('draft', null).expect(409);
-    await repair('draft', '').expect(200);
-    expect((await admin()).body).toMatchObject({
-      status: 'published',
-      images: approval.images,
-    });
-    await repair('draft', '').expect(200);
-  });
-
-  it.each([
-    'labels',
-    'extra image',
-    'moved image',
-    'cover',
-    'metadata',
-    'alt text',
-    'deleting',
-    'scheduled',
-    'upload',
-  ])(
-    'leaves every field untouched if the approved draft changes before finalization (%s)',
-    async (change) => {
-      const { id, path, approval } = await importDraft();
-      const where = { id };
-      const imageId = approval.images[1].id;
-      switch (change) {
-        case 'labels':
-          await db.album.update({
-            where,
-            data: {
-              tags: {
-                create: {
-                  tag: { create: { name: 'Added', slug: 'added' } },
-                },
-              },
-            },
-          });
-          break;
-        case 'extra image':
-          await db.image.create({
-            data: {
-              albumId: id,
-              filename: 'late.webp',
-              uploadStatus: 'completed',
-              r2ObjectKey: 'albums/' + id + '/late.webp',
-            },
-          });
-          break;
-        case 'moved image':
-          await db.image.update({
-            where: { id: imageId },
-            data: { albumId: (await album()).id },
-          });
-          break;
-        case 'cover':
-          await db.album.update({
-            where,
-            data: { coverImageId: approval.images[0].id },
-          });
-          break;
-        case 'metadata':
-          await db.album.update({ where, data: { title: 'Edited' } });
-          break;
-        case 'alt text':
-          await db.image.update({
-            where: { id: imageId },
-            data: { altText: 'Edited' },
-          });
-          break;
-        case 'deleting':
-          await db.album.update({ where, data: { deleteStatus: 'deleting' } });
-          break;
-        case 'scheduled':
-          await db.album.update({ where, data: { status: 'scheduled' } });
-          break;
-        case 'upload':
-          await db.imageUpload.create({
-            data: {
-              albumId: id,
-              filename: 'pending.webp',
-              contentType: 'image/webp',
-              fileSize: 10,
-              uploadObjectKey: randomUUID(),
-              finalObjectKey: randomUUID(),
-              expiresAt: new Date(Date.now() + 60000),
-            },
-          });
-          break;
-      }
-      const admin = () => api.get('/albums/admin/' + id).expect(200);
-      const before = await admin();
-      const result = await api
-        .patch(path)
-        .send(approval)
-        .expect(409)
-        .then(asJson<{ code: string }>);
-      expect(result.body.code).toMatch(/^album_/);
-      expect((await admin()).body).toEqual(before.body);
-      if (change === 'moved image') {
-        const moved = await db.image.findUniqueOrThrow({
-          where: { id: imageId },
-        });
-        expect(moved.altText).toBeNull();
-      }
-    },
-  );
-
   function admitDraftUpload(albumId: string) {
     return app
       .get(ImagesService)
@@ -1152,27 +811,25 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       );
   }
 
-  it.each(['import', 'publish', 'with labels'])(
+  it.each(['publish', 'with labels'])(
     'refuses upload admission if %s publishes the draft while presign waits',
     async (operation) => {
-      const { id, path, approval } = await importDraft();
-      if (operation !== 'import') {
-        await db.album.update({
-          where: { id },
-          data: { coverImageId: approval.coverImageId },
-        });
-      }
+      const { id } = await album('draft');
+      const { body: draft } = await api
+        .get('/albums/admin/' + id)
+        .expect(200)
+        .then(asJson<AlbumSnapshot>);
       const publish = () =>
-        (operation === 'import'
-          ? api.patch(path).send(approval)
-          : api.patch('/albums/' + id).send({
-              status: 'published',
-              ...(operation === 'with labels' && {
-                tagSlugs: [],
-                classificationVersion: approval.classificationVersion,
-              }),
-            })
-        ).then((r) => r.status);
+        api
+          .patch('/albums/' + id)
+          .send({
+            status: 'published',
+            ...(operation === 'with labels' && {
+              tagSlugs: [],
+              classificationVersion: draft.classificationVersion,
+            }),
+          })
+          .then((r) => r.status);
       let publication: Promise<number>;
       let admission: Promise<string>;
       await db.$transaction(async (tx) => {
@@ -1190,33 +847,30 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     },
   );
 
-  it.each(['import', 'publish', 'with labels'])(
+  it.each(['publish', 'with labels'])(
     'blocks %s if an upload was admitted while waiting to publish',
     async (operation) => {
-      const { id, path, approval } = await importDraft();
-      if (operation !== 'import') {
-        await db.album.update({
-          where: { id },
-          data: { coverImageId: approval.coverImageId },
-        });
-      }
+      const { id } = await album('draft');
+      const { body: draft } = await api
+        .get('/albums/admin/' + id)
+        .expect(200)
+        .then(asJson<AlbumSnapshot>);
       let publication: Promise<number>;
       let admission: Promise<string>;
       await db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'image-upload-album:' + id}, 0))`;
         admission = admitDraftUpload(id);
         await waitForBlocked(tx, 1);
-        publication = (
-          operation === 'import'
-            ? api.patch(path).send(approval)
-            : api.patch('/albums/' + id).send({
-                status: 'published',
-                ...(operation === 'with labels' && {
-                  tagSlugs: [],
-                  classificationVersion: approval.classificationVersion,
-                }),
-              })
-        ).then((r) => r.status);
+        publication = api
+          .patch('/albums/' + id)
+          .send({
+            status: 'published',
+            ...(operation === 'with labels' && {
+              tagSlugs: [],
+              classificationVersion: draft.classificationVersion,
+            }),
+          })
+          .then((r) => r.status);
         await waitForBlocked(tx, 2);
       });
       expect(await Promise.all([admission, publication])).toEqual([
@@ -1317,48 +971,6 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     expect(await db.image.count({ where: { albumId: a.id } })).toBe(1);
   });
 
-  it('exposes only the requesting admin’s import receipts on explicit draft inspection', async () => {
-    const draft = await album('draft');
-    const createReceipt = (createdByAdminId: string) =>
-      db.imageUpload.create({
-        data: {
-          albumId: draft.id,
-          createdByAdminId,
-          clientRequestId: randomUUID(),
-          resultImageId: draft.coverImageId,
-          status: 'consumed',
-          filename: 'fixture.webp',
-          contentType: 'image/webp',
-          fileSize: 42,
-          uploadObjectKey: randomUUID(),
-          finalObjectKey: randomUUID(),
-          expiresAt: new Date(Date.now() + 60000),
-        },
-      });
-    const own = await createReceipt(actor);
-    await createReceipt(randomUUID());
-    const path = '/albums/admin/' + draft.id;
-    const normal = await api
-      .get(path)
-      .expect(200)
-      .then(asJson<AlbumSnapshot>);
-    expect(normal.body).not.toHaveProperty('importUploads');
-    const inspect = () => api.get(path).query({ importUploads: 'true' });
-    role = 'staff';
-    await inspect().expect(403);
-    role = 'admin';
-    const { body } = await inspect()
-      .expect(200)
-      .then(asJson<{ importUploads: unknown[] }>);
-    expect(body.importUploads).toEqual([
-      {
-        id: own.id,
-        clientRequestId: own.clientRequestId,
-        resultImageId: draft.coverImageId,
-      },
-    ]);
-  });
-
   it('keeps a draft private while an admitted upload can still complete', async () => {
     const a = await album('draft');
     const upload = await db.imageUpload.create({
@@ -1393,9 +1005,13 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     '2026-07-01T00:00:00Z',
     ' 2026-07-01 ',
   ])(
-    'rejects invalid shoot date %s on create, edit and import without rolling the day',
+    'rejects invalid shoot date %s on create and edit without rolling the day',
     async (shootDate) => {
-      const { id, path, approval } = await importDraft();
+      const { id } = await album('draft');
+      await db.album.update({
+        where: { id },
+        data: { shootDate: new Date('2026-07-01') },
+      });
       await api
         .post('/albums')
         .send({ title: 'Test date', shootDate })
@@ -1403,10 +1019,6 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       await api
         .patch('/albums/' + id)
         .send({ shootDate })
-        .expect(400);
-      await api
-        .patch(path)
-        .send({ ...approval, shootDate })
         .expect(400);
       const read = await api.get('/albums/admin/' + id).expect(200);
       expect(read.body).toMatchObject({
@@ -1416,7 +1028,7 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     },
   );
 
-  it('stores a valid leap day in UTC while accepting blank shoot dates only on optional fields', async () => {
+  it('stores a valid leap day in UTC while accepting blank shoot dates', async () => {
     const result = await api
       .post('/albums')
       .send({ title: 'Leap year', shootDate: '2000-02-29' })
@@ -1424,17 +1036,12 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     expect(result.body).toMatchObject({
       shootDate: '2000-02-29T00:00:00.000Z',
     });
-    const { path, approval } = await importDraft();
     for (const [index, shootDate] of [null, '', '   ', undefined].entries()) {
       const created = await api
         .post('/albums')
         .send({ title: 'Optional ' + index, shootDate })
         .expect(201);
       expect(created.body).toMatchObject({ shootDate: null });
-      await api
-        .patch(path)
-        .send({ ...approval, shootDate })
-        .expect(400);
     }
   });
 
@@ -1782,92 +1389,6 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       expect((await usageOf(path)).albumCount).toBe(0);
     },
   );
-
-  it('binds backfill additions to the approved tag IDs and keeps existing links', async () => {
-    const a = await album();
-    const create = async (name: string, slug: string) =>
-      api
-        .post('/tags')
-        .send({ name, slug })
-        .expect(201)
-        .then(({ body }: Json<CreatedLabel>) => body.id);
-    const keep = await create('Studio', 'studio');
-    const planned = await create('Light', 'light');
-    const current = async () =>
-      api
-        .get('/albums/admin/' + a.id)
-        .expect(200)
-        .then(({ body }: Json<AlbumSnapshot>) => body);
-    const patch = (body: object) => api.patch('/albums/' + a.id).send(body);
-    await patch({
-      classificationVersion: (await current()).classificationVersion,
-      tagSlugs: ['studio'],
-    }).expect(200);
-    const before = await usageOf('/tags/' + keep);
-    const { classificationVersion } = await current();
-    const addition = { id: planned, slug: 'light' };
-    const apply = (addTags: object[]) =>
-      patch({ classificationVersion, addTags });
-    await api
-      .patch('/tags/' + planned)
-      .send({ slug: 'moonlight' })
-      .expect(200);
-    const replacement = await create('Other', 'light');
-    await apply([addition]).expect(409);
-    expect((await current()).classificationVersion).toBe(classificationVersion);
-    expect((await usageOf('/tags/' + replacement)).albumCount).toBe(0);
-    expect((await usageOf('/tags/' + planned)).albumCount).toBe(0);
-
-    const approved = { id: replacement, slug: 'light' };
-    await apply([approved, addition]).expect(400);
-    await apply([approved, approved]).expect(400);
-    await apply([{ slug: 'light' }]).expect(400);
-    await patch({
-      classificationVersion,
-      addTags: [approved],
-      tagSlugs: [],
-    }).expect(400);
-    await patch({ addTags: [approved] }).expect(409);
-    await apply([approved]).expect(200);
-    expect(await usageOf('/tags/' + keep)).toEqual(before);
-    expect((await usageOf('/tags/' + replacement)).albumCount).toBe(1);
-  });
-
-  it('rechecks the tag ID when the slug changes during the backfill write', async () => {
-    const a = await album();
-    const tag = await db.tag.create({ data: { name: 'Light', slug: 'light' } });
-    const { body } = await api
-      .get('/albums/admin/' + a.id)
-      .expect(200)
-      .then(asJson<AlbumSnapshot>);
-    let pending: Promise<request.Response>;
-    await db.$transaction(async (tx) => {
-      await tx.tag.update({
-        where: { id: tag.id },
-        data: { slug: 'moonlight' },
-      });
-      await tx.tag.create({ data: { name: 'Replacement', slug: tag.slug } });
-      pending = api
-        .patch('/albums/' + a.id)
-        .send({
-          classificationVersion: body.classificationVersion,
-          addTags: [{ id: tag.id, slug: tag.slug }],
-        })
-        .then((response) => response);
-      await waitForBlocked(tx, 1);
-    });
-    expect(await pending).toMatchObject({
-      status: 409,
-      body: {
-        code: 'album_classification_changed',
-        reason: 'tag_identity_changed',
-      },
-    });
-    await api
-      .get('/albums/admin/' + a.id)
-      .expect(200)
-      .expect(({ body }) => expect(body).toMatchObject({ tags: [] }));
-  });
 
   it('rejects a lost backfill replay after the editor returns to an empty album', async () => {
     const a = await album();

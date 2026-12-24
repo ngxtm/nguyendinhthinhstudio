@@ -11,14 +11,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ApiTags, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { BulkDeleteImagesDto } from '../images/dto/bulk-delete-images.dto';
 import { MoveImagesDto } from '../images/dto/move-images.dto';
 import { AlbumsService } from './albums.service';
 import { RecommendationService } from './recommendation.service';
 import { CreateAlbumDto } from './dto/create-album.dto';
 import { UpdateAlbumDto } from './dto/update-album.dto';
-import { FinalizeImportDto } from './dto/finalize-import.dto';
 import { QueryAlbumsDto } from './dto/query-albums.dto';
 import { QueryGalleryFiltersDto } from './dto/query-gallery-filters.dto';
 import { SetCoverDto } from './dto/set-cover.dto';
@@ -26,10 +25,6 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import {
-  GetUser,
-  type CurrentUser,
-} from '../auth/decorators/current-user.decorator';
 import { PublicLocalePipe } from '../content-translations/content-locale';
 import type { PublicLocale } from '@ndt/types';
 
@@ -90,16 +85,8 @@ export class AlbumsController {
   @Get('admin/:id')
   @Roles('admin')
   @Header('Cache-Control', 'no-store')
-  @ApiQuery({ name: 'importUploads', required: false, type: Boolean })
-  findAdminById(
-    @Param('id') id: string,
-    @Query('importUploads') importUploads: string,
-    @GetUser() user: CurrentUser,
-  ) {
-    return this.albumsService.findAdminById(
-      id,
-      importUploads === 'true' ? user.userId : undefined,
-    );
+  findAdminById(@Param('id') id: string) {
+    return this.albumsService.findAdminById(id);
   }
 
   @Get('admin/slug/:slug')
@@ -206,19 +193,6 @@ export class AlbumsController {
   })
   moveImages(@Param('id') id: string, @Body() dto: MoveImagesDto) {
     return this.albumsService.moveImages(id, dto);
-  }
-
-  @Patch(':id/finalize-import')
-  @Roles('admin')
-  @ApiOperation({
-    summary: 'Publish an exact approved import or confirm an identical replay',
-  })
-  @ApiResponse({
-    status: 409,
-    description: 'The album no longer matches the approved import',
-  })
-  finalizeImport(@Param('id') id: string, @Body() approval: FinalizeImportDto) {
-    return this.albumsService.finalizeImport(id, approval);
   }
 
   @Patch(':id/publish')
