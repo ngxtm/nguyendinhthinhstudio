@@ -1,11 +1,17 @@
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
 import { ROLES_KEY } from '../auth/decorators/roles.decorator';
+import { visitorKey } from './visitor-ip';
 
 @Injectable()
 export class ApiThrottlerGuard extends ThrottlerGuard {
+  protected override getTracker(req: Request): Promise<string> {
+    return Promise.resolve(visitorKey(req.ip, req.headers['cf-connecting-ip']));
+  }
+
   protected override async shouldSkip(
     context: ExecutionContext,
   ): Promise<boolean> {
