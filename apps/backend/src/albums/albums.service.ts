@@ -49,6 +49,7 @@ import {
   classificationVersion,
   classificationChanges,
 } from './album-classification';
+import { addDailyStat } from '../stats/daily-stat';
 import { localizePublicAlbums } from '../content-translations/public-content';
 import type { PublicLocale } from '@ndt/types';
 import { isAlbumDate } from '@ndt/types/album-input.cjs';
@@ -546,6 +547,18 @@ export class AlbumsService {
     if (result.count === 0) {
       // Album missing, draft, or soft-deleted: no-op. Don't leak existence.
       return;
+    }
+
+    // The total above is already saved; the daily figure must not fail the view.
+    try {
+      await addDailyStat(this.prisma, 'view', slug);
+    } catch (error) {
+      // Only the code: messages can quote values from the request.
+      const code =
+        error instanceof Prisma.PrismaClientKnownRequestError
+          ? error.code
+          : 'unknown';
+      this.logger.warn(`Daily view count not recorded (${code})`);
     }
   }
 

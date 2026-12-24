@@ -26,7 +26,8 @@ const adminSourcePaths = [
   '../src/app/admin/components/ImageUploadProgress.tsx',
   '../src/app/admin/components/ImageUploadZone.tsx',
   '../src/app/admin/components/MoveImagesDialog.tsx',
-  '../src/app/admin/components/SearchableCombobox.tsx'
+  '../src/app/admin/components/SearchableCombobox.tsx',
+  '../src/app/admin/components/ContactStatsPanel.tsx'
 ]
 
 const source = adminSourcePaths

@@ -3,6 +3,7 @@ import { AlbumsController } from '../albums/albums.controller';
 import { ImagesController } from '../images/images.controller';
 import { CategoriesController } from '../categories/categories.controller';
 import { TagsController } from '../tags/tags.controller';
+import { StatsController } from '../stats/stats.controller';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { IS_PUBLIC_KEY } from './decorators/public.decorator';
@@ -46,6 +47,11 @@ const contracts: Array<{
     controller: TagsController,
     public: ['findAll', 'findOne', 'findAlbumsByTag'],
     admin: ['create', 'update', 'remove', 'checkUsage', 'bulkRemoveFromAlbums'],
+  },
+  {
+    controller: StatsController,
+    public: ['recordClick'],
+    admin: ['getContactReport'],
   },
 ];
 

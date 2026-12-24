@@ -10,6 +10,7 @@ import { Plus, FolderOpen, Image, Eye, Tag, Folder, TrendingUp } from 'lucide-re
 import { listAlbums, getAlbumDashboardStats, type Album, type AlbumDashboardStats } from '@/lib/api/albums'
 import { formatFullCount } from '@/lib/format'
 import { useAbortableEffect } from './hooks'
+import ContactStatsPanel from './components/ContactStatsPanel'
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState<AlbumDashboardStats>({
@@ -106,6 +107,8 @@ export default function AdminDashboard() {
           color="orange"
         />
       </div>
+
+      <ContactStatsPanel />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Quick Actions */}

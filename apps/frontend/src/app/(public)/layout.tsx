@@ -6,6 +6,7 @@
 import Footer from '../components/common/Footer'
 import Header from '../components/layout/Header'
 import IntroLoader from '../components/common/IntroLoader'
+import ContactClicks from '../components/common/ContactClicks'
 import { ReactNode } from 'react'
 import { getPublicCategoryNavigation } from '@/lib/server/public-categories'
 import { buildPublicNavigation } from '@/lib/public-navigation'
@@ -21,6 +22,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
   return (
     <>
       <IntroLoader />
+      <ContactClicks />
       <Header logoText={STUDIO_NAME} showMobileMenu={true} showSocialLinks={true} navigationItems={navigationItems} />
 
       {/* Main content with padding for fixed header */}
