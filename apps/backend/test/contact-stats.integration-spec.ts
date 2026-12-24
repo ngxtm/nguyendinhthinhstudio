@@ -84,7 +84,9 @@ describe('contact click statistics (disposable PostgreSQL)', () => {
         transformOptions: { enableImplicitConversion: true },
       }),
     );
-    await created.init();
+    // Left to itself, supertest closes the server after the first of several
+    // simultaneous requests and resets the others.
+    await created.listen(0, '127.0.0.1');
     return created;
   }
 
