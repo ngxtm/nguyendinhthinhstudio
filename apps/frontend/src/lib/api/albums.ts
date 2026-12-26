@@ -89,6 +89,8 @@ export interface QueryAlbumsParams {
   status?: string
   category?: string
   tag?: string
+  /** Admin list only. */
+  untagged?: true
   isFeatured?: boolean
   limit?: number
   page?: number
