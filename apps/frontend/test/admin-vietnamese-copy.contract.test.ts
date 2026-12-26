@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 const adminSourcePaths = [
   '../src/app/admin/AdminShell.tsx',
@@ -14,7 +14,6 @@ const adminSourcePaths = [
   '../src/app/admin/categories/page.tsx',
   '../src/app/admin/tags/page.tsx',
   '../src/app/admin/tags/TagTreeView.tsx',
-  '../src/app/admin/library/page.tsx',
   '../src/app/admin/staff/page.tsx',
   '../src/app/admin/components/AlbumImageTile.tsx',
   '../src/app/admin/components/CategoryCombobox.tsx',
@@ -68,6 +67,18 @@ test('admin UI exposes Vietnamese navigation, statuses, and actions', () => {
   ]) {
     assert.match(source, new RegExp(text))
   }
+})
+
+test('the admin menu links only to pages that exist, without the unused studio settings', () => {
+  const shell = readFileSync(new URL('../src/app/admin/AdminShell.tsx', import.meta.url), 'utf8')
+  const links = [...shell.matchAll(/href: '([^']+)'/g)].map(match => match[1])
+  const hasPage = (link: string) => existsSync(new URL('../src/app' + link + '/page.tsx', import.meta.url))
+  assert.ok(links.includes('/admin/albums'))
+  assert.deepEqual(
+    links.filter(link => !hasPage(link)),
+    []
+  )
+  assert.equal(hasPage('/admin/library'), false)
 })
 
 test('admin UI does not expose mixed-language operational copy', () => {
