@@ -4,6 +4,9 @@ export type AdminAlbumListContext = {
   page: number
   filter: AlbumFilter
   search: string
+  category?: string
+  tag?: string
+  untagged?: true
 }
 
 type SearchParamsLike = {
@@ -16,11 +19,17 @@ export function parseAdminAlbumListContext(searchParams: SearchParamsLike): Admi
   const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
   const status = searchParams.get('status')
   const filter: AlbumFilter = status === 'published' || status === 'draft' ? status : 'all'
+  const category = searchParams.get('category')
+  const tag = searchParams.get('tag')
+  const untagged = searchParams.get('untagged') === 'true'
 
   return {
     page,
     filter,
-    search: searchParams.get('search') ?? ''
+    search: searchParams.get('search') ?? '',
+    ...(category && { category }),
+    // An album cannot have a tag and have none.
+    ...(untagged ? { untagged } : tag && { tag })
   }
 }
 
@@ -39,6 +48,10 @@ export function serializeAdminAlbumListContext(context: AdminAlbumListContext): 
   if (search) {
     searchParams.set('search', search)
   }
+
+  if (context.category) searchParams.set('category', context.category)
+  if (context.tag) searchParams.set('tag', context.tag)
+  if (context.untagged) searchParams.set('untagged', 'true')
 
   return searchParams.toString()
 }

@@ -6,6 +6,7 @@ import {
   Min,
   Max,
   IsEnum,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -40,6 +41,16 @@ export class QueryAlbumsDto extends LocalizableQuery {
   @IsString()
   @IsOptional()
   tag?: string;
+
+  @ApiProperty({
+    example: 'true',
+    description: 'Only albums without any tag. The public list ignores this.',
+    enum: ['true'],
+    required: false,
+  })
+  @IsIn(['true'])
+  @IsOptional()
+  untagged?: 'true';
 
   @ApiProperty({
     example: 'wedding',

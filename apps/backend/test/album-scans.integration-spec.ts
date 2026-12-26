@@ -456,6 +456,43 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       ).toEqual(['Hồng Cute', 'Nắng']);
     });
 
+    it('finds untagged albums for the admin and ignores that filter for visitors', async () => {
+      const family = await category('family');
+      const baby = await category('baby', family.id);
+      const draft = { title: 'Trống nháp', categoryIds: [baby.id] };
+      await api.post('/albums').send(draft).expect(201);
+      const { id } = await album();
+      await db.album.update({ where: { id }, data: { title: 'Trống' } });
+
+      const admin = async (query: string) => {
+        const { body } = await api
+          .get('/albums/admin?' + query)
+          .expect(200)
+          .then(
+            asJson<{
+              data: { title: string }[];
+              pagination: { total: number };
+            }>,
+          );
+        expect(body.pagination.total).toBe(body.data.length);
+        return body.data.map(({ title }) => title).sort();
+      };
+      expect(await admin('untagged=true')).toEqual(['Trống', 'Trống nháp']);
+      expect(await admin('untagged=true&status=draft')).toEqual(['Trống nháp']);
+      // The parent category also covers albums filed under its children.
+      expect(
+        await admin('untagged=true&search=tr%E1%BB%91ng&category=family'),
+      ).toEqual(['Trống nháp']);
+      expect(await admin('untagged=true&category=wedding')).toEqual([]);
+      expect(await admin('tag=de-thuong&category=wedding')).toEqual([
+        'Hồng Cute',
+        'Hồng nháp',
+      ]);
+      await api.get('/albums/admin?untagged=maybe').expect(400);
+
+      expect(await listed('untagged=true')).toEqual(await listed(''));
+    });
+
     it('refuses oversized filters from visitors but not from the admin list', async () => {
       const long = 'search=' + 'x'.repeat(101);
       for (const path of ['/albums?', '/albums/filters?']) {

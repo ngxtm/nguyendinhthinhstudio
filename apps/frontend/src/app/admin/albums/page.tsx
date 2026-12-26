@@ -11,7 +11,18 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import Link from 'next/link'
 import { Plus, Edit, Trash2, Eye, Star, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { listAlbums, deleteAlbum, toggleFeatured, type Album, type PaginatedResponse } from '@/lib/api'
+import {
+  listAlbums,
+  deleteAlbum,
+  toggleFeatured,
+  getCategories,
+  getTags,
+  normalizeAlbumTags,
+  type Album,
+  type Category,
+  type PaginatedResponse,
+  type Tag
+} from '@/lib/api'
 import { formatFullCount } from '@/lib/format'
 import { useAbortableEffect, useDebouncedValue } from '../hooks'
 import {
@@ -25,12 +36,11 @@ import {
 export default function AlbumsPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const initialContext = parseAdminAlbumListContext(searchParams)
+  const [listContext, setListContext] = useState(() => parseAdminAlbumListContext(searchParams))
+  const { page, filter, search: searchTerm, category, tag, untagged } = listContext
   const [albums, setAlbums] = useState<Album[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<AlbumFilter>(initialContext.filter)
-  const [searchTerm, setSearchTerm] = useState(initialContext.search)
-  const [page, setPage] = useState(initialContext.page)
+  const [labels, setLabels] = useState<FilterLabels>({ categories: [], tags: [] })
   const [pagination, setPagination] = useState<PaginatedResponse<Album>['pagination']>({
     hasMore: false,
     nextCursor: null,
@@ -53,6 +63,9 @@ export default function AlbumsPage() {
               status: filter === 'all' ? undefined : filter,
               limit: 24,
               page: page,
+              category,
+              tag,
+              untagged,
               search: trimmedSearch ? trimmedSearch : undefined
             },
             { signal, admin: true }
@@ -84,32 +97,34 @@ export default function AlbumsPage() {
 
       loadAlbums()
     },
-    [filter, trimmedSearch, page]
+    [filter, trimmedSearch, page, category, tag, untagged]
   )
 
-  const isSearching = trimmedSearch.length > 0
+  useAbortableEffect(signal => {
+    Promise.all([getCategories(true), getTags(true)])
+      .then(([categories, tags]) => {
+        if (!signal.aborted) setLabels({ categories, tags })
+      })
+      .catch(error => {
+        if (signal.aborted) return
+        console.error('Failed to load filter labels:', error)
+        toast.error('Không thể tải danh mục và thẻ để lọc')
+      })
+  }, [])
+
+  const hasFilter = Boolean(filter !== 'all' || trimmedSearch || category || tag || untagged)
   const [deleteCandidate, setDeleteCandidate] = useState<Album | null>(null)
   const [isDeletePending, setIsDeletePending] = useState(false)
 
-  const updateListContext = (context: AdminAlbumListContext) => {
-    router.replace(getAdminAlbumListHref(context), { scroll: false })
+  // Every change except turning the page starts again at page 1.
+  const changeList = (change: Partial<AdminAlbumListContext>) => {
+    const next = { ...listContext, page: 1, ...change }
+    setListContext(next)
+    router.replace(getAdminAlbumListHref(next), { scroll: false })
   }
 
-  const handleFilterChange = (nextFilter: AlbumFilter) => {
-    setFilter(nextFilter)
-    setPage(1)
-    updateListContext({ page: 1, filter: nextFilter, search: searchTerm })
-  }
-
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value)
-    setPage(1)
-    updateListContext({ page: 1, filter, search: value })
-  }
-
-  const handlePageChange = (nextPage: number) => {
-    setPage(nextPage)
-    updateListContext({ page: nextPage, filter, search: searchTerm })
+  const clearFilters = () => {
+    changeList({ filter: 'all', search: '', category: undefined, tag: undefined, untagged: undefined })
   }
 
   const requestDelete = (album: Album) => {
@@ -146,21 +161,17 @@ export default function AlbumsPage() {
   return (
     <div>
       <AlbumsHeader />
-      <AlbumsToolbar
-        filter={filter}
-        onFilterChange={handleFilterChange}
-        search={searchTerm}
-        onSearchChange={handleSearchChange}
-      />
+      <AlbumsToolbar context={listContext} labels={labels} onChange={changeList} />
       <AlbumsContent
         albums={albums}
         loading={loading}
         onToggleFeatured={handleToggleFeatured}
         onDelete={requestDelete}
-        isSearching={isSearching}
+        hasFilter={hasFilter}
+        onClearFilters={clearFilters}
         pagination={pagination}
-        onPageChange={handlePageChange}
-        listContext={{ page, filter, search: searchTerm }}
+        onPageChange={nextPage => changeList({ page: nextPage })}
+        listContext={listContext}
       />
       <ConfirmDialog
         open={deleteCandidate !== null}
@@ -205,16 +216,16 @@ function AlbumsHeader() {
   )
 }
 
+type FilterLabels = { categories: Category[]; tags: Tag[] }
+
 function AlbumsToolbar({
-  filter,
-  onFilterChange,
-  search,
-  onSearchChange
+  context,
+  labels,
+  onChange
 }: {
-  filter: AlbumFilter
-  onFilterChange: (filter: AlbumFilter) => void
-  search: string
-  onSearchChange: (value: string) => void
+  context: AdminAlbumListContext
+  labels: FilterLabels
+  onChange: (change: Partial<AdminAlbumListContext>) => void
 }) {
   const filters = useMemo(
     () => [
@@ -226,28 +237,83 @@ function AlbumsToolbar({
   )
 
   return (
-    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-      <div className="flex flex-wrap gap-2">
-        {filters.map(item => (
-          <FilterPill
-            key={item.value}
-            label={item.label}
-            active={filter === item.value}
-            onClick={() => onFilterChange(item.value)}
+    <div className="mb-6 flex flex-col gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {filters.map(item => (
+            <FilterPill
+              key={item.value}
+              label={item.label}
+              active={context.filter === item.value}
+              onClick={() => onChange({ filter: item.value })}
+            />
+          ))}
+        </div>
+        <div className="relative w-full md:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="search"
+            value={context.search}
+            onChange={event => onChange({ search: event.target.value })}
+            placeholder="Tìm kiếm bộ ảnh..."
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
           />
-        ))}
+        </div>
       </div>
-      <div className="relative w-full md:w-72">
-        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
-        <input
-          type="search"
-          value={search}
-          onChange={event => onSearchChange(event.target.value)}
-          placeholder="Tìm kiếm bộ ảnh..."
-          className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
+      <div className="flex flex-wrap items-center gap-2">
+        <LabelSelect
+          name="Lọc theo danh mục"
+          allLabel="Tất cả danh mục"
+          options={labels.categories}
+          value={context.category}
+          onChange={category => onChange({ category })}
+        />
+        <LabelSelect
+          name="Lọc theo thẻ"
+          allLabel="Tất cả thẻ"
+          options={labels.tags}
+          value={context.tag}
+          onChange={tag => onChange({ tag, untagged: undefined })}
+        />
+        <FilterPill
+          label="Chưa có thẻ"
+          active={Boolean(context.untagged)}
+          onClick={() => onChange({ tag: undefined, untagged: context.untagged ? undefined : true })}
         />
       </div>
     </div>
+  )
+}
+
+function LabelSelect({
+  name,
+  allLabel,
+  options,
+  value,
+  onChange
+}: {
+  name: string
+  allLabel: string
+  options: { id: string; name: string; slug: string }[]
+  value?: string
+  onChange: (slug?: string) => void
+}) {
+  return (
+    <select
+      aria-label={name}
+      value={value ?? ''}
+      onChange={event => onChange(event.target.value || undefined)}
+      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none sm:w-56"
+    >
+      <option value="">{allLabel}</option>
+      {/* Still loading, or the label in the address was deleted. */}
+      {value && !options.some(({ slug }) => slug === value) && <option value={value}>{value}</option>}
+      {options.map(option => (
+        <option key={option.id} value={option.slug}>
+          {option.name}
+        </option>
+      ))}
+    </select>
   )
 }
 
@@ -256,7 +322,8 @@ function AlbumsContent({
   loading,
   onToggleFeatured,
   onDelete,
-  isSearching,
+  hasFilter,
+  onClearFilters,
   pagination,
   onPageChange,
   listContext
@@ -265,7 +332,8 @@ function AlbumsContent({
   loading: boolean
   onToggleFeatured: (album: Album) => void
   onDelete: (album: Album) => void
-  isSearching: boolean
+  hasFilter: boolean
+  onClearFilters: () => void
   pagination: PaginatedResponse<Album>['pagination']
   onPageChange: (page: number) => void
   listContext: AdminAlbumListContext
@@ -279,7 +347,7 @@ function AlbumsContent({
   }
 
   if (albums.length === 0) {
-    return <EmptyState isSearching={isSearching} />
+    return <EmptyState hasFilter={hasFilter} onClearFilters={onClearFilters} />
   }
 
   return (
@@ -382,6 +450,7 @@ function AlbumsTable({
         <tr>
           <TableHeader>Bộ ảnh</TableHeader>
           <TableHeader>Danh mục</TableHeader>
+          <TableHeader>Thẻ</TableHeader>
           <TableHeader>Trạng thái</TableHeader>
           <TableHeader>Hình ảnh</TableHeader>
           <TableHeader>Lượt xem</TableHeader>
@@ -415,15 +484,20 @@ function AlbumRow({
   listContext: AdminAlbumListContext
 }) {
   const manualCategories = album.categories?.filter(cat => cat.source === 'manual') ?? []
+  const tags = normalizeAlbumTags(album.tags)
 
   return (
     <tr className="hover:bg-gray-50">
       <td className="px-6 py-4">
         <div className="flex items-center gap-3">
           {album.coverImage ? (
-            <img src={album.coverImage.thumbnailUrl} alt={album.title} className="h-12 w-12 rounded object-cover" />
+            <img
+              src={album.coverImage.thumbnailUrl}
+              alt={album.title}
+              className="h-12 w-12 shrink-0 rounded object-cover"
+            />
           ) : (
-            <div className="flex h-12 w-12 items-center justify-center rounded bg-gray-200">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-gray-200">
               <Eye size={20} className="text-gray-400" />
             </div>
           )}
@@ -437,6 +511,9 @@ function AlbumRow({
         <span className="text-sm text-gray-600">
           {manualCategories.length > 0 ? manualCategories.map(cat => cat.name).join(', ') : '-'}
         </span>
+      </td>
+      <td className="px-6 py-4">
+        <span className="text-sm text-gray-600">{tags.map(tag => tag.name).join(', ') || '-'}</span>
       </td>
       <td className="px-6 py-4">
         <StatusBadge status={album.status} />
@@ -476,13 +553,19 @@ function AlbumRow({
   )
 }
 
-function EmptyState({ isSearching }: { isSearching: boolean }) {
+function EmptyState({ hasFilter, onClearFilters }: { hasFilter: boolean; onClearFilters: () => void }) {
   return (
     <div className="rounded-lg border-2 border-dashed border-gray-300 bg-white py-12 text-center">
-      <p className="mb-4 text-gray-500">
-        {isSearching ? 'Không tìm thấy bộ ảnh nào khớp với từ khóa.' : 'Chưa có bộ ảnh nào.'}
-      </p>
-      {!isSearching && (
+      <p className="mb-4 text-gray-500">{hasFilter ? 'Không có bộ ảnh nào khớp với bộ lọc.' : 'Chưa có bộ ảnh nào.'}</p>
+      {hasFilter ? (
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Xóa bộ lọc
+        </button>
+      ) : (
         <Link
           href="/admin/albums/new"
           className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700"
@@ -505,6 +588,8 @@ function TableHeader({ children, align = 'left' }: { children: ReactNode; align?
 function FilterPill({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
         active

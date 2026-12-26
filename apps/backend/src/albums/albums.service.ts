@@ -188,6 +188,7 @@ export class AlbumsService {
       status,
       category,
       tag,
+      untagged,
       isFeatured,
       limit,
       page,
@@ -221,6 +222,10 @@ export class AlbumsService {
 
     for (const slug of parseTagSlugs(tag)) {
       filters.push({ tags: { some: { tag: { slug } } } });
+    }
+
+    if (!publicOnly && untagged) {
+      filters.push({ tags: { none: {} } });
     }
 
     if (publicOnly) {
