@@ -20,6 +20,7 @@ import {
   normalizeAlbumStatus,
 } from './dto/create-album.dto';
 import { UpdateAlbumDto } from './dto/update-album.dto';
+import { BulkTagsDto } from './dto/bulk-tags.dto';
 import { preparePublication } from './album-publication';
 import { lockAlbumGallery } from '../prisma/album-locks';
 import { QueryAlbumsDto } from './dto/query-albums.dto';
@@ -41,7 +42,7 @@ import {
   publicAlbumListInclude,
   type PublicAlbumRow,
 } from './public-album';
-import { writeClassification } from './album-label-locks';
+import { lockReviewLabels, writeClassification } from './album-label-locks';
 import { buildCategoryAssignments } from './category-assignments';
 import {
   classificationVersion,
@@ -685,6 +686,57 @@ export class AlbumsService {
     // Album visibility/tags/categories may have changed; invalidate related-album cache.
     this.recommendationService.clearCache();
     return this.presentAlbum(updated, { includeVersion: true });
+  }
+
+  /**
+   * Add or remove one tag on several albums, all or nothing. Their other
+   * labels are not touched. Returns the albums that really changed.
+   */
+  async bulkTags({ albumIds, tagId, action }: BulkTagsDto) {
+    const changedIds = await writeClassification(this.prisma, async (tx) => {
+      // Tag first, then albums in one order, so that writers cannot deadlock.
+      await lockReviewLabels(tx, [{ tagId, categoryId: null }]);
+      if (!(await tx.tag.count({ where: { id: tagId } }))) {
+        throw new NotFoundException(
+          'Thẻ này vừa bị xóa. Tải lại trang rồi chọn lại.',
+        );
+      }
+      const albums = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Album"
+        WHERE id IN (${Prisma.join(albumIds)}) AND "deleteStatus" = 'active'
+        ORDER BY id FOR NO KEY UPDATE
+      `;
+      if (albums.length !== albumIds.length) {
+        throw new NotFoundException(
+          'Có bộ ảnh vừa bị xóa nên chưa thay đổi gì. Tải lại trang rồi chọn lại.',
+        );
+      }
+      const links = await tx.albumTag.findMany({
+        where: { tagId, albumId: { in: albumIds } },
+        select: { albumId: true },
+      });
+      const linked = new Set(links.map(({ albumId }) => albumId));
+      const changed = albumIds.filter(
+        (id) => linked.has(id) === (action === 'remove'),
+      );
+      if (!changed.length) return changed;
+      if (action === 'add') {
+        await tx.albumTag.createMany({
+          data: changed.map((albumId) => ({ albumId, tagId })),
+        });
+      } else {
+        await tx.albumTag.deleteMany({
+          where: { tagId, albumId: { in: changed } },
+        });
+      }
+      await tx.album.updateMany({
+        where: { id: { in: changed } },
+        data: { updatedAt: new Date() },
+      });
+      return changed;
+    });
+    if (changedIds.length) this.recommendationService.clearCache();
+    return changedIds;
   }
 
   async bulkDeleteImages(id: string, dto: BulkDeleteImagesDto) {

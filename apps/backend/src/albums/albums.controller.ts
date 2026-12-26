@@ -2,12 +2,14 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Post,
   Body,
   Patch,
   Param,
   Delete,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -18,9 +20,11 @@ import { AlbumsService } from './albums.service';
 import { RecommendationService } from './recommendation.service';
 import { CreateAlbumDto } from './dto/create-album.dto';
 import { UpdateAlbumDto } from './dto/update-album.dto';
+import { BulkTagsDto } from './dto/bulk-tags.dto';
 import { QueryAlbumsDto } from './dto/query-albums.dto';
 import { QueryGalleryFiltersDto } from './dto/query-gallery-filters.dto';
 import { SetCoverDto } from './dto/set-cover.dto';
+import { AUDIT_DETAILS, type AuditedRequest } from '../audit/audit.interceptor';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -80,6 +84,24 @@ export class AlbumsController {
   @Roles('admin')
   findAdminAll(@Query() query: QueryAlbumsDto) {
     return this.albumsService.findAdminAll(query);
+  }
+
+  @Post('admin/bulk-tags')
+  @Roles('admin')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Add or remove one tag on several albums' })
+  @ApiResponse({ status: 200, description: 'IDs of the albums that changed' })
+  @ApiResponse({ status: 404, description: 'Tag or album not found' })
+  async bulkTags(@Body() dto: BulkTagsDto, @Req() request: AuditedRequest) {
+    request[AUDIT_DETAILS] = {
+      action: 'album_tag.' + dto.action,
+      resourceType: 'album_tag',
+      resourceId: dto.tagId,
+      metadata: { requestedIds: dto.albumIds },
+    };
+    const changedIds = await this.albumsService.bulkTags(dto);
+    request[AUDIT_DETAILS].metadata.changedIds = changedIds;
+    return { changedIds };
   }
 
   @Get('admin/:id')

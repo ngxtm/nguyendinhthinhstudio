@@ -505,6 +505,145 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
     });
   });
 
+  describe('one tag for several albums', () => {
+    const path = '/albums/admin/bulk-tags';
+    type Changed = { changedIds: string[] };
+
+    async function tagged(...slugs: string[]) {
+      const { id } = await album();
+      await db.album.update({
+        where: { id },
+        data: {
+          tags: {
+            create: slugs.map((slug) => ({ tag: { connect: { slug } } })),
+          },
+        },
+      });
+      return id;
+    }
+    async function slugsOf(id: string) {
+      const links = await db.albumTag.findMany({
+        where: { albumId: id },
+        select: { tag: { select: { slug: true } } },
+      });
+      return links.map(({ tag }) => tag.slug).sort();
+    }
+    const snapshot = (id: string) =>
+      api
+        .get('/albums/admin/' + id)
+        .expect(200)
+        .then(({ body }: Json<AlbumSnapshot>) => body);
+    const send = (action: string, tagId: string, albumIds: string[]) =>
+      api.post(path).send({ action, tagId, albumIds });
+    const apply = (action: string, tagId: string, albumIds: string[]) =>
+      send(action, tagId, albumIds)
+        .expect(200)
+        .then(({ body }: Json<Changed>) => body.changedIds.sort());
+    let studio: string;
+    let sea: string;
+
+    beforeEach(async () => {
+      studio = (
+        await db.tag.create({ data: { name: 'Studio', slug: 'studio' } })
+      ).id;
+      sea = (await db.tag.create({ data: { name: 'Biển', slug: 'bien' } })).id;
+    });
+
+    it('changes only the albums that need it, keeps other labels, and can be undone exactly', async () => {
+      const family = await category('family');
+      const other = await tagged('bien');
+      await db.albumCategory.create({
+        data: { albumId: other, categoryId: family.id },
+      });
+      const already = await tagged('studio');
+      const draft = (await album('draft')).id;
+      const untouched = await album();
+      const ids = [other, already, draft];
+      const opened = await snapshot(other);
+      const alreadyOpened = await snapshot(already);
+
+      const changed = await apply('add', studio, ids);
+      expect(changed).toEqual([other, draft].sort());
+      expect(await slugsOf(other)).toEqual(['bien', 'studio']);
+      expect(await slugsOf(already)).toEqual(['studio']);
+      expect(await slugsOf(draft)).toEqual(['studio']);
+      expect(await slugsOf(untouched.id)).toEqual([]);
+      expect(await db.albumCategory.count({ where: { albumId: other } })).toBe(
+        1,
+      );
+      const audit = events[events.length - 1];
+      expect(audit).toMatchObject({
+        actorId: actor,
+        action: 'album_tag.add',
+        resourceType: 'album_tag',
+        resourceId: studio,
+        result: 'success',
+        metadata: { requestedIds: ids },
+      });
+      expect((audit.metadata.changedIds as string[]).sort()).toEqual(changed);
+
+      // An editor that was already open must not overwrite the new tag.
+      await api
+        .patch('/albums/' + other)
+        .send({
+          tagSlugs: [],
+          classificationVersion: opened.classificationVersion,
+        })
+        .expect(409);
+      expect((await snapshot(already)).classificationVersion).toBe(
+        alreadyOpened.classificationVersion,
+      );
+
+      expect(await apply('remove', studio, changed)).toEqual(changed);
+      expect(await slugsOf(other)).toEqual(['bien']);
+      expect(await slugsOf(already)).toEqual(['studio']);
+      expect(await slugsOf(draft)).toEqual([]);
+      expect(await apply('remove', studio, changed)).toEqual([]);
+    });
+
+    it('changes nothing if one album or the tag is gone, or the request is invalid', async () => {
+      const id = await tagged('bien');
+      const deleting = (await album('published', 'deleting')).id;
+      for (const missing of [deleting, randomUUID()]) {
+        await send('add', studio, [id, missing]).expect(404);
+        await send('remove', sea, [id, missing]).expect(404);
+      }
+      await send('add', randomUUID(), [id]).expect(404);
+      await send('replace', studio, [id]).expect(400);
+      await send('add', 'studio', [id]).expect(400);
+      await send('add', studio, []).expect(400);
+      await send('add', studio, [id, id]).expect(400);
+      await send(
+        'add',
+        studio,
+        Array.from({ length: 51 }, () => randomUUID()),
+      ).expect(400);
+      role = 'staff';
+      await send('add', studio, [id]).expect(403);
+      await request(app.getHttpServer() as Server)
+        .post(path)
+        .send({ action: 'add', tagId: studio, albumIds: [id] })
+        .expect(401);
+      expect(await slugsOf(id)).toEqual(['bien']);
+    });
+
+    it('keeps both tags when two people label the same albums at once', async () => {
+      const ids = [await tagged(), await tagged(), await tagged()];
+      const [first, second, sameTag] = await Promise.all([
+        apply('add', studio, ids),
+        apply('add', sea, [...ids].reverse()),
+        apply('add', studio, ids),
+      ]);
+      expect(second).toEqual([...ids].sort());
+      // Each link is credited to one request, so one undo cannot remove
+      // what the other one added.
+      expect([...first, ...sameTag].sort()).toEqual([...ids].sort());
+      for (const id of ids) {
+        expect(await slugsOf(id)).toEqual(['bien', 'studio']);
+      }
+    });
+  });
+
   it.each(['pending', 'another album'])(
     'never exposes an invalid legacy cover from %s through a public feed',
     async (reason) => {

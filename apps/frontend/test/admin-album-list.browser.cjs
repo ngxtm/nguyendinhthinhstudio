@@ -111,6 +111,8 @@ async function open(t, query = '', { width = 1280, labels = 200 } = {}) {
   page.setDefaultTimeout(5000)
   const errors = []
   const albums = library()
+  const writes = []
+  const server = { fail: undefined, wait: undefined }
   page.on('pageerror', error => errors.push(error.message))
   t.after(async () => {
     await page.close()
@@ -159,6 +161,25 @@ async function open(t, query = '', { width = 1280, labels = 200 } = {}) {
         }
       })
     }
+    if (url.pathname === '/albums/admin/bulk-tags' && request.method() === 'POST') {
+      const data = request.postDataJSON()
+      writes.push(data)
+      await server.wait
+      if (server.fail) return respond(...server.fail)
+      const tag = tags.find(({ id }) => id === data.tagId)
+      const changed = albums.filter(
+        item =>
+          data.albumIds.includes(item.id) &&
+          item.tags.some(({ tagId }) => tagId === tag.id) === (data.action === 'remove')
+      )
+      for (const item of changed) {
+        item.tags =
+          data.action === 'add'
+            ? [...item.tags, { albumId: item.id, tagId: tag.id, tag }]
+            : item.tags.filter(({ tagId }) => tagId !== tag.id)
+      }
+      return respond({ changedIds: changed.map(({ id }) => id) })
+    }
     errors.push(`unexpected request ${request.method()} ${url.pathname}`)
     return respond({}, 404)
   })
@@ -166,6 +187,10 @@ async function open(t, query = '', { width = 1280, labels = 200 } = {}) {
   return {
     page,
     albums,
+    writes,
+    server,
+    button: name => page.getByRole('button', { name, exact: true }),
+    pick: title => page.getByRole('checkbox', { name: `Chọn ${title}`, exact: true }),
     category: page.getByRole('combobox', { name: 'Lọc theo danh mục' }),
     tag: page.getByRole('combobox', { name: 'Lọc theo thẻ' }),
     untagged: page.getByRole('button', { name: 'Chưa có thẻ', exact: true }),
@@ -260,4 +285,99 @@ test('still lists albums when the filter choices cannot be loaded', async t => {
   await expect(list.total(28)).toBeVisible()
   await expect(list.tag).toHaveValue('studio')
   await expect(list.page.getByText('Không thể tải danh mục và thẻ để lọc')).toBeVisible()
+})
+
+test('adds one tag to the chosen albums and undoes only what changed', async t => {
+  const list = await open(t)
+  await expect(list.total(30)).toBeVisible()
+  await expect(list.button('Thêm thẻ')).toHaveCount(0)
+  for (const title of ['Nắng bên bờ biển', 'Tháng năm', 'Bình minh trên đồi']) await list.pick(title).check()
+  await expect(list.page.getByText('Đã chọn 3 bộ')).toBeVisible()
+  await screenshot(list.page, 'selected-1280')
+
+  await list.button('Thêm thẻ').click()
+  const dialog = list.page.getByRole('dialog', { name: 'Thêm thẻ cho 3 bộ ảnh' })
+  await expect(dialog.getByRole('button', { name: 'Thêm thẻ' })).toBeDisabled()
+  await dialog.getByRole('combobox', { name: 'Thẻ' }).selectOption({ label: 'Biển' })
+  assert.deepEqual(list.writes, [])
+  await screenshot(list.page, 'dialog-1280')
+  await dialog.getByRole('button', { name: 'Thêm thẻ' }).click()
+
+  await expect(list.page.getByText('Đã thêm Biển cho 2 bộ, 1 bộ đã có sẵn')).toBeVisible()
+  await expect(list.row('Bình minh trên đồi')).toContainText('Biển')
+  await expect(list.pick('Tháng năm')).not.toBeChecked()
+  await screenshot(list.page, 'undo-1280')
+
+  await list.button('Hoàn tác').click()
+  await expect(list.page.getByText('Đã hoàn tác: gỡ Biển khỏi 2 bộ')).toBeVisible()
+  await expect(list.button('Hoàn tác')).toHaveCount(0)
+  await expect(list.row('Nắng bên bờ biển')).toContainText('Biển, Studio')
+  await expect(list.row('Bình minh trên đồi')).not.toContainText('Biển')
+  assert.deepEqual(list.writes, [
+    { action: 'add', tagId: 't-bien', albumIds: ['a1', 'a2', 'a3'] },
+    { action: 'remove', tagId: 't-bien', albumIds: ['a2', 'a3'] }
+  ])
+})
+
+test('forgets the selection when the page, filter or search changes', async t => {
+  const list = await open(t)
+  const all = list.page.getByRole('checkbox', { name: 'Chọn cả trang' })
+  const changes = [
+    () => list.button('2').click(),
+    () => list.category.selectOption({ label: 'Gia đình' }),
+    () => list.page.getByPlaceholder('Tìm kiếm bộ ảnh...').fill('nắng')
+  ]
+  for (const change of changes) {
+    await all.check()
+    await expect(list.page.getByText(/^Đã chọn \d+ bộ$/)).toBeVisible()
+    await change()
+    await expect(list.page.getByText(/^Đã chọn \d+ bộ$/)).toHaveCount(0)
+    await expect(all).not.toBeChecked()
+  }
+})
+
+test('goes back to a page that exists after the last page is labelled', async t => {
+  const list = await open(t, '?tag=studio&page=2')
+  await list.page.getByRole('checkbox', { name: 'Chọn cả trang' }).check()
+  await expect(list.page.getByText('Đã chọn 4 bộ')).toBeVisible()
+  await list.button('Gỡ thẻ').click()
+  const dialog = list.page.getByRole('dialog', { name: 'Gỡ thẻ khỏi 4 bộ ảnh' })
+  // Only a tag that one of these albums has can be removed.
+  assert.deepEqual(await dialog.getByRole('option').allTextContents(), ['Chọn thẻ', 'Studio'])
+  await dialog.getByRole('combobox', { name: 'Thẻ' }).selectOption({ label: 'Studio' })
+  await dialog.getByRole('button', { name: 'Gỡ thẻ' }).click()
+  await expect(list.total(24)).toBeVisible()
+  await expect(list.page.getByText('Đã gỡ Studio khỏi 4 bộ')).toBeVisible()
+  assert.equal(list.query(), '?tag=studio')
+})
+
+test('keeps the choice and says why when nothing was saved', async t => {
+  const list = await open(t, '', { width: 390 })
+  await list.pick('Tháng năm').check()
+  await screenshot(list.page, 'selected-390')
+  await list.button('Thêm thẻ').click()
+  const dialog = list.page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Thẻ' }).selectOption({ label: 'Biển' })
+  list.server.fail = [{ message: 'Thẻ này vừa bị xóa. Tải lại trang rồi chọn lại.' }, 404]
+  await dialog.getByRole('button', { name: 'Thêm thẻ' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Thẻ này vừa bị xóa. Tải lại trang rồi chọn lại.')
+  await screenshot(list.page, 'failed-390')
+  list.server.fail = undefined
+  await dialog.getByRole('button', { name: 'Thêm thẻ' }).click()
+  await expect(list.page.getByText('Đã thêm Biển cho 1 bộ')).toBeVisible()
+
+  list.server.fail = [{}, 500]
+  await list.button('Hoàn tác').click()
+  await expect(list.page.getByText('Chưa thể hoàn tác. Vui lòng thử lại.')).toBeVisible()
+  list.server.fail = undefined
+  let finish
+  list.server.wait = new Promise(resolve => (finish = resolve))
+  await list.button('Hoàn tác').click()
+  // A new change now would lose its own undo when this one finishes.
+  await list.pick('Nắng bên bờ biển').check()
+  await expect(list.button('Thêm thẻ')).toBeDisabled()
+  await expect(list.button('Gỡ thẻ')).toBeDisabled()
+  finish()
+  await expect(list.page.getByText('Đã hoàn tác: gỡ Biển khỏi 1 bộ')).toBeVisible()
+  await screenshot(list.page, 'undone-390')
 })
