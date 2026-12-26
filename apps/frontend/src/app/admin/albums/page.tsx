@@ -5,20 +5,24 @@
 
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ConfirmDialog from '../components/ConfirmDialog'
+import Dialog, { primary, secondary } from '../ai-suggestions/Dialog'
+import { getAdminErrorMessage } from '../error-message'
 import Link from 'next/link'
-import { Plus, Edit, Trash2, Eye, Star, Search } from 'lucide-react'
+import { Plus, Edit, Trash2, Eye, Star, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   listAlbums,
+  bulkTagAlbums,
   deleteAlbum,
   toggleFeatured,
   getCategories,
   getTags,
   normalizeAlbumTags,
   type Album,
+  type BulkTagAction,
   type Category,
   type PaginatedResponse,
   type Tag
@@ -50,6 +54,13 @@ export default function AlbumsPage() {
     totalPages: 0
   })
 
+  const [selected, setSelected] = useState<string[]>([])
+  const chosen = albums.filter(album => selected.includes(album.id))
+  const [tagAction, setTagAction] = useState<BulkTagAction | null>(null)
+  const [tagResult, setTagResult] = useState<TagResult | null>(null)
+  const [isUndoing, setIsUndoing] = useState(false)
+  const [reloads, setReloads] = useState(0)
+
   const debouncedSearch = useDebouncedValue(searchTerm, 300)
   const trimmedSearch = debouncedSearch.trim()
 
@@ -72,6 +83,11 @@ export default function AlbumsPage() {
           )
 
           if (!signal.aborted) {
+            // Labelling a whole last page can leave that page without albums.
+            if (page > 1 && response.data.length === 0) {
+              changeList({ page: response.pagination.totalPages || 1 })
+              return
+            }
             setAlbums(response.data)
             setPagination(response.pagination)
           }
@@ -97,7 +113,7 @@ export default function AlbumsPage() {
 
       loadAlbums()
     },
-    [filter, trimmedSearch, page, category, tag, untagged]
+    [filter, trimmedSearch, page, category, tag, untagged, reloads]
   )
 
   useAbortableEffect(signal => {
@@ -120,11 +136,34 @@ export default function AlbumsPage() {
   const changeList = (change: Partial<AdminAlbumListContext>) => {
     const next = { ...listContext, page: 1, ...change }
     setListContext(next)
+    // Never change albums that are no longer on the screen.
+    setSelected([])
     router.replace(getAdminAlbumListHref(next), { scroll: false })
   }
 
   const clearFilters = () => {
     changeList({ filter: 'all', search: '', category: undefined, tag: undefined, untagged: undefined })
+  }
+
+  const finishTagChange = (result: TagResult) => {
+    setTagAction(null)
+    setSelected([])
+    setTagResult(result)
+    setReloads(count => count + 1)
+  }
+
+  const undoTagChange = async ({ action, tag, albumIds }: TagChange) => {
+    const reverse = action === 'add' ? 'remove' : 'add'
+    setIsUndoing(true)
+    try {
+      const { changedIds } = await bulkTagAlbums({ action: reverse, tagId: tag.id, albumIds })
+      const done = reverse === 'add' ? `thêm lại ${tag.name} cho` : `gỡ ${tag.name} khỏi`
+      finishTagChange({ message: `Đã hoàn tác: ${done} ${changedIds.length} bộ` })
+    } catch (error) {
+      toast.error(getAdminErrorMessage(error, 'Chưa thể hoàn tác. Vui lòng thử lại.'))
+    } finally {
+      setIsUndoing(false)
+    }
   }
 
   const requestDelete = (album: Album) => {
@@ -159,7 +198,7 @@ export default function AlbumsPage() {
   }
 
   return (
-    <div>
+    <div className={chosen.length > 0 || tagResult ? 'pb-20' : undefined}>
       <AlbumsHeader />
       <AlbumsToolbar context={listContext} labels={labels} onChange={changeList} />
       <AlbumsContent
@@ -172,7 +211,27 @@ export default function AlbumsPage() {
         pagination={pagination}
         onPageChange={nextPage => changeList({ page: nextPage })}
         listContext={listContext}
+        selected={selected}
+        onSelect={setSelected}
       />
+      <TagBar
+        chosen={loading ? [] : chosen}
+        result={tagResult}
+        isUndoing={isUndoing}
+        onAction={setTagAction}
+        onClear={() => setSelected([])}
+        onUndo={undoTagChange}
+        onCloseResult={() => setTagResult(null)}
+      />
+      {tagAction && (
+        <TagDialog
+          action={tagAction}
+          albums={chosen}
+          tags={labels.tags}
+          onClose={() => setTagAction(null)}
+          onDone={finishTagChange}
+        />
+      )}
       <ConfirmDialog
         open={deleteCandidate !== null}
         title="Xóa bộ ảnh?"
@@ -187,6 +246,155 @@ export default function AlbumsPage() {
         onConfirm={handleConfirmDelete}
       />
     </div>
+  )
+}
+
+type TagChange = { action: BulkTagAction; tag: Tag; albumIds: string[] }
+type TagResult = { message: string; undo?: TagChange }
+
+function TagBar({
+  chosen,
+  result,
+  isUndoing,
+  onAction,
+  onClear,
+  onUndo,
+  onCloseResult
+}: {
+  chosen: Album[]
+  result: TagResult | null
+  isUndoing: boolean
+  onAction: (action: BulkTagAction) => void
+  onClear: () => void
+  onUndo: (change: TagChange) => void
+  onCloseResult: () => void
+}) {
+  if (chosen.length === 0 && !result) return null
+  const undo = result?.undo
+
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-10 flex justify-center px-4 lg:pl-68">
+      <div
+        role="status"
+        className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-lg"
+      >
+        {chosen.length > 0 ? (
+          <>
+            <span className="font-medium">Đã chọn {chosen.length} bộ</span>
+            <button type="button" className={primary} disabled={isUndoing} onClick={() => onAction('add')}>
+              Thêm thẻ
+            </button>
+            <button
+              type="button"
+              className={secondary}
+              disabled={isUndoing || chosen.every(album => !album.tags?.length)}
+              onClick={() => onAction('remove')}
+            >
+              Gỡ thẻ
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="wrap-anywhere">{result?.message}</span>
+            {undo && (
+              <button type="button" className={secondary} disabled={isUndoing} onClick={() => onUndo(undo)}>
+                {isUndoing ? 'Đang hoàn tác…' : 'Hoàn tác'}
+              </button>
+            )}
+          </>
+        )}
+        <button
+          type="button"
+          aria-label={chosen.length > 0 ? 'Bỏ chọn' : 'Đóng thông báo'}
+          disabled={isUndoing}
+          onClick={chosen.length > 0 ? onClear : onCloseResult}
+          className="grid size-9 place-items-center rounded-full text-gray-500 hover:bg-gray-100"
+        >
+          <X size={18} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function TagDialog({
+  action,
+  albums,
+  tags,
+  onClose,
+  onDone
+}: {
+  action: BulkTagAction
+  albums: Album[]
+  tags: Tag[]
+  onClose: () => void
+  onDone: (result: TagResult) => void
+}) {
+  const [tagId, setTagId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const adding = action === 'add'
+  const used = new Set(albums.flatMap(album => normalizeAlbumTags(album.tags).map(tag => tag.id)))
+  const options = adding ? tags : tags.filter(tag => used.has(tag.id))
+  const label = adding ? 'Thêm thẻ' : 'Gỡ thẻ'
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const tag = options.find(({ id }) => id === tagId)
+    if (!tag || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { changedIds } = await bulkTagAlbums({ action, tagId, albumIds: albums.map(({ id }) => id) })
+      const count = changedIds.length
+      const skipped = albums.length - count
+      const done = adding ? `Đã thêm ${tag.name} cho ${count} bộ` : `Đã gỡ ${tag.name} khỏi ${count} bộ`
+      const rest = adding ? `${skipped} bộ đã có sẵn` : `${skipped} bộ không có thẻ này`
+      onDone({
+        message: skipped ? `${done}, ${rest}` : done,
+        undo: count ? { action, tag, albumIds: changedIds } : undefined
+      })
+    } catch (error) {
+      setError(getAdminErrorMessage(error, 'Chưa thể lưu. Vui lòng thử lại.'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog title={`${label} ${adding ? 'cho' : 'khỏi'} ${albums.length} bộ ảnh`} busy={busy} close={onClose}>
+      <form onSubmit={submit}>
+        <label className="block text-sm font-medium text-gray-700">
+          Thẻ
+          <select
+            value={tagId}
+            disabled={busy}
+            onChange={event => setTagId(event.target.value)}
+            className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-300"
+          >
+            <option value="">Chọn thẻ</option>
+            {options.map(tag => (
+              <option key={tag.id} value={tag.id}>
+                {tag.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mt-3 text-sm leading-6 text-gray-600">Các thẻ và danh mục khác của bộ ảnh vẫn giữ nguyên.</p>
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className={secondary} disabled={busy} onClick={onClose}>
+            Hủy
+          </button>
+          <button type="submit" className={primary} disabled={busy || !tagId}>
+            {busy ? 'Đang lưu…' : label}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   )
 }
 
@@ -326,7 +534,9 @@ function AlbumsContent({
   onClearFilters,
   pagination,
   onPageChange,
-  listContext
+  listContext,
+  selected,
+  onSelect
 }: {
   albums: Album[]
   loading: boolean
@@ -337,6 +547,8 @@ function AlbumsContent({
   pagination: PaginatedResponse<Album>['pagination']
   onPageChange: (page: number) => void
   listContext: AdminAlbumListContext
+  selected: string[]
+  onSelect: (ids: string[]) => void
 }) {
   if (loading) {
     return (
@@ -358,6 +570,8 @@ function AlbumsContent({
           onToggleFeatured={onToggleFeatured}
           onDelete={onDelete}
           listContext={listContext}
+          selected={selected}
+          onSelect={onSelect}
         />
       </div>
       <AlbumsPagination pagination={pagination} onPageChange={onPageChange} />
@@ -437,17 +651,28 @@ function AlbumsTable({
   albums,
   onToggleFeatured,
   onDelete,
-  listContext
+  listContext,
+  selected,
+  onSelect
 }: {
   albums: Album[]
   onToggleFeatured: (album: Album) => void
   onDelete: (album: Album) => void
   listContext: AdminAlbumListContext
+  selected: string[]
+  onSelect: (ids: string[]) => void
 }) {
   return (
     <table className="w-full min-w-[840px]">
       <thead className="border-b border-gray-200 bg-gray-50">
         <tr>
+          <th className="w-10 pl-4">
+            <SelectBox
+              label="Chọn cả trang"
+              checked={albums.every(album => selected.includes(album.id))}
+              onChange={checked => onSelect(checked ? albums.map(album => album.id) : [])}
+            />
+          </th>
           <TableHeader>Bộ ảnh</TableHeader>
           <TableHeader>Danh mục</TableHeader>
           <TableHeader>Thẻ</TableHeader>
@@ -465,6 +690,8 @@ function AlbumsTable({
             onToggleFeatured={onToggleFeatured}
             onDelete={onDelete}
             listContext={listContext}
+            selected={selected.includes(album.id)}
+            onSelect={checked => onSelect(checked ? [...selected, album.id] : selected.filter(id => id !== album.id))}
           />
         ))}
       </tbody>
@@ -472,24 +699,53 @@ function AlbumsTable({
   )
 }
 
+function SelectBox({
+  label,
+  checked,
+  onChange
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="grid size-10 cursor-pointer place-items-center">
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={event => onChange(event.target.checked)}
+        className="size-4 cursor-pointer accent-blue-600"
+      />
+    </label>
+  )
+}
+
 function AlbumRow({
   album,
   onToggleFeatured,
   onDelete,
-  listContext
+  listContext,
+  selected,
+  onSelect
 }: {
   album: Album
   onToggleFeatured: (album: Album) => void
   onDelete: (album: Album) => void
   listContext: AdminAlbumListContext
+  selected: boolean
+  onSelect: (checked: boolean) => void
 }) {
   const manualCategories = album.categories?.filter(cat => cat.source === 'manual') ?? []
   const tags = normalizeAlbumTags(album.tags)
 
   return (
-    <tr className="hover:bg-gray-50">
+    <tr className={selected ? 'bg-blue-50' : 'hover:bg-gray-50'}>
+      <td className="w-10 pl-4">
+        <SelectBox label={`Chọn ${album.title}`} checked={selected} onChange={onSelect} />
+      </td>
       <td className="px-6 py-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-56 items-center gap-3">
           {album.coverImage ? (
             <img
               src={album.coverImage.thumbnailUrl}

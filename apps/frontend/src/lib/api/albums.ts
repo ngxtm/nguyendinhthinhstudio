@@ -300,6 +300,23 @@ export async function updateAlbum(id: string, data: UpdateAlbumDto): Promise<Alb
   })
 }
 
+export type BulkTagAction = 'add' | 'remove'
+
+/**
+ * Add or remove one tag on several albums at once (Admin only).
+ * `changedIds` leaves out albums that already were as asked.
+ */
+export async function bulkTagAlbums(data: {
+  action: BulkTagAction
+  tagId: string
+  albumIds: string[]
+}): Promise<{ changedIds: string[] }> {
+  return adminApiClient<{ changedIds: string[] }>('/albums/admin/bulk-tags', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  })
+}
+
 /**
  * Delete album (Admin only)
  */
