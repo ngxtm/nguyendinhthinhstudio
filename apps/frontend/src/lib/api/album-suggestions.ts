@@ -70,6 +70,26 @@ export function draftLabelMeaning(kind: LabelKind, name: string, id?: string) {
   })
 }
 
+export type SuggestedLabel = { id: string; name: string; slug: string; score: number }
+export type MissingLabels = { tags: SuggestedLabel[]; categories: SuggestedLabel[] }
+
+/** Asks AI which labels a published album lacks. Nothing is saved. */
+export async function suggestMissingLabels(albumId: string) {
+  const missing: MissingLabels = { tags: [], categories: [] }
+  let page: number | null = 1
+  // Each page checks a limited number of labels.
+  while (page) {
+    const result: MissingLabels & { nextPage: number | null } = await adminApiClient(
+      '/albums/admin/' + encodeURIComponent(albumId) + '/ai-suggestions',
+      { method: 'POST', body: JSON.stringify({ page }) }
+    )
+    missing.tags.push(...result.tags)
+    missing.categories.push(...result.categories)
+    page = result.nextPage
+  }
+  return missing
+}
+
 export type ReviewAction = 'approve' | 'dismiss'
 
 function target(kind: LabelKind, id: string) {

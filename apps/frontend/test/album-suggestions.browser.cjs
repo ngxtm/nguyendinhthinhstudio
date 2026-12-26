@@ -153,6 +153,7 @@ test('admin classification with synthetic covers and intercepted API', async t =
     classificationVersion: 'a'.repeat(64)
   }
   let pageSize = 20
+  let suggest
   await page.route('**/*', async route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -194,6 +195,10 @@ test('admin classification with synthetic covers and intercepted API', async t =
     if (request.method() === 'POST') {
       const data = request.postData() ? request.postDataJSON() : undefined
       writes.push({ endpoint, data })
+      if (endpoint === '/albums/admin/a0/ai-suggestions') {
+        const [json, status] = await suggest(data)
+        return respond(json, status)
+      }
       if (endpoint === '/albums') {
         if (data.status !== 'draft' || data.shootDate === '') return respond({}, 400)
         return respond({ id: 'draft', ...data }, 201)
@@ -526,6 +531,85 @@ test('admin classification with synthetic covers and intercepted API', async t =
     await page.goto(appUrl)
     await page.getByRole('button', { name: 'Chờ duyệt 1' }).waitFor()
     await page.getByRole('link', { name: names[3] }).waitFor()
+  })
+  await t.test('suggests missing labels in the album editor and saves only the chosen ones', async () => {
+    const outdoor = { id: 'c2', name: 'Ngoại cảnh', slug: 'ngoai-canh', source: 'manual', depth: 0 }
+    categories = [category, outdoor]
+    let release
+    const answered = new Promise(resolve => (release = resolve))
+    // The API checks a limited number of labels per page.
+    suggest = async ({ page }) => {
+      if (page === 1) return [{ tags: [{ ...approvedTag, score: 0.93 }], categories: [], nextPage: 2 }]
+      await answered
+      return [{ tags: [], categories: [{ id: 'c2', name: outdoor.name, slug: outdoor.slug, score: 0.84 }], nextPage: null }]
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('https://studio.test/admin/albums/anh-0/edit')
+    await page.getByPlaceholder('Bộ ảnh đẹp với chủ đề hoa sen...').fill('Mô tả đang soạn')
+    const before = writes.length
+    await button('Gợi ý bằng AI').click()
+    assert.equal(await button('AI đang xem ảnh…').isDisabled(), true)
+    release()
+    const summer = button('Mùa hè 93%')
+    const outside = button('Ngoại cảnh 84%')
+    await outside.waitFor()
+    const endpoint = '/albums/admin/a0/ai-suggestions'
+    assert.deepEqual(writes.slice(before), [
+      { endpoint, data: { page: 1 } },
+      { endpoint, data: { page: 2 } }
+    ])
+    // Nothing is chosen until the admin clicks, and a second click undoes it.
+    assert.equal(await page.getByRole('button', { name: 'Mùa hè', exact: true, pressed: false }).count(), 1)
+    await screenshot(page, 'edit-suggestions')
+    await summer.click()
+    await page.getByRole('button', { name: 'Mùa hè', exact: true, pressed: true }).waitFor()
+    await outside.click()
+    await outside.click()
+    await page.getByRole('button', { name: 'Ngoại cảnh 84%', pressed: false }).waitFor()
+    await outside.click()
+    await page.getByRole('button', { name: 'Ngoại cảnh 84%', pressed: true }).waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().right <= 0)
+    assert.equal(await page.locator('main').evaluate(e => e.scrollWidth <= e.clientWidth), true)
+    await screenshot(page, 'mobile-edit-suggestions')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    assert.equal(writes.length, before + 2)
+    await button('Lưu thay đổi').click()
+    await page.waitForURL('https://studio.test/admin/albums/anh-0')
+    assert.deepEqual(writes.at(-1).data, {
+      description: 'Mô tả đang soạn',
+      categoryIds: ['c1', 'c2'],
+      tagSlugs: ['mua-he'],
+      classificationVersion: edited.classificationVersion
+    })
+    categories = [category]
+  })
+  await t.test('keeps the album form when AI has nothing to add, fails or needs a published album', async () => {
+    await page.goto('https://studio.test/admin/albums/anh-0/edit')
+    const description = page.getByPlaceholder('Bộ ảnh đẹp với chủ đề hoa sen...')
+    await description.fill('Mô tả đang soạn')
+    await button('Hoa sen').click()
+    for (const [answer, message] of [
+      [[{ code: 'album_ai_disabled' }, 503], /AI đang tắt/],
+      [[{ code: 'album_ai_busy' }, 429], /AI đang bận/],
+      [[{ code: 'album_ai_unavailable', primary: 'quota', backup: 'timeout' }, 503], /hết hạn mức/],
+      [[{ code: 'album_ai_unavailable', primary: 'timeout', backup: 'network' }, 503], /AI chưa gợi ý được/],
+      [[{ tags: [], categories: [], nextPage: null }], /không thấy thiếu/]
+    ]) {
+      suggest = async () => answer
+      await button('Gợi ý bằng AI').click()
+      await page.getByRole('status').filter({ hasText: message }).waitFor()
+    }
+    assert.equal(await description.inputValue(), 'Mô tả đang soạn')
+    assert.equal(await page.getByRole('button', { name: 'Hoa sen', exact: true, pressed: true }).count(), 1)
+
+    edited.status = 'draft'
+    await page.goto('https://studio.test/admin/albums/anh-0/edit')
+    await page.getByText('Xuất bản xong mới gợi ý được', { exact: false }).waitFor()
+    // Choosing "published" in the form does not publish the album yet.
+    await page.getByRole('radio', { name: 'Đã xuất bản' }).check()
+    assert.equal(await button('Gợi ý bằng AI').count(), 0)
+    edited.status = 'published'
   })
   await t.test(
     'a stale album editor sends only changes and can reload approved labels without losing text',

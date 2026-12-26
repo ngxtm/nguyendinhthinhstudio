@@ -8,7 +8,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   getAlbum,
@@ -24,6 +24,7 @@ import {
   normalizeAlbumTags,
   type Category as ApiCategory
 } from '@/lib/api'
+import { suggestMissingLabels, type MissingLabels, type SuggestedLabel } from '@/lib/api/album-suggestions'
 import CategoryCombobox from '../../../components/CategoryCombobox'
 import ConfirmDialog from '../../../components/ConfirmDialog'
 import ContentTranslationButton from '../../../components/ContentTranslationDialog'
@@ -68,6 +69,16 @@ function albumPatch(album: Album, form: AlbumForm): UpdateAlbumDto {
   return patch
 }
 
+function suggestionError(error: unknown) {
+  const details = (error instanceof ApiError ? error.data : undefined) as
+    | { code?: string; primary?: string; backup?: string }
+    | undefined
+  if (details?.code === 'album_ai_disabled') return 'Gợi ý bằng AI đang tắt.'
+  if (details?.code === 'album_ai_busy') return 'AI đang bận. Hãy thử lại sau ít phút.'
+  if ([details?.primary, details?.backup].includes('quota')) return 'AI đã hết hạn mức. Hãy thử lại sau hoặc tự chọn.'
+  return 'AI chưa gợi ý được. Hãy thử lại sau ít phút hoặc tự chọn.'
+}
+
 export default function EditAlbumPage() {
   const params = useParams()
   const router = useRouter()
@@ -79,6 +90,8 @@ export default function EditAlbumPage() {
   const [album, setAlbum] = useState<Album | null>(null)
   const [loading, setLoading] = useState(false)
   const [labelConflict, setLabelConflict] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [suggestions, setSuggestions] = useState<MissingLabels | { error: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
@@ -252,6 +265,56 @@ export default function EditAlbumPage() {
         tagSlugs: [...currentTags, tagSlug]
       }))
     }
+  }
+
+  function toggleSuggestedCategory(label: SuggestedLabel) {
+    handleCategoryChange(
+      formData.categoryIds.includes(label.id)
+        ? selectedCategories.filter(cat => cat.id !== label.id)
+        : [...selectedCategories, categories.find(cat => cat.id === label.id) ?? label]
+    )
+  }
+
+  async function askForSuggestions() {
+    if (!album) return
+    setAsking(true)
+    setSuggestions(null)
+    try {
+      setSuggestions(await suggestMissingLabels(album.id))
+    } catch (error) {
+      setSuggestions({ error: suggestionError(error) })
+    } finally {
+      setAsking(false)
+    }
+  }
+
+  function renderSuggestions(
+    title: string,
+    labels: SuggestedLabel[],
+    isSelected: (label: SuggestedLabel) => boolean,
+    toggle: (label: SuggestedLabel) => void
+  ) {
+    if (labels.length === 0) return null
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-gray-600">{title}:</span>
+        {labels.map(label => (
+          <button
+            key={label.id}
+            type="button"
+            aria-pressed={isSelected(label)}
+            onClick={() => toggle(label)}
+            className={`rounded-full border px-3 py-1.5 font-medium transition-colors ${
+              isSelected(label)
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-blue-300 bg-white text-blue-800 hover:bg-blue-100'
+            }`}
+          >
+            {label.name} <span className="font-normal opacity-75">{Math.round(label.score * 100)}%</span>
+          </button>
+        ))}
+      </div>
+    )
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -438,7 +501,22 @@ export default function EditAlbumPage() {
 
           {/* Tags */}
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Thẻ</label>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="text-sm font-medium text-gray-700">Thẻ</label>
+              {album.status === 'published' ? (
+                <button
+                  type="button"
+                  onClick={askForSuggestions}
+                  disabled={asking}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Sparkles size={15} aria-hidden />
+                  {asking ? 'AI đang xem ảnh…' : 'Gợi ý bằng AI'}
+                </button>
+              ) : (
+                <span className="text-sm text-gray-500">Xuất bản xong mới gợi ý được bằng AI</span>
+              )}
+            </div>
             {loadingData ? (
               <p className="text-sm text-gray-500">Đang tải thẻ...</p>
             ) : tags.length === 0 ? (
@@ -468,6 +546,32 @@ export default function EditAlbumPage() {
                 })}
               </div>
             )}
+            <div role="status" className="text-sm">
+              {suggestions &&
+                ('error' in suggestions ? (
+                  <p className="mt-3 text-red-700">{suggestions.error}</p>
+                ) : suggestions.tags.length + suggestions.categories.length === 0 ? (
+                  <p className="mt-3 text-gray-600">AI không thấy thiếu thẻ hay danh mục nào.</p>
+                ) : (
+                  <div className="mt-3 space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                    <p className="text-gray-700">
+                      AI thấy bộ ảnh này có thể còn thiếu các nhãn dưới đây. Bấm để chọn, rồi bấm Lưu thay đổi.
+                    </p>
+                    {renderSuggestions(
+                      'Thẻ',
+                      suggestions.tags,
+                      tag => formData.tagSlugs.includes(tag.slug),
+                      tag => toggleTag(tag.slug)
+                    )}
+                    {renderSuggestions(
+                      'Danh mục',
+                      suggestions.categories,
+                      cat => formData.categoryIds.includes(cat.id),
+                      toggleSuggestedCategory
+                    )}
+                  </div>
+                ))}
+            </div>
           </div>
 
           {/* Status */}
