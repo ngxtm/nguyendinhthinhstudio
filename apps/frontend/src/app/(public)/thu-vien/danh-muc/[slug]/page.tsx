@@ -12,6 +12,7 @@ import { galleryFiltersHref } from '@/lib/gallery-filters'
 import GalleryClient from '../../GalleryClient'
 import { getCategoryLandingData, getCategoryMetadata } from './category-data'
 import { getPublicLocalization } from '@/lib/i18n/server'
+import { redirectOldSlugOrNotFound } from '@/lib/server/slug-redirect'
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<GallerySearchParams> }
 
@@ -46,7 +47,9 @@ export default async function CategoryGalleryPage({ params, searchParams }: Prop
   try {
     data = await getCategoryLandingData(slug, page, locale)
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound()
+    if (error instanceof ApiError && error.status === 404) {
+      return redirectOldSlugOrNotFound('category', slug, page > 1 ? '?page=' + page : '')
+    }
     throw error
   }
 

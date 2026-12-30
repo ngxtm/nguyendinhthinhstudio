@@ -104,7 +104,7 @@ describe('application table privileges on PostgreSQL 17', () => {
 
   it('closes table and column grants while preserving stored data and the migration owner', async () => {
     const tables = await tableAccess();
-    expect(tables).toHaveLength(33);
+    expect(tables).toHaveLength(34);
     expect(tables.filter((row) => !row.rls || row.exposed)).toEqual([]);
     const { rows } = await owner.query(`
       SELECT current_user, rolsuper, rolbypassrls, rolcreaterole,
@@ -273,6 +273,8 @@ describe('application table privileges on PostgreSQL 17', () => {
         'DELETE FROM public."TagExclusion"',
         'SELECT * FROM public."DailyStat"',
         'DELETE FROM public."DailyStat"',
+        'SELECT * FROM public."SlugRedirect"',
+        'DELETE FROM public."SlugRedirect"',
         'INSERT INTO public."AlbumScan" DEFAULT VALUES',
         "INSERT INTO public.\"Tag\" (id, name, slug) VALUES ('probe', 'demo', 'demo')",
         'UPDATE public."Tag" SET name = \'changed\'',

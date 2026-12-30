@@ -128,6 +128,15 @@ model DailyStat {
   @@unique([day, action, albumId])
 }
 
+// Written only by database triggers (migration 20261230000100_slug_redirect).
+model SlugRedirect {
+  type     String // 'album' | 'tag' | 'category'
+  oldSlug  String
+  targetId String
+
+  @@id([type, oldSlug])
+}
+
 model AlbumCategory {
   assignmentId String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   albumId    String

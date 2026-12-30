@@ -4,7 +4,6 @@
  */
 
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import {
   ApiError,
   getAlbumImageBatch,
@@ -14,6 +13,7 @@ import {
 } from '@/lib/api';
 import { absoluteUrl, DEFAULT_SOCIAL_IMAGE, SITE_URL, serializeStructuredData } from '@/lib/seo';
 import { getCachedPublicAlbum, getPublicAlbumPage } from '@/lib/server/public-album-page';
+import { redirectOldSlugOrNotFound } from '@/lib/server/slug-redirect';
 import AlbumDetailClient from './AlbumDetailClient';
 import { getPublicLocalization, getSiteRequest } from '@/lib/i18n/server';
 import { localeDetails } from '@/lib/i18n/locale';
@@ -27,7 +27,7 @@ export const revalidate = 60;
 async function getPublicAlbumOrNotFound(slug: string) {
   const { locale } = await getSiteRequest();
   return getCachedPublicAlbum(slug, locale).catch((error: unknown) => {
-    if (error instanceof ApiError && error.status === 404) notFound();
+    if (error instanceof ApiError && error.status === 404) return redirectOldSlugOrNotFound('album', decodeURIComponent(slug));
     throw error;
   });
 }
