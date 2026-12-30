@@ -245,7 +245,7 @@ test('tag landing canonicalizes itself and only indexes tags with tagged albums'
   assert.match(tagPage, /absoluteUrl\(\s*`\/thu-vien\/tag\/\$\{[^}]+\}`\s*\)/)
   assert.match(tagPage, /isIndexable = response\.pagination\.hasPrimary$/m)
   assert.match(tagPage, /robots:\s*{[\s\S]*?index:\s*isIndexable[\s\S]*?follow:\s*true/)
-  assert.match(tagPage, /notFound\(\)/)
+  assert.match(tagPage, /redirectOldSlugOrNotFound\('tag'/)
 })
 
 test('pricing category calls to action resolve against public database slugs', () => {
