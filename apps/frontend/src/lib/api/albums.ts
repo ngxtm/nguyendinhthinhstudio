@@ -86,6 +86,8 @@ export type UpdateAlbumDto = Partial<Omit<CreateAlbumDto, ClearableField>> &
   Partial<Record<ClearableField, string | null>> & { classificationVersion?: string }
 
 export interface QueryAlbumsParams {
+  /** Public list only: just these albums, comma separated, at most 50. */
+  ids?: string
   status?: string
   category?: string
   tag?: string

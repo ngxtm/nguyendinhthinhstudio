@@ -9,6 +9,7 @@ import DividerWithText from '../../../../components/common/DividerWithText'
 import NavigationLinks from '../../../../components/common/NavigationLinks'
 import { type Album, type Tag, type TagAlbumsResponse } from '@/lib/api'
 import { useLocalization } from '@/lib/i18n/client'
+import SaveAlbumButton from '@/app/components/common/SaveAlbumButton'
 import {
   fetchTagPage,
   getTagPageKey,
@@ -165,7 +166,8 @@ function AlbumGrid({ albums }: { albums: Album[] }) {
 
 function AlbumCard({ album }: { album: Album }) {
   return (
-    <Link href={`/thu-vien/${album.slug}`} className="group block mb-2 md:mb-8">
+    <div className="relative mb-2 md:mb-8">
+      <Link href={`/thu-vien/${album.slug}`} className="group block">
       <div className="relative overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900">
         {album.coverImage ? (
           <img
@@ -184,6 +186,9 @@ function AlbumCard({ album }: { album: Album }) {
       <h3 className="mt-3 text-left text-sm font-medium text-neutral-900 dark:text-neutral-100 transition-colors line-clamp-2 group-hover:text-neutral-600 dark:group-hover:text-neutral-300 md:text-base">
         {album.title}
       </h3>
-    </Link>
+      </Link>
+      {/* Beside the link: a button cannot sit inside one. */}
+      <SaveAlbumButton albumId={album.id} title={album.title} className="absolute top-2 right-2" />
+    </div>
   )
 }

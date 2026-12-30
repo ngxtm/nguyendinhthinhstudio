@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Eye } from 'lucide-react'
 import type { Album, Image as AlbumImage } from '@/lib/api/albums'
 import { apiClient } from '@/lib/api/client'
 import { getResponsiveImageProps } from '@/lib/responsive-image'
+import SaveAlbumButton from '@/app/components/common/SaveAlbumButton'
 
 const SIZES = '(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw'
 
@@ -261,6 +262,7 @@ export default function AlbumPreviewCard({ album, animationDelay }: { album: Alb
           </div>
         ) : null}
       </div>
+      <SaveAlbumButton albumId={album.id} title={album.title} className="absolute top-2 right-2" />
       <Link href={`/thu-vien/${album.slug}`} className="block mt-3">
         <h2 className="font-bold text-neutral-900 dark:group-hover:text-neutral-300 dark:text-neutral-100 group-hover:text-neutral-600 text-sm md:text-base text-left line-clamp-2 transition-colors">
           {album.title}

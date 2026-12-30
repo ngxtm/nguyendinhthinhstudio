@@ -493,6 +493,39 @@ describe('album scans through the admin API (disposable PostgreSQL)', () => {
       expect(await listed('untagged=true')).toEqual(await listed(''));
     });
 
+    it('returns just the saved albums a visitor asks for, never private ones', async () => {
+      const rows = await db.album.findMany({
+        select: { id: true, title: true },
+      });
+      const id = (title: string) => rows.find((row) => row.title === title)!.id;
+      const saved = async (path: string, ids: string) => {
+        const { body } = await (path === '/albums' ? guest : api)
+          .get(path)
+          .query({ ids, limit: 50 })
+          .expect(200)
+          .then(asJson<{ data: { title: string }[] }>);
+        return body.data.map(({ title }) => title).sort();
+      };
+
+      expect(
+        await saved(
+          '/albums',
+          [id('Nắng'), id('Hồng nháp'), id('Áo Dài Tết'), 'gone'].join(','),
+        ),
+      ).toEqual(['Nắng', 'Áo Dài Tết'].sort());
+      // Nothing saved is not the same as no filter.
+      expect(await saved('/albums', '')).toEqual([]);
+      // Real ids, at the limit, still fit in one request.
+      const fifty = [id('Nắng'), ...Array.from({ length: 49 }, randomUUID)];
+      expect(await saved('/albums', fifty.join(','))).toEqual(['Nắng']);
+      await guest
+        .get('/albums')
+        .query({ ids: [...fifty, 'one-more'].join(',') })
+        .expect(400);
+      // The admin list has no use for it.
+      expect(await saved('/albums/admin', id('Nắng'))).toHaveLength(rows.length);
+    });
+
     it('refuses oversized filters from visitors but not from the admin list', async () => {
       const long = 'search=' + 'x'.repeat(101);
       for (const path of ['/albums?', '/albums/filters?']) {

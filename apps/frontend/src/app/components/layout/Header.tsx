@@ -4,7 +4,8 @@ import Link from 'next/link'
 import SocialLinks from '../common/SocialLinks'
 import { useState } from 'react'
 import { useLocalization } from '@/lib/i18n/client'
-import { ChevronDown, Menu, X } from 'lucide-react'
+import { ChevronDown, Heart, Menu, X } from 'lucide-react'
+import { useSavedAlbums } from '@/lib/saved-albums'
 import { MdArrowDropDown } from 'react-icons/md'
 import { buildPublicNavigation, type PublicNavigationItem } from '@/lib/public-navigation'
 
@@ -43,6 +44,7 @@ const Header: React.FC<HeaderProps> = ({
   navigationItems = buildPublicNavigation([])
 }) => {
   const { t } = useLocalization()
+  const savedCount = useSavedAlbums()?.length ?? 0
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null)
   const [activeSubDropdown, setActiveSubDropdown] = useState<string | null>(null)
@@ -94,7 +96,7 @@ const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Desktop Navigation Menu */}
-      <nav className="hidden items-center gap-4 md:flex md:gap-6 lg:gap-8">
+      <nav className={`hidden items-center gap-4 md:flex lg:gap-8 ${savedCount > 0 ? '' : 'md:gap-6'}`}>
         {navigationItems.map(item => (
           <div
             key={item.href}
@@ -190,27 +192,44 @@ const Header: React.FC<HeaderProps> = ({
       </nav>
 
       {/* Social Links */}
-      {showSocialLinks && (
-        <div className="hidden md:flex">
-          <SocialLinks iconSize="responsive" variant="circle" />
-        </div>
-      )}
-
-      {/* Mobile Menu Button */}
-      {showMobileMenu && (
-        <div className="md:hidden">
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={mobileMenuOpen ? t('Đóng menu') : t('Mở menu')}
-            aria-expanded={mobileMenuOpen}
-            className="flex items-center justify-center rounded p-2 text-white transition-all duration-300 ease-in-out hover:bg-gray-600"
+      <div className="flex items-center gap-1 md:gap-3">
+        {savedCount > 0 && (
+          <Link
+            href="/da-luu"
+            rel="nofollow"
+            aria-label={t('Bộ ảnh đã lưu')}
+            title={t('Bộ ảnh đã lưu')}
+            onClick={() => {
+              closeDropdowns()
+              closeMobileMenu()
+            }}
+            className="flex items-center justify-center p-2 transition-colors hover:text-[#c8c8c8] md:!min-h-0 md:!min-w-0 md:p-1"
           >
-            <div className="transition-transform duration-300 ease-in-out">
-              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            </div>
-          </button>
-        </div>
-      )}
+            <Heart aria-hidden className="size-5 fill-rose-500 text-rose-500" />
+          </Link>
+        )}
+        {showSocialLinks && (
+          <div className="hidden md:flex">
+            <SocialLinks iconSize="responsive" variant="circle" />
+          </div>
+        )}
+
+        {/* Mobile Menu Button */}
+        {showMobileMenu && (
+          <div className="md:hidden">
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? t('Đóng menu') : t('Mở menu')}
+              aria-expanded={mobileMenuOpen}
+              className="flex items-center justify-center rounded p-2 text-white transition-all duration-300 ease-in-out hover:bg-gray-600"
+            >
+              <div className="transition-transform duration-300 ease-in-out">
+                {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              </div>
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Mobile Menu */}
       <div

@@ -7,12 +7,23 @@ import {
   Max,
   IsEnum,
   IsIn,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
 import { LocalizableQuery } from '../../content-translations/content-locale';
 
 export class QueryAlbumsDto extends LocalizableQuery {
+  @ApiProperty({
+    example: 'id-1,id-2',
+    description: 'Only these albums (public list, at most 50). Empty: none.',
+    required: false,
+  })
+  @IsString()
+  @MaxLength(3300)
+  @IsOptional()
+  ids?: string;
+
   @ApiProperty({
     example: 'published',
     description: 'Filter by status',

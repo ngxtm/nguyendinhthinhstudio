@@ -191,6 +191,7 @@ export class AlbumsService {
       tag,
       untagged,
       isFeatured,
+      ids,
       limit,
       page,
       cursor,
@@ -223,6 +224,15 @@ export class AlbumsService {
 
     for (const slug of parseTagSlugs(tag)) {
       filters.push({ tags: { some: { tag: { slug } } } });
+    }
+
+    // A visitor's saved albums. An empty list must match nothing, not everything.
+    if (publicOnly && ids !== undefined) {
+      const wanted = [...new Set(ids.split(',').filter(Boolean))];
+      if (wanted.length > 50) {
+        throw new BadRequestException('Ask for at most 50 albums');
+      }
+      filters.push({ id: { in: wanted } });
     }
 
     if (!publicOnly && untagged) {
