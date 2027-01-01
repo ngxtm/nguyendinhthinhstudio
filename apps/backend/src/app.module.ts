@@ -24,6 +24,7 @@ import { StaffModule } from './staff/staff.module';
 import { PricingModule } from './pricing/pricing.module';
 import { ContentTranslationsModule } from './content-translations/content-translations.module';
 import { StatsModule } from './stats/stats.module';
+import { SlugRedirectsModule } from './slug-redirects/slug-redirects.module';
 import { validateEnv } from './config/env.validation';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { ApiThrottlerGuard } from './throttling/api-throttler.guard';
@@ -51,6 +52,7 @@ import { ApiThrottlerGuard } from './throttling/api-throttler.guard';
     PricingModule,
     ContentTranslationsModule,
     StatsModule,
+    SlugRedirectsModule,
   ],
   controllers: [AppController],
   providers: [

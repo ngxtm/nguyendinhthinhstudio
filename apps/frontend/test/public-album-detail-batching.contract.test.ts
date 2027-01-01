@@ -11,7 +11,7 @@ const detailPage = readFileSync(new URL('../src/app/(public)/thu-vien/[slug]/pag
 
 test('album detail maps only the primary album 404 to notFound and keeps image errors observable', () => {
   assert.match(detailPage, /getCachedPublicAlbum/)
-  assert.match(detailPage, /error instanceof ApiError && error\.status === 404\) notFound\(\)/)
+  assert.match(detailPage, /error instanceof ApiError && error\.status === 404\) return redirectOldSlugOrNotFound\('album'/)
   assert.match(detailPage, /throw error/)
   assert.match(detailPage, /const albumPromise = getPublicAlbumOrNotFound\(slug\)/)
   assert.match(detailPage, /getPublicAlbumPage\(slug, \{[\s\S]*getAlbum: \(\) => albumPromise[\s\S]*getAlbumImageBatch[\s\S]*\}\)/)
