@@ -188,7 +188,7 @@ test('album preview: hover, reset, swipe, reduced motion and failed images', asy
     await page.goto(origin + '/?pair')
     const first = card.first()
     const second = card.last()
-    const controls = first.locator('button')
+    const controls = first.locator('.album-preview-controls button')
     const motion = () =>
       controls.evaluateAll(nodes =>
         nodes.map(node => {
@@ -196,9 +196,9 @@ test('album preview: hover, reset, swipe, reduced motion and failed images', asy
           return [style.transitionDuration, style.transitionDelay, new DOMMatrix(style.transform).m41]
         })
       )
-    const opacities = target => target.locator('button').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).opacity))
+    const opacities = target => target.locator('.album-preview-controls button').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).opacity))
     const settle = target =>
-      target.locator('button').evaluateAll(nodes =>
+      target.locator('.album-preview-controls button').evaluateAll(nodes =>
         Promise.all(nodes.flatMap(n => n.getAnimations().map(animation => animation.finished)))
       )
     await first.hover({ position: { x: 100, y: 100 } })

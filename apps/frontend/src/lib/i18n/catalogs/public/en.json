@@ -359,5 +359,21 @@
   "Lọc thêm": "More filters",
   "Chưa có bộ ảnh phù hợp. Bạn thử bớt bộ lọc hoặc hỏi studio qua Zalo.": "No albums match. Try fewer filters or ask the studio on Zalo.",
   "Xem tất cả bộ ảnh": "See all albums",
-  "Hỏi qua Zalo": "Ask on Zalo"
+  "Hỏi qua Zalo": "Ask on Zalo",
+  "Lưu bộ ảnh {0}": "Save album {0}",
+  "Lưu bộ ảnh": "Save album",
+  "Đã lưu": "Saved",
+  "Đã lưu đủ 50 bộ. Hãy bỏ lưu bớt để thêm.": "You have saved 50 albums. Remove some to add more.",
+  "Trình duyệt này không cho lưu.": "This browser does not allow saving.",
+  "Bộ ảnh đã lưu": "Saved albums",
+  "Bộ ảnh đã lưu | NDTStudio": "Saved albums | NDTStudio",
+  "Các bộ ảnh bạn đã lưu trên thiết bị này.": "Albums you saved on this device.",
+  "Danh sách chỉ lưu trên thiết bị này.": "This list is kept on this device only.",
+  "Đang tải…": "Loading…",
+  "Chưa lưu bộ ảnh nào. Bấm trái tim ở một bộ ảnh để xem lại sau.": "No saved albums yet. Tap the heart on an album to find it here later.",
+  "Xem thư viện": "Browse the gallery",
+  "Không tải được bộ ảnh đã lưu.": "Could not load your saved albums.",
+  "Thử lại": "Try again",
+  "{count} bộ đã lưu không còn hiển thị.": "Saved albums no longer available: {count}.",
+  "Xoá khỏi danh sách": "Remove from the list"
 }

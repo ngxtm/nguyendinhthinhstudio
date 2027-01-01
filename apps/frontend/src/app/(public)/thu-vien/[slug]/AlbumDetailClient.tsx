@@ -33,6 +33,7 @@ import {
 } from '@/lib/public-album-detail-swr'
 import { publicGallerySWRConfig } from '@/lib/public-gallery-swr'
 import { useLocalization } from '@/lib/i18n/client'
+import SaveAlbumButton from '@/app/components/common/SaveAlbumButton'
 import ConceptRequest from './ConceptRequest'
 
 type Props = {
@@ -341,6 +342,7 @@ export default function AlbumDetailClient({ album, relatedAlbums, initialImagePa
                   </p>
                 )}
                 <ConceptRequest title={album.title} slug={album.slug} className="mt-6" />
+                <SaveAlbumButton albumId={album.id} title={album.title} labelled className="mt-3" />
               </div>
             </div>
           </div>

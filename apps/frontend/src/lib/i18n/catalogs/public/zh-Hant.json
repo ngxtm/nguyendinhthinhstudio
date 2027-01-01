@@ -359,5 +359,21 @@
   "Lọc thêm": "更多篩選",
   "Chưa có bộ ảnh phù hợp. Bạn thử bớt bộ lọc hoặc hỏi studio qua Zalo.": "沒有符合條件的相簿。請減少篩選條件，或透過 Zalo 詢問工作室。",
   "Xem tất cả bộ ảnh": "查看全部相簿",
-  "Hỏi qua Zalo": "透過 Zalo 詢問"
+  "Hỏi qua Zalo": "透過 Zalo 詢問",
+  "Lưu bộ ảnh {0}": "收藏相簿 {0}",
+  "Lưu bộ ảnh": "收藏相簿",
+  "Đã lưu": "已收藏",
+  "Đã lưu đủ 50 bộ. Hãy bỏ lưu bớt để thêm.": "已收藏 50 本相簿，請先取消一些再新增。",
+  "Trình duyệt này không cho lưu.": "此瀏覽器不允許儲存。",
+  "Bộ ảnh đã lưu": "收藏的相簿",
+  "Bộ ảnh đã lưu | NDTStudio": "收藏的相簿 | NDTStudio",
+  "Các bộ ảnh bạn đã lưu trên thiết bị này.": "您在此裝置上收藏的相簿。",
+  "Danh sách chỉ lưu trên thiết bị này.": "此清單僅儲存在本裝置上。",
+  "Đang tải…": "載入中…",
+  "Chưa lưu bộ ảnh nào. Bấm trái tim ở một bộ ảnh để xem lại sau.": "尚未收藏任何相簿。點擊相簿上的愛心，之後可在這裡查看。",
+  "Xem thư viện": "瀏覽圖庫",
+  "Không tải được bộ ảnh đã lưu.": "無法載入收藏的相簿。",
+  "Thử lại": "重試",
+  "{count} bộ đã lưu không còn hiển thị.": "有 {count} 本收藏的相簿已不再顯示。",
+  "Xoá khỏi danh sách": "從清單中移除"
 }
