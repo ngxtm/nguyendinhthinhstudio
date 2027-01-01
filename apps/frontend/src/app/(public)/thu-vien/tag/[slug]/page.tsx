@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
 import { ApiError, getTagAlbums } from '@/lib/api'
 import { absoluteUrl } from '@/lib/seo'
 import TagGalleryClient from './TagGalleryClient'
 import { getPublicLocalization, getSiteRequest } from '@/lib/i18n/server'
 import { localeDetails } from '@/lib/i18n/locale'
+import { redirectOldSlugOrNotFound } from '@/lib/server/slug-redirect'
 
 type PageParams = {
   params: Promise<{
@@ -75,7 +75,7 @@ export default async function TagGalleryPage({ params }: PageParams) {
     )
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      notFound()
+      return redirectOldSlugOrNotFound('tag', slug)
     }
 
     throw error
