@@ -39,7 +39,7 @@
     "dependencies": {
         "@headlessui/react": "^2.2.9",
         "@prisma/client": "^6.19.3",
-        "next": "^16.2.6",
+        "next": "^16.5.3",
         "photoswipe": "^5.4.4",
         "react-masonry-css": "^1.0.16",
         "sonner": "^2.0.7"
@@ -49,7 +49,7 @@
             "brace-expansion": "1.1.14"
         },
         "next": {
-            "postcss": "8.5.15"
+            "postcss": "8.5.23"
         }
     }
 }
